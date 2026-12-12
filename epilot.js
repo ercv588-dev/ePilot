@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '5.2.0';
+  const VERSION = '5.4.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2764,8 +2764,15 @@ renderList();
 
       <div id="egs-pane-import" style="display:none;flex-direction:column;gap:7px;">
         <input type="file" id="egs-imp-dir" webkitdirectory directory multiple style="display:none;" />
-        <button id="egs-imp-pick" class="egs-btn egs-btn-soft" style="width:100%;">${SVG.file}<span>Choose Local Folder (.htm files)</span></button>
+        <button id="egs-imp-pick" class="egs-btn egs-btn-soft" style="width:100%;">${SVG.file}<span>Choose Local Articles Folder (.htm files)</span></button>
         <div id="egs-imp-info" style="display:none;border-radius:9px;padding:7px 10px;font-size:11.5px;line-height:1.35;border:1px solid rgba(52,211,153,0.32);background:rgba(16,185,129,0.14);color:#6ee7b7;"></div>
+
+        <input type="file" id="egs-imp-med-dir" webkitdirectory directory multiple style="display:none;" />
+        <div style="display:flex;gap:5px;">
+          <button id="egs-imp-med-pick" class="egs-btn egs-btn-soft" style="flex:1;padding:6px 8px;font-size:11.5px;">📁 + Local Media Folder (optional, e.g. cvrg_q33)</button>
+          <button id="egs-imp-med-clear" class="egs-btn egs-btn-danger" style="display:none;padding:6px 8px;font-size:11px;" title="Remove local media folder">×</button>
+        </div>
+        <div id="egs-imp-med-info" style="display:none;border-radius:9px;padding:6px 10px;font-size:11px;line-height:1.35;border:1px solid rgba(56,189,248,0.32);background:rgba(14,165,233,0.14);color:#7dd3fc;"></div>
 
         <div id="egs-imp-tpl-box" class="egs-card" style="font-size:11px;color:#cbd5e1;line-height:1.4;">
           <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;font-weight:700;margin-bottom:3px;">Custom Attributes Template</div>
@@ -3003,6 +3010,10 @@ renderList();
     impDir: panel.querySelector('#egs-imp-dir'),
     impPick: panel.querySelector('#egs-imp-pick'),
     impInfo: panel.querySelector('#egs-imp-info'),
+    impMedDir: panel.querySelector('#egs-imp-med-dir'),
+    impMedPick: panel.querySelector('#egs-imp-med-pick'),
+    impMedClear: panel.querySelector('#egs-imp-med-clear'),
+    impMedInfo: panel.querySelector('#egs-imp-med-info'),
     impTplBox: panel.querySelector('#egs-imp-tpl-box'),
     impTplText: panel.querySelector('#egs-imp-tpl-text'),
     impContinue: panel.querySelector('#egs-imp-continue'),
@@ -4839,6 +4850,9 @@ renderList();
     rootFolderName: '',
     items: [], // { relFolderParts: string[], fileName: string, file: File }
     folderOrder: [], // unique relative folder paths in parent-first order
+    mediaRootName: '',
+    mediaItems: [], // optional local media folder (e.g. cvrg_q33) to upload to Media Server + auto-link in one go!
+    mediaFolderOrder: [],
     capturedTemplate: null, // array of { name, value } captured from Article #1 after user fills Custom Attributes
     waitingForTemplateConfirm: false,
     continueResolver: null,
@@ -5511,12 +5525,167 @@ renderList();
     return fallback || 'General';
   }
 
+  let pendingAutoImportAfterConnect = false;
+
+  async function uploadLocalMediaFolderForImport() {
+    const auth = mediaState.auth;
+    if (!auth || !auth.token) throw new Error('Media Server not connected.');
+    const items = importState.mediaItems || [];
+    const folderOrder = importState.mediaFolderOrder || [];
+    const rootName = importState.mediaRootName || 'Media';
+    if (!items.length) return null;
+
+    const domain = 'vertiv.egain.cloud';
+    const inferMime = (name) => {
+      const n = String(name || '').toLowerCase();
+      if (n.endsWith('.pdf')) return 'application/pdf';
+      if (n.endsWith('.dwg')) return 'application/acad';
+      if (n.endsWith('.dxf')) return 'application/dxf';
+      if (n.endsWith('.png')) return 'image/png';
+      if (n.endsWith('.jpg') || n.endsWith('.jpeg')) return 'image/jpeg';
+      if (n.endsWith('.gif')) return 'image/gif';
+      if (n.endsWith('.svg')) return 'image/svg+xml';
+      if (n.endsWith('.webp')) return 'image/webp';
+      if (n.endsWith('.zip')) return 'application/zip';
+      return 'application/octet-stream';
+    };
+
+    const listChildFolders = async (parentId) => {
+      const all = [];
+      let lastKey = null;
+      for (let g = 0; g < 60; g++) {
+        let url = `${auth.serviceHost}/media-server/v1/assets?departmentId=${encodeURIComponent(auth.deptId)}&type=folder`;
+        if (parentId) url += `&assetId=${encodeURIComponent(parentId)}`;
+        if (lastKey) url += `&lastEvaluatedKey=${encodeURIComponent(typeof lastKey === 'string' ? lastKey : JSON.stringify(lastKey))}`;
+        const resp = await fetch(url, { headers: { Authorization: `Bearer ${auth.token}`, Accept: 'application/json' } });
+        if (resp.status === 401 || resp.status === 403) {
+          mediaState.auth = null;
+          try { sessionStorage.removeItem(MEDIA_AUTH_STORAGE_KEY); } catch (_) {}
+          updateMediaButtons();
+          throw new Error('Media Server session expired — reconnect Media Server and retry.');
+        }
+        if (!resp.ok) throw new Error(`Media Server list folders failed (${resp.status})`);
+        const data = await resp.json();
+        const batch = Array.isArray(data) ? data : (data.assets || data.items || data.data || []);
+        all.push(...batch);
+        lastKey = data && (data.lastEvaluatedKey || data.LastEvaluatedKey || null);
+        if (!lastKey || !batch.length) break;
+      }
+      return all;
+    };
+
+    const folderIdCache = new Map();
+    folderIdCache.set('', '');
+
+    const ensureRemoteFolder = async (parentId, folderName) => {
+      const createUrl = `${auth.serviceHost}/media-server/v1/create/folder?departmentId=${encodeURIComponent(auth.deptId)}`;
+      const resp = await fetch(createUrl, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${auth.token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ domain, parentAssetId: parentId || '', currentFolderName: folderName }),
+      });
+      let data = {};
+      try { data = await resp.json(); } catch (_) {}
+      if (resp.ok && data && data.asset && data.asset.assetId) {
+        return { assetId: data.asset.assetId, created: true };
+      }
+      const children = await listChildFolders(parentId || '');
+      const hit = children.find((f) => cleanText(f.name).toLowerCase() === folderName.toLowerCase());
+      if (hit && hit.assetId) return { assetId: hit.assetId, created: false };
+      throw new Error((data && data.message) || `Create Media Server folder "${folderName}" failed (${resp.status})`);
+    };
+
+    addImportLog('☁️', `Phase 1/3: Uploading "${rootName}" (${items.length} media file(s)) to Media Server...`, '#0369a1');
+    for (let i = 0; i < folderOrder.length; i++) {
+      if (state.stopRequested) return null;
+      await waitWhilePaused();
+      if (state.stopRequested) return null;
+      const relKey = folderOrder[i];
+      const parts = relKey.split('/').filter(Boolean);
+      let curParts = [];
+      let parentId = '';
+      for (const part of parts) {
+        curParts.push(part);
+        const key = curParts.join('/');
+        if (folderIdCache.has(key)) { parentId = folderIdCache.get(key); continue; }
+        setImportStatus(`Phase 1/3 — Media folder: ${key}...`, 'info');
+        const res = await ensureRemoteFolder(parentId, part);
+        folderIdCache.set(key, res.assetId);
+        parentId = res.assetId;
+        addImportLog(res.created ? '📁' : '📂', `Media Server ${res.created ? 'created' : 'found'}: ${key}`, res.created ? '#0369a1' : '#6b7280');
+      }
+      setTabProgress('import', Math.min(8, Math.round(((i + 1) / Math.max(1, folderOrder.length)) * 8)));
+    }
+
+    let uploaded = 0, skipped = 0, failed = 0;
+    for (let i = 0; i < items.length; i++) {
+      if (state.stopRequested) return null;
+      await waitWhilePaused();
+      if (state.stopRequested) return null;
+      const item = items[i];
+      const parentFolderAssetId = folderIdCache.get(item.relFolderKey) || '';
+      const mimeType = item.file.type || inferMime(item.fileName);
+      setImportStatus(`Phase 1/3 — Uploading media (${i + 1}/${items.length}): ${item.fileName}`, 'info');
+      try {
+        const reqBody = {
+          domain,
+          parentFolderAssetId,
+          assets: [{ name: item.fileName, size: item.file.size, mimeType, type: 'file' }],
+        };
+        const reqResp = await fetch(`${auth.serviceHost}/media-server/v1/upload/files?departmentId=${encodeURIComponent(auth.deptId)}`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${auth.token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(reqBody),
+        });
+        const reqData = await reqResp.json();
+        const assetRes = reqData && Array.isArray(reqData.assets) ? reqData.assets[0] : null;
+        if (!assetRes) throw new Error((reqData && reqData.message) || `Upload request failed (${reqResp.status})`);
+        if (assetRes.fileExists) {
+          skipped++;
+        } else {
+          if (assetRes.isError || !assetRes.uploadURL) throw new Error(assetRes.message || 'No uploadURL returned');
+          const buf = await item.file.arrayBuffer();
+          const putResp = await fetch(assetRes.uploadURL, {
+            method: 'PUT',
+            headers: { 'Content-Type': mimeType },
+            body: buf,
+          });
+          if (!putResp.ok) throw new Error(`S3 PUT failed (${putResp.status})`);
+          uploaded++;
+        }
+      } catch (err) {
+        failed++;
+        const msg = err.message || String(err);
+        if (/failed to fetch|cors|networkerror/i.test(msg) && uploaded === 0) {
+          addImportLog('⚠️', `Direct S3 upload blocked by CORS from eGain tab — upload "${rootName}" on the Media Server tab (v5.2+), then re-run Import!`, '#b91c1c');
+          throw new Error(`Direct S3 upload blocked from eGain origin. Open Media Server tab → click ePilot → Upload Folder "${rootName}" first, then run Import!`);
+        }
+        addImportLog('⚠️', `Media upload error (${item.fileName}): ${msg}`, '#b91c1c');
+      }
+      setTabProgress('import', 8 + Math.round(((i + 1) / items.length) * 14));
+    }
+
+    addImportLog('✅', `Phase 1/3 complete: ${uploaded} uploaded · ${skipped} already on Media Server${failed ? ` · ${failed} failed` : ''}. Fetching live URLs...`, '#047857');
+    const fetchedMap = await fetchMediaMapDirectly(rootName);
+    if (ui.medFolder) ui.medFolder.value = rootName;
+    if (ui.impAutoMedia) ui.impAutoMedia.checked = true;
+    return fetchedMap;
+  }
+
   async function runImportFolder(resume = false) {
     if (state.running || importState.items.length === 0) return;
     const canResume = resume && importState.stoppedMidRun && importState.resumeIndex < importState.items.length;
     const destTr = getSelectedFolderRow();
     if (!canResume && !destTr) {
       setImportStatus('Please click a destination folder in eGain first.', 'error');
+      return;
+    }
+
+    const hasLocalMedia = importState.mediaItems && importState.mediaItems.length > 0;
+    if (hasLocalMedia && (!mediaState.auth || !mediaState.auth.token)) {
+      pendingAutoImportAfterConnect = true;
+      setImportStatus(`Opening Media Server to connect for "${importState.mediaRootName}" — click your ePilot bookmarklet once there and Import will start automatically!`, 'warn');
+      window.open(`${MEDIA_SERVER_LANDING_URL}#epilot-autoconnect`, 'epilot_media_server');
       return;
     }
 
@@ -5529,8 +5698,11 @@ renderList();
     const destPath = destTr ? (computeFolderPath(destTr) || getFolderInfo(destTr).name) : '';
 
     if (!canResume) {
+      const mediaLine = hasLocalMedia
+        ? `\nMedia Server: Upload "${importState.mediaRootName}" (${importState.mediaItems.length} files) & auto-link all media in one go!`
+        : (ui.impAutoMedia && ui.impAutoMedia.checked && mediaState.map ? `\nAuto-link media: Using "${mediaState.map.folderName}"` : '');
       if (!window.confirm(
-        `ePilot: Import "${importState.rootFolderName}" (${importState.folderOrder.length} folders, ${importState.items.length} .htm files) into:\n\n${destPath}\n\nCustom Attributes: ePilot will pre-fill JS Theme = ${FIXED_JS_THEME} and pause on Article #1 so you can fill the rest in eGain, then copy them to all remaining articles.\nMode: ${postLabel}\nSkip existing: ${skipExisting ? 'Yes' : 'No'}\n\nClick OK to proceed.`
+        `ePilot: Import "${importState.rootFolderName}" (${importState.folderOrder.length} folders, ${importState.items.length} .htm files) into:\n\n${destPath}${mediaLine}\n\nCustom Attributes: ePilot will pre-fill JS Theme = ${FIXED_JS_THEME} and pause on Article #1 so you can fill the rest in eGain, then copy them to all remaining articles.\nMode: ${postLabel}\nSkip existing: ${skipExisting ? 'Yes' : 'No'}\n\nClick OK to proceed.`
       )) {
         return;
       }
@@ -5622,7 +5794,13 @@ renderList();
         return parentObj;
       };
 
-      // PHASE 1: Create ALL folders first (top-down, parent-first) before creating any articles!
+      // PHASE 1 (optional): Upload local Media folder to Media Server & build live Media Map before creating articles!
+      if (hasLocalMedia && !state.stopRequested) {
+        await uploadLocalMediaFolderForImport();
+        if (state.stopRequested) throw new Error('Stopped during Media Server upload.');
+      }
+
+      // PHASE 2: Create ALL folders first (top-down, parent-first) before creating any articles!
       const folderPathsToEnsure = Array.from(new Set(
         importState.folderOrder
           .map((relKey) => {
@@ -5632,8 +5810,9 @@ renderList();
           .filter(Boolean)
       )).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b, undefined, { numeric: true }));
 
-      setImportStatus(`Phase 1/2: Creating ${folderPathsToEnsure.length} folder(s)...`, 'info');
-      addImportLog('📁', `Phase 1/2: Creating ${folderPathsToEnsure.length} folder(s) first...`, '#0369a1');
+      const phaseLbl = hasLocalMedia ? 'Phase 2/3' : 'Phase 1/2';
+      setImportStatus(`${phaseLbl}: Creating ${folderPathsToEnsure.length} folder(s)...`, 'info');
+      addImportLog('📁', `${phaseLbl}: Creating ${folderPathsToEnsure.length} folder(s) first...`, '#0369a1');
 
       const failedFolders = [];
       for (let fIdx = 0; fIdx < folderPathsToEnsure.length; fIdx++) {
@@ -5955,6 +6134,55 @@ renderList();
 
   ui.tabImport.addEventListener('click', () => switchTab('import'));
   ui.impPick.addEventListener('click', () => ui.impDir.click());
+  ui.impMedPick.addEventListener('click', () => ui.impMedDir.click());
+  ui.impMedClear.addEventListener('click', () => {
+    importState.mediaRootName = '';
+    importState.mediaItems = [];
+    importState.mediaFolderOrder = [];
+    ui.impMedInfo.style.display = 'none';
+    ui.impMedClear.style.display = 'none';
+  });
+  ui.impMedDir.addEventListener('change', (e) => {
+    const junk = new Set(['.ds_store', 'thumbs.db', 'desktop.ini']);
+    const files = Array.from(e.target.files || []).filter((f) => f.name && !f.name.startsWith('.') && !junk.has(f.name.toLowerCase()));
+    if (!files.length) {
+      importState.mediaItems = [];
+      ui.impMedInfo.style.display = 'none';
+      ui.impMedClear.style.display = 'none';
+      e.target.value = '';
+      return;
+    }
+    const folderSet = new Set();
+    const items = [];
+    let totalBytes = 0;
+    for (const f of files) {
+      const rel = (f.webkitRelativePath || f.name).replace(/\\/g, '/');
+      const segs = rel.split('/').filter(Boolean);
+      const fileName = segs.pop();
+      const relFolderParts = segs;
+      const relFolderKey = relFolderParts.join('/');
+      totalBytes += f.size || 0;
+      items.push({ relFolderParts, relFolderKey, fileName, file: f });
+      let acc = [];
+      for (const p of relFolderParts) {
+        acc.push(p);
+        folderSet.add(acc.join('/'));
+      }
+    }
+    items.sort((a, b) => `${a.relFolderKey}/${a.fileName}`.localeCompare(`${b.relFolderKey}/${b.fileName}`, undefined, { numeric: true }));
+    importState.mediaRootName = items[0].relFolderParts[0] || 'Media';
+    importState.mediaItems = items;
+    importState.mediaFolderOrder = Array.from(folderSet).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b, undefined, { numeric: true }));
+    const mb = (totalBytes / (1024 * 1024)).toFixed(1);
+    ui.impMedInfo.style.display = 'block';
+    ui.impMedInfo.innerHTML = `<div style="font-weight:700;">☁️ Media to upload &amp; auto-link: ${escapeHtml(importState.mediaRootName)}</div><div style="opacity:0.9;">${importState.mediaFolderOrder.length} folder(s) · ${items.length} file(s) · ${mb} MB</div>`;
+    ui.impMedClear.style.display = 'inline-flex';
+    if (ui.impAutoMedia) ui.impAutoMedia.checked = true;
+    if (ui.impAutoMediaLbl) {
+      ui.impAutoMediaLbl.innerHTML = `Auto-link media (<b style="color:#7dd3fc;">${escapeHtml(importState.mediaRootName)}</b> · upload &amp; link)`;
+    }
+    e.target.value = '';
+  });
   ui.impContinue.addEventListener('click', () => {
     if (importState.continueResolver) importState.continueResolver();
   });
@@ -6711,6 +6939,11 @@ renderList();
     window.open(MEDIA_SERVER_LANDING_URL, 'epilot_media_server');
   });
   const handleAutoConnectSuccess = () => {
+    if (pendingAutoImportAfterConnect && !state.running && importState.items.length > 0) {
+      pendingAutoImportAfterConnect = false;
+      setTimeout(() => runImportFolder(false), 300);
+      return;
+    }
     if (pendingAutoLinkAfterConnect && !state.running && cleanText(ui.medFolder.value)) {
       pendingAutoLinkAfterConnect = false;
       setTimeout(() => runLinkMedia(false), 300);
@@ -6724,7 +6957,7 @@ renderList();
   });
   window.addEventListener('focus', async () => {
     if (mediaState.auth && mediaState.auth.token) return;
-    if (currentTab !== 'media' && !pendingAutoLinkAfterConnect) return;
+    if (currentTab !== 'media' && !pendingAutoLinkAfterConnect && !pendingAutoImportAfterConnect) return;
     try {
       const txt = await navigator.clipboard.readText();
       if (txt && txt.includes('__epilotMediaAuth') && loadMediaKeyOrMapFromText(txt)) {
