@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '4.3.4';
+  const VERSION = '4.3.5';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4609,12 +4609,16 @@ renderList();
   }
 
   async function openCustomAttributesModal() {
-    // Check if the Custom Attributes modal is already open
-    const findModal = () => Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i]')).find((m) => {
-      if (!isElVisible(m) || panel.contains(m)) return false;
-      const t = (m.textContent || '');
-      return /Custom Attributes/i.test(t) && Boolean(findVisibleButton('Done', m));
-    });
+    // Check if the Custom Attributes modal is already open (always pick innermost dialog!)
+    const findModal = () => {
+      const matches = Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i]')).filter((m) => {
+        if (!isElVisible(m) || panel.contains(m)) return false;
+        const t = (m.textContent || '');
+        return /Custom Attributes/i.test(t) && Boolean(findVisibleButton('Done', m));
+      });
+      matches.sort((a, b) => a.querySelectorAll('*').length - b.querySelectorAll('*').length);
+      return matches[0] || null;
+    };
     let modal = findModal();
     if (modal) return modal;
 
@@ -5099,11 +5103,16 @@ renderList();
                 if (!newArtBtn) throw new Error('Create Article (+) button not found in Articles pane');
                 newArtBtn.click();
                 await sleep(450);
-                const findNewArtModal = () => Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i]')).find((m) => {
-                  if (!isElVisible(m) || panel.contains(m)) return false;
-                  const txt = m.textContent || '';
-                  return /New Article/i.test(txt) || (/Title/i.test(txt) && Boolean(findVisibleButton('Done', m) || findVisibleButton('Cancel', m)));
-                });
+                const findNewArtModal = () => {
+                  const matches = Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i]')).filter((m) => {
+                    if (!isElVisible(m) || panel.contains(m)) return false;
+                    const txt = m.textContent || '';
+                    return /New Article/i.test(txt) && Boolean(findVisibleButton('Done', m) || findVisibleButton('Cancel', m));
+                  });
+                  // Pick the INNERMOST modal dialog (smallest DOM subtree) so we never match an outer page wrapper!
+                  matches.sort((a, b) => a.querySelectorAll('*').length - b.querySelectorAll('*').length);
+                  return matches[0] || null;
+                };
                 const newArtModal = await waitFor(findNewArtModal, 5000, 80);
                 if (!newArtModal) {
                   const bInfo = `${newArtBtn.tagName} title="${newArtBtn.getAttribute('title') || ''}" aria="${newArtBtn.getAttribute('aria-label') || ''}" testid="${newArtBtn.getAttribute('data-testid') || ''}" txt="${cleanText(newArtBtn.textContent)}"`;
@@ -5111,18 +5120,24 @@ renderList();
                 }
                 await sleep(300);
 
-                // Find Title* input specifically (avoid comboboxes or readOnly Folder Path)
+                // Find Title* input specifically inside the innermost New Article modal
+                const isTitleTextInput = (inp) => {
+                  if (!inp || !isElVisible(inp) || inp.disabled || inp.readOnly) return false;
+                  const tp = (inp.getAttribute('type') || 'text').toLowerCase();
+                  if (tp !== 'text') return false;
+                  if (inp.getAttribute('role') === 'combobox') return false;
+                  return true;
+                };
                 const titleInput = await waitFor(() => {
                   const lbl = Array.from(newArtModal.querySelectorAll('label, span, div')).find((el) => el.children.length === 0 && /^Title\s*\*?$/i.test(cleanText(el.textContent)));
                   if (lbl) {
                     let row = lbl.parentElement;
                     for (let d = 0; d < 4 && row && row !== newArtModal; d++, row = row.parentElement) {
-                      const inp = row.querySelector('input[type="text"], input:not([type])');
-                      if (inp && isElVisible(inp) && !inp.disabled && !inp.readOnly && inp.getAttribute('role') !== 'combobox') return inp;
+                      const inp = Array.from(row.querySelectorAll('input')).find(isTitleTextInput);
+                      if (inp) return inp;
                     }
                   }
-                  const inps = Array.from(newArtModal.querySelectorAll('input[type="text"], input:not([type])'));
-                  return inps.find((inp) => isElVisible(inp) && !inp.disabled && !inp.readOnly && inp.getAttribute('role') !== 'combobox');
+                  return Array.from(newArtModal.querySelectorAll('input')).find(isTitleTextInput);
                 }, 4000, 70);
 
                 const findEnabledDone = () => {
