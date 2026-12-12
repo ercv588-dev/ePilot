@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '3.4.2';
+  const VERSION = '3.4.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -543,11 +543,25 @@
     const prevArticleId = parseArticleIdFromUrl();
     const prevIframe = document.querySelector('iframe.cke_wysiwyg_frame');
     const prevIframeTitle = prevIframe ? prevIframe.getAttribute('title') || '' : '';
+    const prevBodyHtml =
+      prevIframe && prevIframe.contentDocument && prevIframe.contentDocument.body
+        ? (prevIframe.contentDocument.body.innerHTML || '').trim()
+        : '';
+    const clickPerfTime = performance.now();
+
+    const readLiveIframeHtml = () => {
+      const f = document.querySelector('iframe.cke_wysiwyg_frame');
+      if (f && f.contentDocument && f.contentDocument.body) {
+        return (f.contentDocument.body.innerHTML || '').trim();
+      }
+      const ta = document.querySelector('textarea.cke_source');
+      return ta ? (ta.value || '').trim() : '';
+    };
 
     rowMeta.clickEl.scrollIntoView({ block: 'nearest' });
     rowMeta.clickEl.click();
 
-    // Fast, exact readiness check: poll every 50ms until the new article's CKEditor iframe mounts with its exact ID
+    // 1. Wait until the NEW article's header/URL and CKEditor iframe mount with its exact ID
     await waitFor(() => {
       const curArtId = parseArticleIdFromUrl();
       const titleEl = document.querySelector('.article-name-component_input-span');
@@ -566,14 +580,35 @@
       return (idChanged || titleMatches) && iframeReady;
     }, 8000, 50);
 
-    // Wait for CKEditor body HTML to populate (exits immediately once non-empty; caps at 1.2s for genuinely empty drafts)
+    const switchedArticle = Boolean(parseArticleIdFromUrl() && parseArticleIdFromUrl() !== prevArticleId);
+
+    // 2. CRITICAL: Never read the previous article's stale HTML while CKEditor is still loading the new article!
+    if (switchedArticle && prevBodyHtml.length > 0) {
+      const bodyTransitioned = await waitFor(() => {
+        const curHtml = readLiveIframeHtml();
+        return curHtml !== prevBodyHtml;
+      }, 5000, 50);
+      if (!bodyTransitioned) {
+        await waitForApiSettle(clickPerfTime, [parseArticleIdFromUrl()], 400, 4000);
+      }
+    }
+
+    // 3. Wait for the new article's body HTML to populate (exits immediately once non-empty & not stale; caps at 1.5s for genuinely empty drafts)
     await waitFor(() => {
-      const f = document.querySelector('iframe.cke_wysiwyg_frame');
-      if (!f || !f.contentDocument || !f.contentDocument.body) return false;
-      const html = (f.contentDocument.body.innerHTML || '').trim();
-      return html.length > 0 && html !== '<p><br></p>' && html !== '<p></p>' && html !== '<br>';
-    }, 1200, 50);
-    await sleep(60);
+      const html = readLiveIframeHtml();
+      const nonEmpty = html.length > 0 && html !== '<p><br></p>' && html !== '<p></p>' && html !== '<br>';
+      if (!nonEmpty) return false;
+      if (switchedArticle && prevBodyHtml.length > 0 && html === prevBodyHtml) return false;
+      return true;
+    }, 1500, 50);
+
+    // 4. Confirm DOM body has settled (two identical readings 80ms apart)
+    let snap1 = readLiveIframeHtml();
+    await sleep(80);
+    let snap2 = readLiveIframeHtml();
+    if (snap1 !== snap2) {
+      await sleep(160);
+    }
 
     const url = window.location.href;
     const numericId = parseArticleIdFromUrl();
@@ -844,6 +879,21 @@
                 if (optIncludeBody) {
                   try {
                     detail = await openAndExtractArticle(rowMeta);
+                    // Guard against consecutive stale-body bleed: if identical non-empty body as previous distinct article, wait & re-read once
+                    const prevArt = state.articles.length ? state.articles[state.articles.length - 1] : null;
+                    if (
+                      prevArt &&
+                      prevArt.recordType === 'Article' &&
+                      prevArt.articleId &&
+                      rowMeta.articleId &&
+                      prevArt.articleId !== rowMeta.articleId &&
+                      detail.bodyHtml &&
+                      detail.bodyHtml.length > 50 &&
+                      detail.bodyHtml === prevArt.bodyHtml
+                    ) {
+                      await sleep(1200);
+                      detail = await openAndExtractArticle(rowMeta);
+                    }
                   } catch (err) {
                     state.errors.push({
                       folderPath: folder.path,
@@ -3429,6 +3479,22 @@ renderList();
     if (urlMismatches > 0) { deductions += urlMismatches; issues.push(`${urlMismatches} folder-ID mismatch(es)`); }
     const missingMeta = onlyArticles.filter((a) => !a.title || (ui.optBody.checked && !a.numericId)).length;
     if (missingMeta > 0) { deductions += missingMeta; issues.push(`${missingMeta} incomplete article(s)`); }
+    // Verify no two distinct articles accidentally captured identical non-empty Body HTML
+    const bodyMap = new Map();
+    const dupPairs = [];
+    for (const a of onlyArticles) {
+      const bh = (a.bodyHtml || '').trim();
+      if (bh.length <= 80) continue;
+      if (bodyMap.has(bh)) {
+        dupPairs.push(`${bodyMap.get(bh)}=${a.articleId || a.title}`);
+      } else {
+        bodyMap.set(bh, a.articleId || a.title);
+      }
+    }
+    if (dupPairs.length > 0) {
+      deductions += dupPairs.length;
+      issues.push(`${dupPairs.length} duplicate body(ies): ${dupPairs.slice(0, 3).join(', ')}`);
+    }
     const checksPassed = Math.max(0, totalChecks - deductions);
     const pct = Math.round((checksPassed / totalChecks) * 1000) / 10;
     return { pct, checksPassed, totalChecks, issues };
