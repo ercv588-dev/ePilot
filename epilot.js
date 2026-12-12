@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '4.0';
+  const VERSION = '4.0.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4266,6 +4266,8 @@ renderList();
       '[data-testid*="create-folder" i]',
       '[data-testid*="add-folder" i]',
       '[data-testid*="new-folder" i]',
+      '[data-testid*="folders-add" i]',
+      '[data-testid*="folders-create" i]',
       'button[title*="New Folder" i]',
       'button[title*="Create Folder" i]',
       'button[title*="Add Folder" i]',
@@ -4280,7 +4282,21 @@ renderList();
       const el = document.querySelector(s);
       if (isElVisible(el)) return el;
     }
-    return findVisibleButton('New Folder') || findVisibleButton('Create Folder') || findVisibleButton('Add Folder');
+    const named = findVisibleButton('New Folder') || findVisibleButton('Create Folder') || findVisibleButton('Add Folder');
+    if (named) return named;
+    // Fallback: locate the circular "+" button inside the Folders pane header (left of Articles pane)
+    const folderTable = document.querySelector('table[data-testid="grid-folders"]');
+    let pane = folderTable ? folderTable.parentElement : null;
+    for (let depth = 0; depth < 7 && pane; depth++, pane = pane.parentElement) {
+      const btns = Array.from(pane.querySelectorAll('button, [role="button"]')).filter((b) => isElVisible(b) && !folderTable.contains(b));
+      const plus = btns.find((b) => {
+        const t = cleanText(b.textContent);
+        const ti = cleanText(b.getAttribute('title') || b.getAttribute('aria-label') || '').toLowerCase();
+        return t === '+' || ti.includes('add') || ti.includes('new') || ti.includes('create') || Boolean(b.querySelector('[class*="plus" i], [class*="add" i]'));
+      });
+      if (plus) return plus;
+    }
+    return null;
   }
 
   function findCreateArticleButton() {
@@ -4288,6 +4304,8 @@ renderList();
       '[data-testid*="create-article" i]',
       '[data-testid*="add-article" i]',
       '[data-testid*="new-article" i]',
+      '[data-testid*="articles-add" i]',
+      '[data-testid*="articles-create" i]',
       'button[title*="New Article" i]',
       'button[title*="Create Article" i]',
       'button[title*="Add Article" i]',
@@ -4302,7 +4320,34 @@ renderList();
       const el = document.querySelector(s);
       if (isElVisible(el)) return el;
     }
-    return findVisibleButton('New Article') || findVisibleButton('Create Article') || findVisibleButton('Add Article');
+    const named = findVisibleButton('New Article') || findVisibleButton('Create Article') || findVisibleButton('Add Article') || findVisibleButton('+ Article') || findVisibleButton('Article');
+    if (named) return named;
+    // Fallback: locate the circular "+" button inside the Articles pane header
+    const artTable = document.querySelector('table#table-article_list');
+    let pane = artTable ? artTable.parentElement : null;
+    for (let depth = 0; depth < 7 && pane; depth++, pane = pane.parentElement) {
+      const btns = Array.from(pane.querySelectorAll('button, [role="button"]')).filter((b) => isElVisible(b) && !artTable.contains(b));
+      const plus = btns.find((b) => {
+        const t = cleanText(b.textContent);
+        const ti = cleanText(b.getAttribute('title') || b.getAttribute('aria-label') || '').toLowerCase();
+        return t === '+' || ti.includes('add') || ti.includes('new') || ti.includes('create') || Boolean(b.querySelector('[class*="plus" i], [class*="add" i]'));
+      });
+      if (plus) return plus;
+    }
+    return null;
+  }
+
+  async function expandCustomAttributesPanel() {
+    const candidates = Array.from(document.querySelectorAll('button, a, [role="button"], span, div'));
+    const moreLink = candidates.find((el) => {
+      if (!isElVisible(el) || panel.contains(el)) return false;
+      const txt = cleanText(el.textContent);
+      return /^\d+\s+Custom Attributes$/i.test(txt) || /^View All Custom Attributes$/i.test(txt);
+    });
+    if (moreLink) {
+      moreLink.click();
+      await sleep(300);
+    }
   }
 
   function findDirectChildFolderRow(parentObj, childName) {
@@ -4407,6 +4452,8 @@ renderList();
   async function applyCustomAttributes(attrs) {
     const active = (attrs || []).filter((a) => cleanText(a.name) && cleanText(a.value));
     if (!active.length) return;
+
+    await expandCustomAttributesPanel();
 
     // Ensure Properties section is visible if collapsed
     const propsTab = findVisibleButton('Properties') || document.querySelector('[data-testid*="properties" i][role="tab"], button[title="Properties"]');
@@ -4721,7 +4768,8 @@ renderList();
     importState.customAttrs.push({ name: '', value: '' });
     renderImportAttrsUI();
   });
-  ui.impDetectAttrs.addEventListener('click', () => {
+  ui.impDetectAttrs.addEventListener('click', async () => {
+    await expandCustomAttributesPanel();
     const titles = Array.from(document.querySelectorAll('[data-testid="label-article-custom-attribute-title"]'));
     const vals = Array.from(document.querySelectorAll('[data-testid="label-article-custom-attribute-value"]'));
     if (!titles.length) {
