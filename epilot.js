@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '4.0.1';
+  const VERSION = '4.0.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4145,8 +4145,10 @@ renderList();
     items: [], // { relFolderParts: string[], fileName: string, file: File }
     folderOrder: [], // unique relative folder paths in parent-first order
     customAttrs: [
+      { name: 'Region', value: 'APAC' },
       { name: 'Content Type', value: 'General' },
       { name: 'Document Access', value: 'Everyone' },
+      { name: 'JS Theme', value: 'fLoadTKOTheme' },
       { name: 'Notification', value: 'None' },
     ],
     stoppedMidRun: false,
@@ -4337,19 +4339,6 @@ renderList();
     return null;
   }
 
-  async function expandCustomAttributesPanel() {
-    const candidates = Array.from(document.querySelectorAll('button, a, [role="button"], span, div'));
-    const moreLink = candidates.find((el) => {
-      if (!isElVisible(el) || panel.contains(el)) return false;
-      const txt = cleanText(el.textContent);
-      return /^\d+\s+Custom Attributes$/i.test(txt) || /^View All Custom Attributes$/i.test(txt);
-    });
-    if (moreLink) {
-      moreLink.click();
-      await sleep(300);
-    }
-  }
-
   function findDirectChildFolderRow(parentObj, childName) {
     const rows = getFolderRows();
     const pRow = findLiveFolderRow(parentObj);
@@ -4369,7 +4358,6 @@ renderList();
 
   async function ensureSubfolderInEgain(parentObj, childName) {
     await selectFolderAndWait(parentObj);
-    // Expand parent if collapsed so existing children are visible
     const pRow = findLiveFolderRow(parentObj);
     if (pRow) {
       const pInfo = getFolderInfo(pRow);
@@ -4449,66 +4437,143 @@ renderList();
     };
   }
 
+  async function openCustomAttributesModal() {
+    // Check if the Custom Attributes modal is already open
+    const findModal = () => Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i]')).find((m) => {
+      if (!isElVisible(m) || panel.contains(m)) return false;
+      const t = (m.textContent || '');
+      return /Custom Attributes/i.test(t) && Boolean(findVisibleButton('Done', m));
+    });
+    let modal = findModal();
+    if (modal) return modal;
+
+    // Click the "N Custom Attributes" link or "CUSTOM ATTRIB..." card/edit trigger in the right panel
+    const candidates = Array.from(document.querySelectorAll('button, a, [role="button"], span, div'));
+    const trigger = candidates.find((el) => {
+      if (!isElVisible(el) || panel.contains(el)) return false;
+      const txt = cleanText(el.textContent);
+      return /^\d+\s+Custom Attributes$/i.test(txt) || /^View All Custom Attributes$/i.test(txt) || /^Edit Custom Attributes$/i.test(txt);
+    }) || document.querySelector('[data-testid*="custom-attribute" i][role="button"], button[data-testid*="custom-attribute" i]');
+
+    if (trigger) {
+      trigger.click();
+      modal = await waitFor(findModal, 4000, 80);
+    }
+    return modal || null;
+  }
+
   async function applyCustomAttributes(attrs) {
     const active = (attrs || []).filter((a) => cleanText(a.name) && cleanText(a.value));
     if (!active.length) return;
 
-    await expandCustomAttributesPanel();
-
-    // Ensure Properties section is visible if collapsed
-    const propsTab = findVisibleButton('Properties') || document.querySelector('[data-testid*="properties" i][role="tab"], button[title="Properties"]');
-    if (isElVisible(propsTab) && propsTab.getAttribute('aria-selected') === 'false') {
-      propsTab.click();
-      await sleep(250);
-    }
+    const modal = await openCustomAttributesModal();
+    const scope = modal || document;
 
     for (const attr of active) {
       const wantName = cleanText(attr.name).toLowerCase();
-      const wantVal = cleanText(attr.value);
+      const wantVals = String(attr.value).split(',').map((v) => cleanText(v)).filter(Boolean);
+      if (!wantVals.length) continue;
 
-      // Locate matching custom attribute label in eGain
-      const titleEls = Array.from(document.querySelectorAll('[data-testid="label-article-custom-attribute-title"], label, [class*="attribute" i]'));
-      const labelEl = titleEls.find((el) => !panel.contains(el) && cleanText(el.textContent).replace(/:$/, '').toLowerCase() === wantName);
+      // Find the label element for this attribute inside the Custom Attributes modal
+      const labelEls = Array.from(scope.querySelectorAll('label, span, div, td, th')).filter((el) => {
+        if (!isElVisible(el) || panel.contains(el)) return false;
+        if (el.children.length > 0) return false;
+        return cleanText(el.textContent).replace(/:$/, '').toLowerCase() === wantName;
+      });
+      const labelEl = labelEls[0];
       if (!labelEl) continue;
 
-      const container = labelEl.closest('[class*="attribute" i], .form-group, .row, li, div')?.parentElement || labelEl.parentElement;
-      if (!container) continue;
+      // Walk up to the row container holding the label + control (+ optional "+" button)
+      let rowEl = labelEl.parentElement;
+      for (let d = 0; d < 5 && rowEl && rowEl !== scope; d++) {
+        const hasCtrl = rowEl.querySelector('select, input, textarea, [role="combobox"], button, [role="button"]');
+        if (hasCtrl) break;
+        rowEl = rowEl.parentElement;
+      }
+      if (!rowEl) continue;
+      rowEl.scrollIntoView({ block: 'center' });
+      await sleep(80);
 
-      // 1. Native <select>
-      const sel = container.querySelector('select');
+      // 1. Native <select> (e.g. Content Type, Document Access, Notification)
+      const sel = rowEl.querySelector('select');
       if (isElVisible(sel)) {
-        const opt = Array.from(sel.options).find((o) => cleanText(o.textContent).toLowerCase() === wantVal.toLowerCase() || cleanText(o.value).toLowerCase() === wantVal.toLowerCase());
+        const want = wantVals[0].toLowerCase();
+        const opt = Array.from(sel.options).find((o) => cleanText(o.textContent).toLowerCase() === want || cleanText(o.value).toLowerCase() === want);
         if (opt) {
           sel.value = opt.value;
           sel.dispatchEvent(new Event('change', { bubbles: true }));
           await sleep(120);
-          continue;
         }
+        continue;
       }
 
-      // 2. Native text <input> or <textarea>
-      const inp = container.querySelector('input[type="text"], input:not([type]), textarea');
-      if (isElVisible(inp) && !inp.readOnly && inp.getAttribute('role') !== 'combobox') {
-        setReactInputValue(inp, wantVal);
+      // 2. Editable text <input> / <textarea> (e.g. JS Theme)
+      const inp = rowEl.querySelector('input[type="text"], input:not([type]), textarea');
+      if (isElVisible(inp) && !inp.readOnly && !inp.disabled && inp.getAttribute('role') !== 'combobox') {
+        setReactInputValue(inp, wantVals.join(', '));
         await sleep(120);
         continue;
       }
 
-      // 3. Custom dropdown / combobox / value button
-      const trigger =
-        container.querySelector('[role="combobox"], [role="button"], button, [data-testid="label-article-custom-attribute-value"]') ||
-        labelEl.nextElementSibling;
-      if (isElVisible(trigger)) {
-        trigger.click();
+      // 3. Multi-select table with circular "+" button (e.g. Region, Certification, A, kVA, kW, V)
+      const plusBtn = Array.from(rowEl.querySelectorAll('button, [role="button"]')).find((b) => {
+        if (!isElVisible(b)) return false;
+        const t = cleanText(b.textContent);
+        const ti = cleanText(b.getAttribute('title') || b.getAttribute('aria-label') || '').toLowerCase();
+        return t === '+' || ti.includes('add') || ti.includes('select') || Boolean(b.querySelector('[class*="plus" i], [class*="add" i], svg'));
+      });
+      const rowTxt = (rowEl.textContent || '').toLowerCase();
+      if (plusBtn && rowTxt.includes('name')) {
+        // Skip if all requested values are already listed in this row
+        const missingVals = wantVals.filter((v) => !rowTxt.includes(v.toLowerCase()));
+        if (missingVals.length > 0) {
+          plusBtn.click();
+          await sleep(300);
+          for (const v of missingVals) {
+            const opt = await waitFor(() => {
+              const all = Array.from(document.querySelectorAll('[role="option"], [role="menuitem"], label, li, td, span, div')).filter((o) => isElVisible(o) && !panel.contains(o) && o.children.length === 0);
+              return all.find((o) => cleanText(o.textContent).toLowerCase() === v.toLowerCase());
+            }, 2500, 70);
+            if (opt) {
+              opt.click();
+              await sleep(150);
+            }
+          }
+          // Close nested picker modal if a second Done/OK/Add button opened on top
+          const topDone = Array.from(document.querySelectorAll('button, [role="button"]')).filter((b) => isElVisible(b) && !panel.contains(b) && (cleanText(b.textContent).toLowerCase() === 'done' || cleanText(b.textContent).toLowerCase() === 'ok' || cleanText(b.textContent).toLowerCase() === 'add'));
+          if (topDone.length > 1) {
+            topDone[topDone.length - 1].click();
+            await sleep(220);
+          }
+        }
+        continue;
+      }
+
+      // 4. Custom single-select dropdown button (e.g. React dropdown for Content Type / Document Access / Notification)
+      const ddBtn = rowEl.querySelector('[role="combobox"], [aria-haspopup="listbox"], button, [role="button"]');
+      if (isElVisible(ddBtn)) {
+        const want = wantVals[0].toLowerCase();
+        if (cleanText(ddBtn.textContent).toLowerCase() === want) continue;
+        ddBtn.click();
         await sleep(220);
-        const optionEl = await waitFor(() => {
-          const opts = Array.from(document.querySelectorAll('[role="option"], [role="menuitem"], li[class*="option" i], .dropdown-item, div[class*="menu" i] li'));
-          return opts.find((o) => isElVisible(o) && cleanText(o.textContent).toLowerCase() === wantVal.toLowerCase());
+        const opt = await waitFor(() => {
+          const opts = Array.from(document.querySelectorAll('[role="option"], [role="menuitem"], li, .dropdown-item')).filter((o) => isElVisible(o) && !panel.contains(o));
+          return opts.find((o) => cleanText(o.textContent).toLowerCase() === want);
         }, 2000, 70);
-        if (optionEl) {
-          optionEl.click();
+        if (opt) {
+          opt.click();
           await sleep(150);
         }
+      }
+    }
+
+    // Click the yellow "Done" button at the bottom of the Custom Attributes modal to apply & close
+    if (modal) {
+      const doneBtn = findVisibleButton('Done', modal) || findVisibleButton('Save', modal) || findVisibleButton('OK', modal);
+      if (doneBtn) {
+        doneBtn.click();
+        await waitFor(() => !isElVisible(modal), 5000, 80);
+        await sleep(250);
       }
     }
   }
@@ -4769,7 +4834,6 @@ renderList();
     renderImportAttrsUI();
   });
   ui.impDetectAttrs.addEventListener('click', async () => {
-    await expandCustomAttributesPanel();
     const titles = Array.from(document.querySelectorAll('[data-testid="label-article-custom-attribute-title"]'));
     const vals = Array.from(document.querySelectorAll('[data-testid="label-article-custom-attribute-value"]'));
     if (!titles.length) {
@@ -4782,10 +4846,16 @@ renderList();
       const v = cleanText(vals[i] ? vals[i].textContent : '');
       if (k) detected.push({ name: k, value: v });
     }
+    // Also preserve Region & JS Theme if not in the collapsed 3-item preview
+    for (const def of [{ name: 'Region', value: 'APAC' }, { name: 'JS Theme', value: 'fLoadTKOTheme' }]) {
+      if (!detected.some((d) => d.name.toLowerCase() === def.name.toLowerCase())) {
+        detected.push(def);
+      }
+    }
     if (detected.length) {
       importState.customAttrs = detected;
       renderImportAttrsUI();
-      showPanelToast(`✅ Detected ${detected.length} Custom Attribute(s) from open article!`, 'ok');
+      showPanelToast(`✅ Loaded ${detected.length} Custom Attribute(s)!`, 'ok');
     }
   });
   ui.impDir.addEventListener('change', (e) => {
