@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '5.1.2';
+  const VERSION = '5.2.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -47,9 +47,10 @@
       }
       const tenantId = sessionStorage.getItem('eg_tenantId') || 'TMPROD67434354';
       const deptId = sessionStorage.getItem('eg_selectedDepartment') || '999';
+      const domain = sessionStorage.getItem('eg_domain') || 'vertiv.egain.cloud';
       let serviceHost = (sessionStorage.getItem('eg_serviceHost') || 'https://napsapps.egain.services').replace(/\/+$/, '');
       if (!/^https?:\/\//i.test(serviceHost)) serviceHost = `https://${serviceHost}`;
-      return { token, tenantId, deptId, serviceHost };
+      return { token, tenantId, deptId, domain, serviceHost };
     };
 
     const inferMediaKind = (name, mime) => {
@@ -96,20 +97,81 @@
     ].join(';');
 
     msPanel.innerHTML = `
+      <style>
+        #${PANEL_ID} *{box-sizing:border-box;}
+        #${PANEL_ID} button{transition:background 0.15s,opacity 0.15s;font-family:inherit;}
+        #${PANEL_ID} button:not(:disabled):hover{filter:brightness(1.12);}
+        #${PANEL_ID} input[type="checkbox"]{accent-color:#6366f1;width:14px;height:14px;cursor:pointer;margin:0;}
+      </style>
       <div id="egs-ms-hdr" style="background:linear-gradient(135deg,#171c28 0%,#232b3e 100%);padding:10px 12px 10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none;border-bottom:1px solid rgba(148,163,184,0.14);">
         <div style="font-weight:700;font-size:13px;display:flex;align-items:center;gap:7px;">
           <span>🧭 ePilot</span>
           <span style="font-size:10px;font-weight:600;background:rgba(99,102,241,0.22);color:#c7d2fe;border:1px solid rgba(129,140,248,0.32);padding:1.5px 7px;border-radius:999px;">v${VERSION}</span>
           <span style="font-size:10px;font-weight:600;background:rgba(16,185,129,0.2);color:#6ee7b7;border:1px solid rgba(52,211,153,0.32);padding:1.5px 7px;border-radius:999px;">Media Server</span>
         </div>
-        <div style="display:flex;gap:4px;">
-          <button id="egs-ms-close" style="width:26px;height:26px;border-radius:7px;background:transparent;border:none;color:#94a3b8;cursor:pointer;font-size:16px;line-height:1;">×</button>
+        <div style="display:flex;gap:4px;align-items:center;">
+          <button id="egs-ms-refresh" title="Check for ePilot update" style="width:26px;height:26px;border-radius:7px;background:transparent;border:none;color:#a5b4fc;cursor:pointer;font-size:14px;line-height:1;">↻</button>
+          <button id="egs-ms-close" title="Close" style="width:26px;height:26px;border-radius:7px;background:transparent;border:none;color:#94a3b8;cursor:pointer;font-size:16px;line-height:1;">×</button>
         </div>
       </div>
-      <div style="padding:12px;display:flex;flex-direction:column;gap:9px;overflow-y:auto;">
-        <div id="egs-ms-status" style="font-size:12px;color:#6ee7b7;line-height:1.45;background:rgba(16,185,129,0.14);border:1px solid rgba(52,211,153,0.34);border-radius:9px;padding:9px 11px;">Connecting Media Server...</div>
-        <button id="egs-ms-copy-key" style="background:linear-gradient(180deg,#6366f1 0%,#4f46e5 100%);color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:600;cursor:pointer;">Copy Media Server Key</button>
-        <div style="font-size:10.5px;color:#94a3b8;line-height:1.4;">Once connected in eGain, you can type any folder name (e.g. <code style="color:#a5b4fc;">cvrg_q33</code>) directly in ePilot's <b>Media</b> tab and click <b>Link Media to eGain</b> — no need to come back here!</div>
+      <div style="padding:10px 12px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;">
+        <div style="background:#262e40;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:7px 10px;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <div id="egs-ms-status" style="font-size:11px;color:#6ee7b7;line-height:1.35;">Connecting...</div>
+          <button id="egs-ms-copy-key" style="background:#2f3950;color:#e2e8f0;border:1px solid rgba(148,163,184,0.22);border-radius:7px;padding:4px 8px;font-size:10.5px;font-weight:600;cursor:pointer;white-space:nowrap;">Copy Key</button>
+        </div>
+
+        <div style="background:#262e40;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:9px 10px;display:flex;flex-direction:column;gap:7px;">
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;font-weight:700;">Upload Local Folder to Media Server</div>
+          <input type="file" id="egs-ms-dir" webkitdirectory directory multiple style="display:none;" />
+          <button id="egs-ms-pick" style="width:100%;background:#2f3950;color:#e2e8f0;border:1px solid rgba(148,163,184,0.22);border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer;">📁 Choose Local Folder (e.g. cvrg_q33)</button>
+          <div id="egs-ms-info" style="display:none;border-radius:8px;padding:6px 9px;font-size:11px;line-height:1.35;border:1px solid rgba(52,211,153,0.32);background:rgba(16,185,129,0.14);color:#6ee7b7;"></div>
+
+          <div style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:#e2e8f0;">
+            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
+              <input type="checkbox" id="egs-ms-inc-root" checked />
+              <span>Create root folder (e.g. cvrg_q33)</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
+              <input type="checkbox" id="egs-ms-skip-ex" checked />
+              <span>Skip existing files (uncheck to upload new version)</span>
+            </label>
+          </div>
+
+          <div style="background:#171c28;height:4px;border-radius:999px;overflow:hidden;">
+            <div id="egs-ms-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#6366f1,#34d399);transition:width 0.2s ease;"></div>
+          </div>
+
+          <div style="display:flex;gap:6px;">
+            <button id="egs-ms-upload" disabled style="flex:1;background:linear-gradient(180deg,#6366f1 0%,#4f46e5 100%);color:#fff;border:none;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;opacity:0.45;">Upload Folder</button>
+            <button id="egs-ms-pause" disabled style="background:rgba(245,158,11,0.15);color:#fbbf24;border:1px solid rgba(245,158,11,0.34);border-radius:8px;padding:7px 9px;font-size:11.5px;font-weight:600;cursor:pointer;opacity:0.45;">Pause</button>
+            <button id="egs-ms-stop" disabled style="background:rgba(244,63,94,0.15);color:#fda4af;border:1px solid rgba(244,63,94,0.34);border-radius:8px;padding:7px 9px;font-size:11.5px;font-weight:600;cursor:pointer;opacity:0.45;">Stop</button>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center;">
+            <div style="background:#171c28;border:1px solid rgba(148,163,184,0.14);border-radius:8px;padding:5px 3px;">
+              <div id="egs-ms-cfold" style="font-weight:700;font-size:13px;color:#a5b4fc;">0</div>
+              <div style="font-size:9.5px;color:#94a3b8;">Folders</div>
+            </div>
+            <div style="background:#171c28;border:1px solid rgba(148,163,184,0.14);border-radius:8px;padding:5px 3px;">
+              <div id="egs-ms-cup" style="font-weight:700;font-size:13px;color:#6ee7b7;">0</div>
+              <div style="font-size:9.5px;color:#94a3b8;">Uploaded</div>
+            </div>
+            <div style="background:#171c28;border:1px solid rgba(148,163,184,0.14);border-radius:8px;padding:5px 3px;">
+              <div id="egs-ms-cskip" style="font-weight:700;font-size:13px;color:#94a3b8;">0</div>
+              <div style="font-size:9.5px;color:#94a3b8;">Skipped</div>
+            </div>
+            <div style="background:#171c28;border:1px solid rgba(148,163,184,0.14);border-radius:8px;padding:5px 3px;">
+              <div id="egs-ms-cerr" style="font-weight:700;font-size:13px;color:#fda4af;">0</div>
+              <div style="font-size:9.5px;color:#94a3b8;">Errors</div>
+            </div>
+          </div>
+
+          <div id="egs-ms-up-status" style="font-size:11px;color:#cbd5e1;line-height:1.4;">Choose a local folder (like cvrg_q33) and click Upload Folder.</div>
+          <div id="egs-ms-log" style="max-height:150px;overflow-y:auto;border:1px solid rgba(148,163,184,0.16);border-radius:8px;padding:6px;background:#171c28;font-size:10.5px;display:flex;flex-direction:column;gap:3px;">
+            <div style="color:#64748b;text-align:center;padding:8px;">Upload log will appear here.</div>
+          </div>
+          <button id="egs-ms-reload" style="display:none;width:100%;background:rgba(16,185,129,0.16);color:#6ee7b7;border:1px solid rgba(52,211,153,0.34);border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:600;cursor:pointer;">Refresh Media Server View</button>
+        </div>
       </div>
     `;
     document.body.appendChild(msPanel);
@@ -132,14 +194,35 @@
     window.addEventListener('mouseup', () => { mDrag = false; });
 
     msPanel.querySelector('#egs-ms-close').addEventListener('click', () => msPanel.remove());
+    msPanel.querySelector('#egs-ms-refresh').addEventListener('click', () => {
+      const s = document.createElement('script');
+      s.src = `${LIVE_SCRIPT_URL}?v=${Date.now()}`;
+      document.head.appendChild(s);
+    });
     const msStatus = msPanel.querySelector('#egs-ms-status');
     const msCopyBtn = msPanel.querySelector('#egs-ms-copy-key');
+    const msDir = msPanel.querySelector('#egs-ms-dir');
+    const msPick = msPanel.querySelector('#egs-ms-pick');
+    const msInfo = msPanel.querySelector('#egs-ms-info');
+    const msIncRoot = msPanel.querySelector('#egs-ms-inc-root');
+    const msSkipEx = msPanel.querySelector('#egs-ms-skip-ex');
+    const msBar = msPanel.querySelector('#egs-ms-bar');
+    const msUploadBtn = msPanel.querySelector('#egs-ms-upload');
+    const msPauseBtn = msPanel.querySelector('#egs-ms-pause');
+    const msStopBtn = msPanel.querySelector('#egs-ms-stop');
+    const msCFold = msPanel.querySelector('#egs-ms-cfold');
+    const msCUp = msPanel.querySelector('#egs-ms-cup');
+    const msCSkip = msPanel.querySelector('#egs-ms-cskip');
+    const msCErr = msPanel.querySelector('#egs-ms-cerr');
+    const msUpStatus = msPanel.querySelector('#egs-ms-up-status');
+    const msLog = msPanel.querySelector('#egs-ms-log');
+    const msReload = msPanel.querySelector('#egs-ms-reload');
 
-    const copySessionKey = async () => {
+    const copySessionKey = async (allowAutoClose = false) => {
       const sess = getMediaServerSession();
       if (!sess.token) {
-        msStatus.style.cssText = 'font-size:12px;line-height:1.45;border-radius:9px;padding:9px 11px;background:rgba(244,63,94,0.14);color:#fda4af;border:1px solid rgba(251,113,133,0.34);';
-        msStatus.innerHTML = '⚠️ Media Server session token not found. Make sure Media Server finished loading and try again.';
+        msStatus.style.color = '#fda4af';
+        msStatus.textContent = '⚠️ Sign in to Media Server first';
         return;
       }
       const keyObj = {
@@ -158,36 +241,290 @@
           sentViaOpener = true;
         }
       } catch (_) {}
-      let copied = false;
-      try {
-        await navigator.clipboard.writeText(keyStr);
-        copied = true;
-      } catch (_) {
+      try { await navigator.clipboard.writeText(keyStr); } catch (_) {
         try {
           const ta = document.createElement('textarea');
           ta.value = keyStr;
           ta.style.cssText = 'position:fixed;opacity:0;left:-9999px;';
           document.body.appendChild(ta);
           ta.select();
-          copied = document.execCommand('copy');
+          document.execCommand('copy');
           ta.remove();
         } catch (__) {}
       }
-      if (sentViaOpener) {
-        msStatus.style.cssText = 'font-size:12px;line-height:1.45;border-radius:9px;padding:9px 11px;background:rgba(16,185,129,0.14);color:#6ee7b7;border:1px solid rgba(52,211,153,0.34);';
-        msStatus.innerHTML = '✅ <b>Connected to eGain!</b> Closing this tab and starting automatically...';
-        setTimeout(() => { try { window.close(); } catch (_) {} }, 600);
-      } else if (copied) {
-        msStatus.style.cssText = 'font-size:12px;line-height:1.45;border-radius:9px;padding:9px 11px;background:rgba(16,185,129,0.14);color:#6ee7b7;border:1px solid rgba(52,211,153,0.34);';
-        msStatus.innerHTML = '✅ <b>Connected!</b> Just switch back to your eGain tab — ePilot will auto-connect!';
-      } else {
-        msStatus.style.cssText = 'font-size:12px;line-height:1.45;border-radius:9px;padding:9px 11px;background:rgba(245,158,11,0.14);color:#fde68a;border:1px solid rgba(251,191,36,0.34);';
-        msStatus.innerHTML = 'Click <b>Copy Media Server Key</b> below, then switch back to eGain.';
+      msStatus.style.color = '#6ee7b7';
+      msStatus.textContent = sentViaOpener ? '✅ Connected to eGain (ready to upload or link!)' : '✅ Key copied for eGain (ready to upload!)';
+      if (allowAutoClose && sentViaOpener && location.hash === '#epilot-autoconnect') {
+        setTimeout(() => { try { window.close(); } catch (_) {} }, 500);
       }
     };
 
-    msCopyBtn.addEventListener('click', copySessionKey);
-    copySessionKey();
+    msCopyBtn.addEventListener('click', () => copySessionKey(false));
+    copySessionKey(true);
+
+    // Media Server Folder Uploader State & Helpers
+    const msState = { items: [], folderOrder: [], rootName: '', running: false, paused: false, stopReq: false };
+    const addMsLog = (icon, txt, color = '#cbd5e1') => {
+      const row = document.createElement('div');
+      row.style.cssText = `color:${color};line-height:1.3;word-break:break-word;`;
+      row.textContent = `${icon} ${txt}`;
+      msLog.appendChild(row);
+      msLog.scrollTop = msLog.scrollHeight;
+    };
+    const updateMsBtns = () => {
+      const hasItems = msState.items.length > 0;
+      msUploadBtn.disabled = msState.running || !hasItems;
+      msUploadBtn.style.opacity = (msState.running || !hasItems) ? '0.45' : '1';
+      msPauseBtn.disabled = !msState.running;
+      msPauseBtn.style.opacity = msState.running ? '1' : '0.45';
+      msPauseBtn.textContent = msState.paused ? 'Resume' : 'Pause';
+      msStopBtn.disabled = !msState.running;
+      msStopBtn.style.opacity = msState.running ? '1' : '0.45';
+      msPick.disabled = msState.running;
+      msPick.style.opacity = msState.running ? '0.5' : '1';
+    };
+
+    msPick.addEventListener('click', () => msDir.click());
+    msDir.addEventListener('change', (e) => {
+      const junk = new Set(['.ds_store', 'thumbs.db', 'desktop.ini']);
+      const files = Array.from(e.target.files || []).filter((f) => f.name && !f.name.startsWith('.') && !junk.has(f.name.toLowerCase()));
+      if (!files.length) {
+        msState.items = [];
+        msInfo.style.display = 'none';
+        msUpStatus.textContent = 'No uploadable files found in that folder.';
+        updateMsBtns();
+        e.target.value = '';
+        return;
+      }
+      const folderSet = new Set();
+      const items = [];
+      let totalBytes = 0;
+      for (const f of files) {
+        const rel = (f.webkitRelativePath || f.name).replace(/\\/g, '/');
+        const segs = rel.split('/').filter(Boolean);
+        const fileName = segs.pop();
+        const relFolderParts = segs;
+        const relFolderKey = relFolderParts.join('/');
+        totalBytes += f.size || 0;
+        items.push({ relFolderParts, relFolderKey, fileName, file: f });
+        let acc = [];
+        for (const p of relFolderParts) {
+          acc.push(p);
+          folderSet.add(acc.join('/'));
+        }
+      }
+      items.sort((a, b) => `${a.relFolderKey}/${a.fileName}`.localeCompare(`${b.relFolderKey}/${b.fileName}`, undefined, { numeric: true }));
+      msState.rootName = items[0].relFolderParts[0] || 'Folder';
+      msState.items = items;
+      msState.folderOrder = Array.from(folderSet).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b, undefined, { numeric: true }));
+      const mb = (totalBytes / (1024 * 1024)).toFixed(1);
+      msInfo.style.display = 'block';
+      msInfo.innerHTML = `<div style="font-weight:700;">&#9989; ${msState.rootName}</div><div style="opacity:0.9;">${msState.folderOrder.length} folder(s) · ${items.length} file(s) · ${mb} MB</div>`;
+      msUpStatus.textContent = `Ready! Click Upload Folder to upload "${msState.rootName}" to Media Server.`;
+      msBar.style.width = '0%';
+      msReload.style.display = 'none';
+      updateMsBtns();
+      e.target.value = '';
+    });
+
+    msPauseBtn.addEventListener('click', () => {
+      msState.paused = !msState.paused;
+      updateMsBtns();
+      msUpStatus.textContent = msState.paused ? 'Paused. Click Resume to continue.' : 'Resuming upload...';
+    });
+    msStopBtn.addEventListener('click', () => {
+      msState.stopReq = true;
+      msState.paused = false;
+      msUpStatus.textContent = 'Stopping after current file...';
+    });
+    msReload.addEventListener('click', () => location.reload());
+
+    msUploadBtn.addEventListener('click', async () => {
+      if (msState.running || !msState.items.length) return;
+      const sess = getMediaServerSession();
+      if (!sess.token) {
+        msUpStatus.textContent = '⚠️ Media Server session token not found. Refresh the page and try again.';
+        return;
+      }
+      const incRoot = msIncRoot.checked;
+      const skipEx = msSkipEx.checked;
+      msState.running = true;
+      msState.paused = false;
+      msState.stopReq = false;
+      msLog.innerHTML = '';
+      msReload.style.display = 'none';
+      let cFold = 0, cUp = 0, cSkip = 0, cErr = 0;
+      const syncStats = () => {
+        msCFold.textContent = String(cFold);
+        msCUp.textContent = String(cUp);
+        msCSkip.textContent = String(cSkip);
+        msCErr.textContent = String(cErr);
+      };
+      syncStats();
+      updateMsBtns();
+
+      const waitMsPaused = async () => {
+        while (msState.paused && !msState.stopReq) await new Promise((r) => setTimeout(r, 150));
+      };
+
+      const listChildFolders = async (parentId) => {
+        const all = [];
+        let lastKey = null;
+        for (let g = 0; g < 60; g++) {
+          let url = `${sess.serviceHost}/media-server/v1/assets?departmentId=${encodeURIComponent(sess.deptId)}&type=folder`;
+          if (parentId) url += `&assetId=${encodeURIComponent(parentId)}`;
+          if (lastKey) url += `&lastEvaluatedKey=${encodeURIComponent(typeof lastKey === 'string' ? lastKey : JSON.stringify(lastKey))}`;
+          const resp = await fetch(url, { headers: { Authorization: `Bearer ${sess.token}`, Accept: 'application/json' } });
+          if (!resp.ok) throw new Error(`List folders failed (${resp.status})`);
+          const data = await resp.json();
+          const batch = Array.isArray(data) ? data : (data.assets || data.items || data.data || []);
+          all.push(...batch);
+          lastKey = data && (data.lastEvaluatedKey || data.LastEvaluatedKey || null);
+          if (!lastKey || !batch.length) break;
+        }
+        return all;
+      };
+
+      const folderIdCache = new Map();
+      folderIdCache.set('', '');
+
+      const ensureRemoteFolder = async (parentId, folderName) => {
+        const createUrl = `${sess.serviceHost}/media-server/v1/create/folder?departmentId=${encodeURIComponent(sess.deptId)}`;
+        const resp = await fetch(createUrl, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${sess.token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ domain: sess.domain, parentAssetId: parentId || '', currentFolderName: folderName }),
+        });
+        let data = {};
+        try { data = await resp.json(); } catch (_) {}
+        if (resp.ok && data && data.asset && data.asset.assetId) {
+          return { assetId: data.asset.assetId, created: true };
+        }
+        // Folder already exists (409 or isError) -> look up its assetId under parentId
+        const children = await listChildFolders(parentId || '');
+        const hit = children.find((f) => (f.name || '').trim().toLowerCase() === folderName.toLowerCase());
+        if (hit && hit.assetId) return { assetId: hit.assetId, created: false };
+        throw new Error((data && data.message) || `Create folder "${folderName}" failed (${resp.status})`);
+      };
+
+      try {
+        // Phase 1: Ensure all folders top-down
+        const folderPaths = Array.from(new Set(
+          msState.folderOrder
+            .map((k) => {
+              const parts = k.split('/').filter(Boolean);
+              return (incRoot ? parts : parts.slice(1)).join('/');
+            })
+            .filter(Boolean)
+        )).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b, undefined, { numeric: true }));
+
+        msUpStatus.textContent = `Phase 1/2: Creating ${folderPaths.length} folder(s)...`;
+        for (let i = 0; i < folderPaths.length; i++) {
+          if (msState.stopReq) break;
+          await waitMsPaused();
+          if (msState.stopReq) break;
+          const relKey = folderPaths[i];
+          const parts = relKey.split('/');
+          let curParts = [];
+          let parentId = '';
+          for (const part of parts) {
+            curParts.push(part);
+            const key = curParts.join('/');
+            if (folderIdCache.has(key)) {
+              parentId = folderIdCache.get(key);
+              continue;
+            }
+            const res = await ensureRemoteFolder(parentId, part);
+            folderIdCache.set(key, res.assetId);
+            parentId = res.assetId;
+            cFold++;
+            syncStats();
+            addMsLog(res.created ? '📁' : '📂', `${res.created ? 'Created' : 'Found'} folder: ${key}`, res.created ? '#7dd3fc' : '#94a3b8');
+          }
+          msBar.style.width = `${Math.min(18, Math.round(((i + 1) / Math.max(1, folderPaths.length)) * 18))}%`;
+        }
+
+        // Phase 2: Upload all files
+        for (let i = 0; i < msState.items.length; i++) {
+          if (msState.stopReq) break;
+          await waitMsPaused();
+          if (msState.stopReq) break;
+          const item = msState.items[i];
+          const targetParts = incRoot ? item.relFolderParts : item.relFolderParts.slice(1);
+          const folderKey = targetParts.join('/');
+          const parentFolderAssetId = folderIdCache.get(folderKey) || '';
+          const mimeType = item.file.type || inferFallbackMime(item.fileName);
+
+          msUpStatus.textContent = `Uploading (${i + 1}/${msState.items.length}): ${item.fileName}`;
+          try {
+            const reqBody = {
+              domain: sess.domain,
+              parentFolderAssetId,
+              assets: [{ name: item.fileName, size: item.file.size, mimeType, type: 'file' }],
+            };
+            const reqResp = await fetch(`${sess.serviceHost}/media-server/v1/upload/files?departmentId=${encodeURIComponent(sess.deptId)}`, {
+              method: 'POST',
+              headers: { Authorization: `Bearer ${sess.token}`, 'Content-Type': 'application/json' },
+              body: JSON.stringify(reqBody),
+            });
+            const reqData = await reqResp.json();
+            let assetRes = reqData && Array.isArray(reqData.assets) ? reqData.assets[0] : null;
+            if (!assetRes) throw new Error((reqData && reqData.message) || `Upload URL request failed (${reqResp.status})`);
+
+            if (assetRes.fileExists) {
+              if (skipEx) {
+                cSkip++;
+                syncStats();
+                addMsLog('⏭️', `Skipped (exists): ${folderKey ? folderKey + '/' : ''}${item.fileName}`, '#94a3b8');
+                msBar.style.width = `${18 + Math.round(((i + 1) / msState.items.length) * 82)}%`;
+                continue;
+              }
+              const verResp = await fetch(`${sess.serviceHost}/media-server/v1/upload/files/version?departmentId=${encodeURIComponent(sess.deptId)}`, {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${sess.token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify(reqBody),
+              });
+              const verData = await verResp.json();
+              assetRes = verData && Array.isArray(verData.assets) ? verData.assets[0] : null;
+              if (!assetRes || !assetRes.uploadURL) throw new Error((assetRes && (assetRes.message || assetRes.errorMessage)) || 'Version upload URL failed');
+            }
+
+            if (assetRes.isError || !assetRes.uploadURL) {
+              throw new Error(assetRes.message || assetRes.errorMessage || 'No presigned uploadURL returned');
+            }
+
+            const buf = await item.file.arrayBuffer();
+            const putResp = await fetch(assetRes.uploadURL, {
+              method: 'PUT',
+              headers: { 'Content-Type': mimeType },
+              body: buf,
+            });
+            if (!putResp.ok) throw new Error(`S3 PUT failed (${putResp.status})`);
+
+            cUp++;
+            syncStats();
+            addMsLog('✅', `Uploaded: ${folderKey ? folderKey + '/' : ''}${item.fileName}`, '#6ee7b7');
+          } catch (err) {
+            cErr++;
+            syncStats();
+            addMsLog('⚠️', `Error on ${item.fileName}: ${err.message || err}`, '#fda4af');
+          }
+          msBar.style.width = `${18 + Math.round(((i + 1) / msState.items.length) * 82)}%`;
+        }
+
+        msUpStatus.textContent = msState.stopReq
+          ? `⏸ Stopped · Folders: ${cFold} · Uploaded: ${cUp} · Skipped: ${cSkip} · Errors: ${cErr}`
+          : `${cErr ? '⚠️' : '✅'} Done! Folders: ${cFold} · Uploaded: ${cUp} · Skipped: ${cSkip} · Errors: ${cErr}`;
+        msReload.style.display = 'block';
+        copySessionKey(false);
+      } catch (err) {
+        msUpStatus.textContent = `⚠️ Error: ${err.message || err}`;
+      } finally {
+        msState.running = false;
+        msState.paused = false;
+        updateMsBtns();
+      }
+    });
     return;
   }
   // Ensure Chrome/Edge/Firefox don't cap the PerformanceResourceTiming buffer at 250 entries during large scans
@@ -6082,7 +6419,7 @@ renderList();
     if (!hasMapForFolder && (!mediaState.auth || !mediaState.auth.token)) {
       pendingAutoLinkAfterConnect = true;
       setMediaStatus('Opening Media Server — click your ePilot bookmarklet once there and linking will start automatically!', 'warn');
-      window.open(MEDIA_SERVER_LANDING_URL, 'epilot_media_server');
+      window.open(`${MEDIA_SERVER_LANDING_URL}#epilot-autoconnect`, 'epilot_media_server');
       return;
     }
     const needFetch = Boolean(folderQuery && (!mediaState.map || cleanText(mediaState.map.folderName).toLowerCase() !== folderQuery.toLowerCase()));
