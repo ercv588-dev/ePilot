@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '3.4.3';
+  const VERSION = '3.4.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -338,6 +338,7 @@
         folderId: rInfo.folderId || '',
         isLeaf: rInfo.expandState === 'Leaf',
         articleCount: 0,
+        articleTotal: 0,
         status: 'pending',
         currentArticle: '',
       });
@@ -831,6 +832,8 @@
               const pageTargets = getArticleRows()
                 .map((tr) => parseArticleRowMetadata(tr))
                 .filter((m) => m.title || m.articleId);
+              folder.articleTotal = pageNum === 1 ? pageTargets.length : (folder.articleTotal || 0) + pageTargets.length;
+              renderLiveTree(false);
 
               for (let rIdx = 0; rIdx < pageTargets.length; rIdx++) {
                 if (state.stopRequested) break;
@@ -2570,6 +2573,8 @@ renderList();
           const pageTargets = getArticleRows()
             .map((tr) => parseArticleRowMetadata(tr))
             .filter((m) => m.title || m.articleId);
+          folder.articleTotal = pageNum === 1 ? pageTargets.length : (folder.articleTotal || 0) + pageTargets.length;
+          renderLiveTree(false);
 
           for (let rIdx = 0; rIdx < pageTargets.length; rIdx++) {
             if (state.stopRequested) break;
@@ -3192,6 +3197,8 @@ renderList();
           const pageTargets = getArticleRows()
             .map((tr) => parseArticleRowMetadata(tr))
             .filter((m) => m.title || m.articleId);
+          folder.articleTotal = pageNum === 1 ? pageTargets.length : (folder.articleTotal || 0) + pageTargets.length;
+          renderLiveTree(false);
 
           const deferred = [];
           const runTarget = async (target, idx, total, isRetry) => {
@@ -3439,9 +3446,14 @@ renderList();
       const bg = isActive ? 'rgba(99,102,241,0.16)' : 'transparent';
       const border = isActive ? '3px solid #818cf8' : '3px solid transparent';
       const color = isActive ? '#c7d2fe' : f.status === 'done' ? '#e2e8f0' : f.status === 'error' ? '#fda4af' : '#64748b';
+      const badgeText = isActive && f.articleTotal > 0
+        ? `${f.articleCount}/${f.articleTotal}`
+        : f.articleCount > 0
+        ? String(f.articleCount)
+        : '';
       const badge = f.status === 'done' || isActive
-        ? (f.articleCount > 0
-          ? `<span style="font-size:10px;background:rgba(99,102,241,0.22);color:#a5b4fc;padding:1px 6px;border-radius:999px;font-weight:600;flex-shrink:0;">${f.articleCount}</span>`
+        ? (badgeText
+          ? `<span style="font-size:10px;background:rgba(99,102,241,0.22);color:#a5b4fc;padding:1px 6px;border-radius:999px;font-weight:600;flex-shrink:0;">${badgeText}</span>`
           : (f.status === 'done' ? '<span style="font-size:10px;color:#64748b;flex-shrink:0;">empty</span>' : ''))
         : '';
       const sub = isActive && f.currentArticle
