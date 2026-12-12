@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '4.3.2';
+  const VERSION = '4.3.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2517,11 +2517,18 @@ renderList();
   }
 
   function setReactInputValue(el, value) {
+    const tracker = el._valueTracker;
+    const prev = el.value;
     const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
     if (setter) setter.call(el, value);
     else el.value = value;
-    el.dispatchEvent(new Event('input', { bubbles: true }));
+    if (tracker) tracker.setValue(prev === value ? '' : prev);
+    try {
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: String(value) }));
+    } catch (_) {
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
     el.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
@@ -4358,21 +4365,45 @@ renderList();
     ];
     for (const s of sels) {
       const el = document.querySelector(s);
-      if (isElVisible(el)) return el;
+      if (isElVisible(el) && !panel.contains(el)) return el;
     }
-    const named = findVisibleButton('New Article') || findVisibleButton('Create Article') || findVisibleButton('Add Article') || findVisibleButton('+ Article') || findVisibleButton('Article');
-    if (named) return named;
-    // Fallback: locate the circular "+" button inside the Articles pane header
-    const artTable = document.querySelector('table#table-article_list');
-    let pane = artTable ? artTable.parentElement : null;
-    for (let depth = 0; depth < 7 && pane; depth++, pane = pane.parentElement) {
-      const btns = Array.from(pane.querySelectorAll('button, [role="button"]')).filter((b) => isElVisible(b) && !artTable.contains(b));
-      const plus = btns.find((b) => {
-        const t = cleanText(b.textContent);
-        const ti = cleanText(b.getAttribute('title') || b.getAttribute('aria-label') || '').toLowerCase();
-        return t === '+' || ti.includes('add') || ti.includes('new') || ti.includes('create') || Boolean(b.querySelector('[class*="plus" i], [class*="add" i]'));
-      });
-      if (plus) return plus;
+    const named = findVisibleButton('New Article') || findVisibleButton('Create Article') || findVisibleButton('Add Article') || findVisibleButton('+ Article');
+    if (named && !panel.contains(named)) return named;
+
+    const folderTable = document.querySelector('table[data-testid="grid-folders"]');
+    const folderRect = folderTable ? folderTable.getBoundingClientRect() : null;
+    const isPlusBtn = (b) => {
+      if (!isElVisible(b) || panel.contains(b)) return false;
+      if (folderTable && folderTable.contains(b)) return false;
+      if (folderRect && b.getBoundingClientRect().left < folderRect.right - 12) return false;
+      const t = cleanText(b.textContent);
+      const ti = cleanText(b.getAttribute('title') || b.getAttribute('aria-label') || b.getAttribute('data-testid') || '').toLowerCase();
+      return t === '+' || ti.includes('add') || ti.includes('new') || ti.includes('create') || Boolean(b.querySelector('[class*="plus" i], [class*="add" i]'));
+    };
+
+    // Anchor 1: Find the "Articles" pane heading (works even when the folder is completely empty!)
+    const articlesHeading = Array.from(document.querySelectorAll('h1, h2, h3, h4, span, div')).find((el) => {
+      if (!isElVisible(el) || panel.contains(el) || el.children.length > 0) return false;
+      if (cleanText(el.textContent) !== 'Articles') return false;
+      if (folderRect && el.getBoundingClientRect().left < folderRect.right - 20) return false;
+      return true;
+    });
+    if (articlesHeading) {
+      let pane = articlesHeading.parentElement;
+      for (let depth = 0; depth < 6 && pane; depth++, pane = pane.parentElement) {
+        if (folderTable && pane.contains(folderTable)) break;
+        const btns = Array.from(pane.querySelectorAll('button, [role="button"]')).filter(isPlusBtn);
+        if (btns.length) return btns[0];
+      }
+    }
+
+    // Anchor 2: div.article_list_css or table#table-article_list (never crossing into Folders pane)
+    const artAnchor = document.querySelector('div.article_list_css') || document.querySelector('table#table-article_list');
+    let pane = artAnchor ? artAnchor.parentElement : null;
+    for (let depth = 0; depth < 6 && pane; depth++, pane = pane.parentElement) {
+      if (folderTable && pane.contains(folderTable)) break;
+      const btns = Array.from(pane.querySelectorAll('button, [role="button"]')).filter((b) => isPlusBtn(b) && (!artAnchor || !artAnchor.contains(b)));
+      if (btns.length) return btns[0];
     }
     return null;
   }
@@ -5065,66 +5096,94 @@ renderList();
             } else {
               const openAndSubmitNewArticleModal = async () => {
                 const newArtBtn = findCreateArticleButton();
-                if (!newArtBtn) throw new Error('Create Article button not found in eGain toolbar');
+                if (!newArtBtn) throw new Error('Create Article (+) button not found in Articles pane');
                 newArtBtn.click();
                 await sleep(450);
-                const newArtModal = await waitFor(
-                  () => Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i]')).find((m) => isElVisible(m) && !panel.contains(m)),
-                  5000,
-                  80
-                );
-                if (!newArtModal) return false;
-                await sleep(350);
+                const findNewArtModal = () => Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i]')).find((m) => {
+                  if (!isElVisible(m) || panel.contains(m)) return false;
+                  const txt = m.textContent || '';
+                  return /New Article/i.test(txt) || (/Title/i.test(txt) && Boolean(findVisibleButton('Done', m) || findVisibleButton('Cancel', m)));
+                });
+                const newArtModal = await waitFor(findNewArtModal, 5000, 80);
+                if (!newArtModal) return { status: 'no_modal' };
+                await sleep(300);
+
+                // Find Title* input specifically (avoid comboboxes or readOnly Folder Path)
                 const titleInput = await waitFor(() => {
+                  const lbl = Array.from(newArtModal.querySelectorAll('label, span, div')).find((el) => el.children.length === 0 && /^Title\s*\*?$/i.test(cleanText(el.textContent)));
+                  if (lbl) {
+                    let row = lbl.parentElement;
+                    for (let d = 0; d < 4 && row && row !== newArtModal; d++, row = row.parentElement) {
+                      const inp = row.querySelector('input[type="text"], input:not([type])');
+                      if (inp && isElVisible(inp) && !inp.disabled && !inp.readOnly && inp.getAttribute('role') !== 'combobox') return inp;
+                    }
+                  }
                   const inps = Array.from(newArtModal.querySelectorAll('input[type="text"], input:not([type])'));
                   return inps.find((inp) => isElVisible(inp) && !inp.disabled && !inp.readOnly && inp.getAttribute('role') !== 'combobox');
                 }, 4000, 70);
-                const fillTitle = async () => {
+
+                const findEnabledDone = () => {
+                  const b = findVisibleButton('Done', newArtModal) || findVisibleButton('Create', newArtModal) || findVisibleButton('Next', newArtModal) || findVisibleButton('OK', newArtModal);
+                  if (!b) return null;
+                  const isDis = b.disabled || b.getAttribute('aria-disabled') === 'true' || b.classList.contains('disabled');
+                  return isDis ? null : b;
+                };
+
+                const fillTitle = async (attempt) => {
                   if (!titleInput) return;
                   titleInput.focus();
-                  titleInput.select();
-                  try { document.execCommand('insertText', false, title); } catch (_) {}
-                  if (titleInput.value !== title) setReactInputValue(titleInput, title);
-                  else {
-                    titleInput.dispatchEvent(new Event('input', { bubbles: true }));
-                    titleInput.dispatchEvent(new Event('change', { bubbles: true }));
+                  if (attempt === 1) {
+                    setReactInputValue(titleInput, title);
+                    titleInput.dispatchEvent(new KeyboardEvent('keyup', { key: 'a', bubbles: true }));
+                  } else {
+                    // Fallback: clear, execCommand insertText, then force React tracker sync + blur
+                    setReactInputValue(titleInput, '');
+                    await sleep(100);
+                    titleInput.focus();
+                    titleInput.select();
+                    try { document.execCommand('insertText', false, title); } catch (_) {}
+                    setReactInputValue(titleInput, title);
+                    titleInput.dispatchEvent(new KeyboardEvent('keyup', { key: 'a', bubbles: true }));
+                    titleInput.dispatchEvent(new Event('blur', { bubbles: true }));
                   }
-                  titleInput.dispatchEvent(new KeyboardEvent('keyup', { key: 'a', bubbles: true }));
                   await sleep(250);
                 };
-                await fillTitle();
-                let doneBtn = await waitFor(() => {
-                  const b = findVisibleButton('Done', newArtModal) || findVisibleButton('Create', newArtModal) || findVisibleButton('Next', newArtModal) || findVisibleButton('OK', newArtModal);
-                  return (b && !b.disabled) ? b : null;
-                }, 2500, 80);
+
+                await fillTitle(1);
+                let doneBtn = await waitFor(findEnabledDone, 2500, 80);
                 if (!doneBtn) {
-                  await fillTitle();
-                  doneBtn = await waitFor(() => {
-                    const b = findVisibleButton('Done', newArtModal) || findVisibleButton('Create', newArtModal) || findVisibleButton('Next', newArtModal) || findVisibleButton('OK', newArtModal);
-                    return (b && !b.disabled) ? b : null;
-                  }, 3000, 80);
+                  await fillTitle(2);
+                  doneBtn = await waitFor(findEnabledDone, 3000, 80);
                 }
                 if (!doneBtn) {
+                  const allInps = Array.from(newArtModal.querySelectorAll('input')).map((i) => `${i.readOnly || i.disabled ? 'ro' : 'ed'}="${cleanText(i.value)}"`).join(', ');
                   const cancelBtn = findVisibleButton('Cancel', newArtModal);
                   if (cancelBtn) cancelBtn.click();
                   await sleep(350);
-                  return null;
+                  return { status: 'done_disabled', diag: `inputs=[${allInps}]` };
                 }
                 doneBtn.click();
                 await waitFor(() => !isElVisible(newArtModal), 8000, 80);
                 await sleep(350);
-                return true;
+                return { status: 'ok' };
               };
 
               const prevUrlId = parseArticleIdFromUrl();
               let modalRes = await openAndSubmitNewArticleModal();
-              if (modalRes === null) {
-                // Retry once after refreshing folder selection (fixes 2nd consecutive article in same folder)
-                await selectFolderAndWait(targetFolderObj);
-                await sleep(400);
+              if (modalRes.status !== 'ok') {
+                // Force re-click the folder row (even if alreadySelected) and retry once
+                const liveRow = findLiveFolderRow(targetFolderObj);
+                if (liveRow) {
+                  const clickTarget = liveRow.querySelector('.listViewForTree .common-ellipses') || liveRow.querySelector('td.listViewForTreeContainer') || liveRow;
+                  clickTarget.click();
+                  await sleep(600);
+                }
                 modalRes = await openAndSubmitNewArticleModal();
-                if (modalRes === null) {
-                  throw new Error(`Done button stayed disabled in New Article modal for "${title}"`);
+                if (modalRes.status === 'no_modal') {
+                  throw new Error(`New Article modal did not open for "${title}"`);
+                }
+                if (modalRes.status !== 'ok') {
+                  throw new Error(`Done button stayed disabled in New Article modal for "${title}" (${modalRes.diag || ''})`);
                 }
               }
               // Wait for new article editor to mount
@@ -5135,7 +5194,6 @@ renderList();
                 return (curId !== prevUrlId || hasSave) && hasEditor;
               }, 12000, 100);
               await sleep(350);
-              if (!modalRes) await setArticleTitle(title);
             }
 
             await setEditorBodyHtml(bodyHtml);
