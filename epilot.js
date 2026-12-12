@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '3.4.1';
+  const VERSION = '3.4.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1685,7 +1685,7 @@ function formatHtml(raw) {
   if (!s) return '(empty)';
   const voidTags = new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
   const inlineTags = new Set(['a','abbr','b','bdi','bdo','cite','code','em','i','kbd','mark','q','s','small','span','strong','sub','sup','time','u','var']);
-  const tokens = s.replace(/>\s+</g, '><').match(/<!--[\s\S]*?-->|<\/?[a-zA-Z][^>]*>|[^<]+/g) || [];
+  const tokens = s.replace(/>\\s+</g, '><').match(/<!--[\\s\\S]*?-->|<\\/?[a-zA-Z][^>]*>|[^<]+/g) || [];
   let indent = 0;
   const out = [];
   const pad = (n) => '  '.repeat(Math.max(0, n));
@@ -1694,7 +1694,8 @@ function formatHtml(raw) {
     if (tk.startsWith('<!--')) {
       out.push(pad(indent) + tk);
     } else if (tk.startsWith('</')) {
-      const tag = (tk.match(/^<\/([a-zA-Z0-9-]+)/) || [])[1]?.toLowerCase() || '';
+      const m = tk.match(/^<\\/([a-zA-Z0-9-]+)/);
+      const tag = m ? m[1].toLowerCase() : '';
       if (inlineTags.has(tag) && out.length) {
         out[out.length - 1] += tk;
       } else {
@@ -1702,11 +1703,11 @@ function formatHtml(raw) {
         out.push(pad(indent) + tk);
       }
     } else if (tk.startsWith('<')) {
-      const tag = (tk.match(/^<([a-zA-Z0-9-]+)/) || [])[1]?.toLowerCase() || '';
+      const m = tk.match(/^<([a-zA-Z0-9-]+)/);
+      const tag = m ? m[1].toLowerCase() : '';
       const selfClose = tk.endsWith('/>') || voidTags.has(tag);
       const next = tokens[i + 1] || '';
       const next2 = tokens[i + 2] || '';
-      // Keep short leaf elements like <b>text</b> or <p>short</p> on one line
       if (!selfClose && !next.startsWith('<') && next2.toLowerCase() === '</' + tag + '>' && next.trim().length <= 90) {
         if (inlineTags.has(tag) && out.length) {
           out[out.length - 1] += tk + next.trim() + next2;
@@ -1723,22 +1724,22 @@ function formatHtml(raw) {
         if (!selfClose) indent++;
       }
     } else {
-      const txt = tk.replace(/\s+/g, ' ').trim();
+      const txt = tk.replace(/\\s+/g, ' ').trim();
       if (!txt) continue;
-      if (out.length && /<(a|b|em|i|span|strong|sub|sup|u|code|small)\b[^>]*>$/i.test(out[out.length - 1])) {
+      if (out.length && /<(a|b|em|i|span|strong|sub|sup|u|code|small)\\b[^>]*>$/i.test(out[out.length - 1])) {
         out[out.length - 1] += txt;
       } else {
         out.push(pad(indent) + txt);
       }
     }
   }
-  return out.join('\n');
+  return out.join('\\n');
 }
 
 function buildArticleSrcdoc(bodyHtml) {
   const linkTags = (REPORT.editorLinks || []).map(h => '<link rel="stylesheet" href="' + esc(h) + '" />').join('');
   const baseCss = 'body{margin:0;padding:20px 24px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:13.5px;line-height:1.55;color:#111827;background:#fff;}img{max-width:100%;height:auto;}table{border-collapse:collapse;max-width:100%;margin:10px 0;}td,th{border:1px solid #cbd5e1;padding:6px 8px;vertical-align:top;}th{background:#f1f5f9;font-weight:600;}.note{background:#eff6ff;border-left:4px solid #2563eb;padding:10px 12px;margin:10px 0;border-radius:4px;}.warning{background:#fef2f2;border-left:4px solid #dc2626;padding:10px 12px;margin:10px 0;border-radius:4px;}.caution{background:#fffbeb;border-left:4px solid #d97706;padding:10px 12px;margin:10px 0;border-radius:4px;}.overview,.section{margin-bottom:14px;}.product_info2{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:10px 0;}.ref-modal{color:#2563eb;text-decoration:underline;cursor:pointer;}';
-  const captured = REPORT.editorCss ? '<style>' + REPORT.editorCss.replace(/<\/style/gi, '<\\/style') + '</style>' : '';
+  const captured = REPORT.editorCss ? '<style>' + REPORT.editorCss.replace(/<\\/style/gi, '<\\\\/style') + '</style>' : '';
   return '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>' + baseCss + '</style>' + linkTags + captured + '</head><body class="cke_editable cke_contents_ltr">' + (bodyHtml || '<em style="color:#64748b;">(Empty article body)</em>') + '</body></html>';
 }
 
