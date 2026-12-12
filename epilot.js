@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '3.4.4';
+  const VERSION = '3.5';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -719,6 +719,9 @@
     state.running = true;
     state.paused = false;
     state.stopRequested = false;
+    activeRunTab = 'overview';
+    activeRunStartedAt = canResume && state.startedAt ? state.startedAt : Date.now();
+    renderTabRunIndicators();
 
     if (!canResume) {
       state.stoppedMidScan = false;
@@ -967,6 +970,8 @@
                 state.stats.articlesDone++;
                 if (record.isEmpty === 'TRUE') state.stats.emptyArticles++;
                 if (rowMeta.isCheckedOut) state.stats.checkedOutArticles++;
+                const frac = (fIdx + (rIdx + 1) / Math.max(1, pageTargets.length)) / Math.max(1, folders.length);
+                setTabProgress('overview', Math.min(99, Math.round(frac * 100)));
                 updateStatsUI();
               }
 
@@ -1025,6 +1030,9 @@
     } finally {
       state.running = false;
       state.paused = false;
+      activeRunTab = '';
+      renderTabRunIndicators();
+      updateHeaderProgress();
       updateButtons();
     }
   }
@@ -1418,6 +1426,7 @@
     const acc = computeScanAccuracy();
     const dataJson = JSON.stringify({
       version: VERSION,
+      sourceOrigin: window.location.origin,
       rootName: state.rootName,
       rootPath: state.rootPath,
       exportedAt: new Date().toLocaleString(),
@@ -1490,8 +1499,11 @@
   .tree-cnt { font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: var(--inset); color: var(--muted); font-weight: 600; flex-shrink: 0; }
   .tree-item.active .tree-cnt { background: var(--accent); color: #fff; }
   .search-box { padding: 8px 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 7px; background: var(--surface); flex-shrink: 0; }
-  .search-box input { width: 100%; background: var(--inset); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; font-size: 12px; outline: none; }
+  .search-wrap { position: relative; display: flex; align-items: center; }
+  .search-box input { width: 100%; background: var(--inset); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 7px 26px 7px 10px; font-size: 12px; outline: none; }
   .search-box input:focus { border-color: var(--accent); }
+  .search-clear { position: absolute; right: 6px; border: none; background: transparent; color: var(--muted); cursor: pointer; font-size: 14px; line-height: 1; padding: 2px 5px; border-radius: 4px; display: none; }
+  .search-clear:hover { color: var(--text); background: var(--elev); }
   .chips { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
   .chip { background: var(--inset); color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 3px 8px; font-size: 11px; font-weight: 600; cursor: pointer; }
   .chip.active { background: var(--accent); color: #fff; border-color: transparent; }
@@ -1547,7 +1559,10 @@
   </div>
   <div class="pane">
     <div class="search-box">
-      <input id="q" placeholder="Search title, ID, author, body..." />
+      <div class="search-wrap">
+        <input id="q" placeholder="Search title, ID, author, body..." />
+        <button id="q-clear" class="search-clear" title="Clear search">&times;</button>
+      </div>
       <div class="chips" id="chips">
         <button class="chip active" data-f="all">All</button>
         <button class="chip" data-f="checkedout">Locked</button>
@@ -1688,7 +1703,7 @@ function getFilteredArticles() {
 
 function artKeyOf(a) { return (a.articleId || '') + '::' + (a.folderPath || '') + '::' + (a.title || ''); }
 
-function renderList() {
+function renderList(scrollActive = false) {
   const items = getFilteredArticles();
   document.getElementById('art-count').textContent = items.length + ' article' + (items.length === 1 ? '' : 's');
   const listEl = document.getElementById('art-list');
@@ -1722,6 +1737,10 @@ function renderList() {
       renderList();
     });
   });
+  if (scrollActive) {
+    const activeRow = listEl.querySelector('.art-row.active');
+    if (activeRow) activeRow.scrollIntoView({ block: 'nearest' });
+  }
   renderReader(cur);
 }
 
@@ -1790,10 +1809,11 @@ function formatHtml(raw) {
 }
 
 function buildArticleSrcdoc(bodyHtml) {
+  const baseTag = REPORT.sourceOrigin ? '<base href="' + esc(REPORT.sourceOrigin) + '/" target="_blank" />' : '';
   const linkTags = (REPORT.editorLinks || []).map(h => '<link rel="stylesheet" href="' + esc(h) + '" />').join('');
   const baseCss = 'body{margin:0;padding:20px 24px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:13.5px;line-height:1.55;color:#111827;background:#fff;}img{max-width:100%;height:auto;}table{border-collapse:collapse;max-width:100%;margin:10px 0;}td,th{border:1px solid #cbd5e1;padding:6px 8px;vertical-align:top;}th{background:#f1f5f9;font-weight:600;}.note{background:#eff6ff;border-left:4px solid #2563eb;padding:10px 12px;margin:10px 0;border-radius:4px;}.warning{background:#fef2f2;border-left:4px solid #dc2626;padding:10px 12px;margin:10px 0;border-radius:4px;}.caution{background:#fffbeb;border-left:4px solid #d97706;padding:10px 12px;margin:10px 0;border-radius:4px;}.overview,.section{margin-bottom:14px;}.product_info2{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:10px 0;}.ref-modal{color:#2563eb;text-decoration:underline;cursor:pointer;}';
   const captured = REPORT.editorCss ? '<style>' + REPORT.editorCss.replace(/<\\/style/gi, '<\\\\/style') + '</style>' : '';
-  return '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>' + baseCss + '</style>' + linkTags + captured + '</head><body class="cke_editable cke_contents_ltr">' + (bodyHtml || '<em style="color:#64748b;">(Empty article body)</em>') + '</body></html>';
+  return '<!DOCTYPE html><html><head><meta charset="UTF-8">' + baseTag + '<style>' + baseCss + '</style>' + linkTags + captured + '</head><body class="cke_editable cke_contents_ltr">' + (bodyHtml || '<em style="color:#64748b;">(Empty article body)</em>') + '</body></html>';
 }
 
 function renderReader(a) {
@@ -1875,7 +1895,18 @@ function renderReader(a) {
   });
 }
 
-document.getElementById('q').addEventListener('input', renderList);
+const qInput = document.getElementById('q');
+const qClear = document.getElementById('q-clear');
+qInput.addEventListener('input', () => {
+  qClear.style.display = qInput.value ? 'inline-block' : 'none';
+  renderList();
+});
+qClear.addEventListener('click', () => {
+  qInput.value = '';
+  qClear.style.display = 'none';
+  qInput.focus();
+  renderList();
+});
 document.getElementById('chk-sub').addEventListener('change', () => { renderTree(); renderList(); });
 document.getElementById('chips').querySelectorAll('.chip').forEach(c => {
   c.addEventListener('click', () => {
@@ -1902,7 +1933,7 @@ document.addEventListener('keydown', (e) => {
   const idx = items.findIndex(a => artKeyOf(a) === selectedArticleKey);
   if (idx === -1) return;
   const next = e.key === 'ArrowDown' ? Math.min(items.length - 1, idx + 1) : Math.max(0, idx - 1);
-  if (next !== idx) { e.preventDefault(); selectedArticleKey = artKeyOf(items[next]); renderList(); }
+  if (next !== idx) { e.preventDefault(); selectedArticleKey = artKeyOf(items[next]); renderList(true); }
 });
 
 renderTopRight();
@@ -1952,6 +1983,7 @@ renderList();
     checkin: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
     publish: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><polyline points="5 12 12 5 19 12"/></svg>',
     apply: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    eye: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
   };
 
   const panel = document.createElement('div');
@@ -2003,11 +2035,12 @@ renderList();
       #${PANEL_ID} #egs-live-dot{display:none;width:7px;height:7px;border-radius:999px;background:#34d399;box-shadow:0 0 8px #34d399;animation:egs-pulse 1.3s ease-in-out infinite;}
     </style>
     <div id="egs-header" style="background:linear-gradient(135deg,#171c28 0%,#232b3e 100%);color:#f8fafc;padding:10px 12px 10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none;flex-shrink:0;border-bottom:1px solid rgba(148,163,184,0.14);">
-      <div style="font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:7px;letter-spacing:-0.01em;">
+      <div style="font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:7px;letter-spacing:-0.01em;min-width:0;">
         ${SVG.compass}
         <span>ePilot</span>
         <span style="font-size:10px;font-weight:600;background:rgba(99,102,241,0.2);color:#c7d2fe;border:1px solid rgba(129,140,248,0.3);padding:1.5px 7px;border-radius:999px;">v${VERSION}</span>
         <span id="egs-live-dot" title="Running"></span>
+        <span id="egs-elapsed" style="display:none;font-size:10.5px;font-weight:600;color:#94a3b8;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
       </div>
       <div style="display:flex;gap:2px;align-items:center;">
         <button id="egs-refresh" class="egs-icon-btn" title="Check &amp; pull latest ePilot update" style="color:#a5b4fc;">${SVG.refresh}</button>
@@ -2017,6 +2050,11 @@ renderList();
     </div>
     <div id="egs-toast" style="display:none;padding:6px 12px;font-size:11.5px;font-weight:600;text-align:center;flex-shrink:0;"></div>
     <div id="egs-body" style="padding:8px 12px 10px;display:flex;flex-direction:column;gap:7px;overflow-y:auto;flex:1;min-height:0;">
+      <div class="egs-card" style="padding:5px 9px;display:flex;align-items:center;gap:7px;">
+        <span style="font-size:9.5px;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;flex-shrink:0;font-weight:700;">Folder</span>
+        <div id="egs-selected" title="(Click a folder in eGain)" style="font-weight:600;font-size:11.5px;color:#f1f5f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0;">(Click a folder in eGain)</div>
+      </div>
+
       <div style="display:flex;gap:3px;background:#171c28;padding:3px;border-radius:9px;border:1px solid rgba(148,163,184,0.12);">
         <button id="egs-tab-overview" style="flex:1;border:none;border-radius:7px;padding:6px 4px;font-size:11.5px;font-weight:600;cursor:pointer;background:#2f3950;color:#f8fafc;box-shadow:0 1px 3px rgba(0,0,0,0.3);">Scan</button>
         <button id="egs-tab-tree" style="flex:1;border:none;border-radius:7px;padding:6px 4px;font-size:11.5px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Live Tree</button>
@@ -2029,10 +2067,6 @@ renderList();
       </div>
 
       <div id="egs-pane-overview" style="display:flex;flex-direction:column;gap:7px;">
-      <div class="egs-card">
-        <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;margin-bottom:2px;">Selected Folder</div>
-        <div id="egs-selected" style="font-weight:600;color:#f1f5f9;word-break:break-word;line-height:1.3;">(Click a folder in eGain)</div>
-      </div>
 
       <div class="egs-card" style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:#e2e8f0;">
         <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
@@ -2110,12 +2144,7 @@ renderList();
         </div>
       </div>
 
-      <div id="egs-pane-actions" style="display:none;flex-direction:column;gap:8px;">
-        <div class="egs-card">
-          <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;margin-bottom:3px;">Target Folder</div>
-          <div id="egs-act-selected" style="font-weight:600;color:#f1f5f9;word-break:break-word;line-height:1.35;">(Click a folder in eGain)</div>
-        </div>
-
+      <div id="egs-pane-actions" style="display:none;flex-direction:column;gap:7px;">
         <div class="egs-card" style="font-size:12px;color:#e2e8f0;">
           <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
             <input type="checkbox" id="egs-act-subfolders" />
@@ -2134,6 +2163,25 @@ renderList();
           <button id="egs-act-stop" disabled class="egs-btn egs-btn-danger" style="flex:1;opacity:0.45;">Stop</button>
         </div>
 
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center;">
+          <div class="egs-card" style="padding:5px 4px;">
+            <div id="egs-a-pub" style="font-weight:700;font-size:13px;color:#6ee7b7;">0</div>
+            <div style="font-size:9.5px;color:#94a3b8;">Published</div>
+          </div>
+          <div class="egs-card" style="padding:5px 4px;">
+            <div id="egs-a-chk" style="font-weight:700;font-size:13px;color:#7dd3fc;">0</div>
+            <div style="font-size:9.5px;color:#94a3b8;">Checked-In</div>
+          </div>
+          <div class="egs-card" style="padding:5px 4px;">
+            <div id="egs-a-skip" style="font-weight:700;font-size:13px;color:#94a3b8;">0</div>
+            <div style="font-size:9.5px;color:#94a3b8;">Skipped</div>
+          </div>
+          <div class="egs-card" style="padding:5px 4px;">
+            <div id="egs-a-err" style="font-weight:700;font-size:13px;color:#fda4af;">0</div>
+            <div style="font-size:9.5px;color:#94a3b8;">Errors</div>
+          </div>
+        </div>
+
         <div id="egs-act-status" style="font-size:11.5px;color:#cbd5e1;line-height:1.4;">Select a folder and choose an action above.</div>
         <div id="egs-act-log" style="max-height:185px;overflow-y:auto;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:7px;background:#171c28;font-size:11px;display:flex;flex-direction:column;gap:4px;">
           <div style="color:#64748b;text-align:center;padding:10px;">Action log will appear here.</div>
@@ -2141,17 +2189,12 @@ renderList();
         <button id="egs-act-export-log" class="egs-btn egs-btn-soft" style="display:none;padding:6px 10px;font-size:11.5px;">${SVG.download}<span>Download Action Log (.csv)</span></button>
       </div>
 
-      <div id="egs-pane-upload" style="display:none;flex-direction:column;gap:8px;">
-        <div class="egs-card">
-          <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;margin-bottom:3px;">Target Folder</div>
-          <div id="egs-up-selected" style="font-weight:600;color:#f1f5f9;word-break:break-word;line-height:1.35;">(Click a folder in eGain)</div>
-        </div>
-
+      <div id="egs-pane-upload" style="display:none;flex-direction:column;gap:7px;">
         <input type="file" id="egs-up-file" accept=".xlsx" style="display:none;" />
         <button id="egs-up-pick" class="egs-btn egs-btn-soft" style="width:100%;">${SVG.file}<span>Choose Updated Excel (.xlsx)</span></button>
-        <div id="egs-up-file-info" style="display:none;border-radius:9px;padding:8px 10px;font-size:11.5px;line-height:1.35;border:1px solid rgba(52,211,153,0.32);background:rgba(16,185,129,0.14);color:#6ee7b7;"></div>
+        <div id="egs-up-file-info" style="display:none;border-radius:9px;padding:7px 10px;font-size:11.5px;line-height:1.35;border:1px solid rgba(52,211,153,0.32);background:rgba(16,185,129,0.14);color:#6ee7b7;"></div>
 
-        <div class="egs-card" style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:#e2e8f0;">
+        <div class="egs-card" style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:#e2e8f0;">
           <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
             <input type="checkbox" id="egs-up-subfolders" checked />
             <span>Include subfolders</span>
@@ -2164,7 +2207,7 @@ renderList();
             <input type="checkbox" id="egs-up-update-title" />
             <span>Also update Article Title if changed</span>
           </label>
-          <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;padding-top:6px;border-top:1px solid rgba(148,163,184,0.12);">
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;padding-top:5px;border-top:1px solid rgba(148,163,184,0.12);">
             <span style="color:#94a3b8;">After edit</span>
             <select id="egs-up-mode">
               <option value="checkin" selected>Save &amp; Check-In</option>
@@ -2175,14 +2218,36 @@ renderList();
         </div>
 
         <div style="display:flex;gap:6px;">
+          <button id="egs-up-preview" disabled class="egs-btn egs-btn-soft" style="opacity:0.45;" title="Dry-run: inspect what would change without editing eGain">${SVG.eye}<span>Preview</span></button>
           <button id="egs-up-apply" disabled class="egs-btn egs-btn-primary" style="flex:1;opacity:0.45;">${SVG.apply}<span>Apply Excel</span></button>
           <button id="egs-up-reset" class="egs-btn egs-btn-soft" style="display:none;" title="Clear stopped progress">Reset</button>
-          <button id="egs-up-pause" disabled class="egs-btn egs-btn-warn" style="opacity:0.45;">Pause</button>
-          <button id="egs-up-stop" disabled class="egs-btn egs-btn-danger" style="opacity:0.45;">Stop</button>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button id="egs-up-pause" disabled class="egs-btn egs-btn-warn" style="flex:1;opacity:0.45;">Pause</button>
+          <button id="egs-up-stop" disabled class="egs-btn egs-btn-danger" style="flex:1;opacity:0.45;">Stop</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center;">
+          <div class="egs-card" style="padding:5px 4px;">
+            <div id="egs-u-upd" style="font-weight:700;font-size:13px;color:#6ee7b7;">0</div>
+            <div style="font-size:9.5px;color:#94a3b8;">Updated</div>
+          </div>
+          <div class="egs-card" style="padding:5px 4px;">
+            <div id="egs-u-unch" style="font-weight:700;font-size:13px;color:#94a3b8;">0</div>
+            <div style="font-size:9.5px;color:#94a3b8;">Unchanged</div>
+          </div>
+          <div class="egs-card" style="padding:5px 4px;">
+            <div id="egs-u-miss" style="font-weight:700;font-size:13px;color:#fbbf24;">0</div>
+            <div style="font-size:9.5px;color:#94a3b8;">Not in File</div>
+          </div>
+          <div class="egs-card" style="padding:5px 4px;">
+            <div id="egs-u-err" style="font-weight:700;font-size:13px;color:#fda4af;">0</div>
+            <div style="font-size:9.5px;color:#94a3b8;">Errors</div>
+          </div>
         </div>
 
         <div id="egs-up-status" style="font-size:11.5px;color:#cbd5e1;line-height:1.4;">Choose an updated ePilot Excel (.xlsx) to apply edits back to eGain.</div>
-        <div id="egs-up-log" style="max-height:185px;overflow-y:auto;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:7px;background:#171c28;font-size:11px;display:flex;flex-direction:column;gap:4px;">
+        <div id="egs-up-log" style="max-height:175px;overflow-y:auto;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:7px;background:#171c28;font-size:11px;display:flex;flex-direction:column;gap:4px;">
           <div style="color:#64748b;text-align:center;padding:10px;">Update log will appear here.</div>
         </div>
         <button id="egs-up-export-log" class="egs-btn egs-btn-soft" style="display:none;padding:6px 10px;font-size:11.5px;">${SVG.download}<span>Download Update Log (.csv)</span></button>
@@ -2195,6 +2260,7 @@ renderList();
   const ui = {
     header: panel.querySelector('#egs-header'),
     liveDot: panel.querySelector('#egs-live-dot'),
+    elapsed: panel.querySelector('#egs-elapsed'),
     toast: panel.querySelector('#egs-toast'),
     body: panel.querySelector('#egs-body'),
     selected: panel.querySelector('#egs-selected'),
@@ -2231,7 +2297,6 @@ renderList();
     paneUpload: panel.querySelector('#egs-pane-upload'),
     treeList: panel.querySelector('#egs-tree-list'),
     treeCount: panel.querySelector('#egs-tree-count'),
-    actSelected: panel.querySelector('#egs-act-selected'),
     actSubfolders: panel.querySelector('#egs-act-subfolders'),
     actCheckIn: panel.querySelector('#egs-act-checkin'),
     actPublish: panel.querySelector('#egs-act-publish'),
@@ -2239,10 +2304,13 @@ renderList();
     actReset: panel.querySelector('#egs-act-reset'),
     actPause: panel.querySelector('#egs-act-pause'),
     actStop: panel.querySelector('#egs-act-stop'),
+    aPub: panel.querySelector('#egs-a-pub'),
+    aChk: panel.querySelector('#egs-a-chk'),
+    aSkip: panel.querySelector('#egs-a-skip'),
+    aErr: panel.querySelector('#egs-a-err'),
     actStatus: panel.querySelector('#egs-act-status'),
     actLog: panel.querySelector('#egs-act-log'),
     actExportLog: panel.querySelector('#egs-act-export-log'),
-    upSelected: panel.querySelector('#egs-up-selected'),
     upFile: panel.querySelector('#egs-up-file'),
     upPick: panel.querySelector('#egs-up-pick'),
     upFileInfo: panel.querySelector('#egs-up-file-info'),
@@ -2250,16 +2318,61 @@ renderList();
     upOnlyChanged: panel.querySelector('#egs-up-only-changed'),
     upUpdateTitle: panel.querySelector('#egs-up-update-title'),
     upMode: panel.querySelector('#egs-up-mode'),
+    upPreview: panel.querySelector('#egs-up-preview'),
     upApply: panel.querySelector('#egs-up-apply'),
     upReset: panel.querySelector('#egs-up-reset'),
     upPause: panel.querySelector('#egs-up-pause'),
     upStop: panel.querySelector('#egs-up-stop'),
+    uUpd: panel.querySelector('#egs-u-upd'),
+    uUnch: panel.querySelector('#egs-u-unch'),
+    uMiss: panel.querySelector('#egs-u-miss'),
+    uErr: panel.querySelector('#egs-u-err'),
     upStatus: panel.querySelector('#egs-up-status'),
     upLog: panel.querySelector('#egs-up-log'),
     upExportLog: panel.querySelector('#egs-up-export-log'),
   };
 
+  let currentTab = 'overview';
+  let activeRunTab = '';
+  let activeRunStartedAt = 0;
+  const tabProgress = { overview: 0, actions: 0, upload: 0 };
+
+  function setTabProgress(tab, pct) {
+    const clamped = Math.max(0, Math.min(100, Math.round(pct || 0)));
+    tabProgress[tab] = clamped;
+    if (currentTab === tab || (currentTab === 'tree' && activeRunTab === tab)) {
+      ui.bar.style.width = `${clamped}%`;
+    }
+  }
+
+  function renderTabRunIndicators() {
+    const labels = [
+      ['overview', ui.tabOverview, 'Scan'],
+      ['actions', ui.tabActions, 'Actions'],
+      ['upload', ui.tabUpload, 'Update'],
+    ];
+    for (const [key, btn, base] of labels) {
+      btn.textContent = activeRunTab === key ? `● ${base}` : base;
+    }
+  }
+
+  function updateHeaderProgress() {
+    if (!ui.elapsed) return;
+    if (!state.running) {
+      ui.elapsed.style.display = 'none';
+      return;
+    }
+    const sec = Math.max(0, Math.floor((Date.now() - (activeRunStartedAt || Date.now())) / 1000));
+    const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+    const ss = String(sec % 60).padStart(2, '0');
+    const minimized = ui.body.style.display === 'none';
+    const foldTxt = state.stats.foldersTotal > 0 ? `${state.stats.foldersDone}/${state.stats.foldersTotal} · ` : '';
+    ui.elapsed.style.display = 'inline';
+    ui.elapsed.textContent = minimized ? `${foldTxt}${mm}:${ss}` : `${mm}:${ss}`;
+  }
+
   function switchTab(name) {
+    currentTab = name;
     const tabs = [
       ['overview', ui.tabOverview, ui.paneOverview],
       ['tree', ui.tabTree, ui.paneTree],
@@ -2273,6 +2386,8 @@ renderList();
       btn.style.color = active ? '#f8fafc' : '#94a3b8';
       btn.style.boxShadow = active ? '0 1px 3px rgba(0,0,0,0.3)' : 'none';
     }
+    const barKey = name === 'tree' ? (activeRunTab || 'overview') : name;
+    ui.bar.style.width = `${tabProgress[barKey] || 0}%`;
     if (name === 'tree') renderLiveTree(true);
   }
 
@@ -2376,6 +2491,14 @@ renderList();
     } else {
       ui.actStatus.style.cssText = 'font-size:11.5px;font-weight:400;line-height:1.4;padding:0;border:none;background:transparent;color:#cbd5e1;';
     }
+  }
+
+  function updateActionStatsUI() {
+    const c = actionState.counts;
+    if (ui.aPub) ui.aPub.textContent = String(c.published);
+    if (ui.aChk) ui.aChk.textContent = String(c.checkedIn);
+    if (ui.aSkip) ui.aSkip.textContent = String(c.skipped);
+    if (ui.aErr) ui.aErr.textContent = String(c.errors);
   }
 
   function updateActionButtons() {
@@ -2502,6 +2625,8 @@ renderList();
       actionState.doneKeys = new Set();
       actionState.logEntries = [];
       actionState.counts = { checkedIn: 0, published: 0, skipped: 0, errors: 0 };
+      updateActionStatsUI();
+      setTabProgress('actions', 0);
       ui.actLog.innerHTML = '';
       if (ui.actExportLog) ui.actExportLog.style.display = 'none';
       setActionStatus(`Preparing ${modeLabel}...`, 'info');
@@ -2513,6 +2638,10 @@ renderList();
     state.running = true;
     state.paused = false;
     state.stopRequested = false;
+    activeRunTab = 'actions';
+    activeRunStartedAt = canResume && actionState.startedAt ? actionState.startedAt : Date.now();
+    renderTabRunIndicators();
+    updateHeaderProgress();
     updateButtons();
     updateActionButtons();
 
@@ -2548,7 +2677,7 @@ renderList();
         folder.status = 'scanning';
         folder.currentArticle = '';
         renderLiveTree(true);
-        ui.bar.style.width = `${Math.round((fIdx / Math.max(1, folders.length)) * 100)}%`;
+        setTabProgress('actions', Math.round((fIdx / Math.max(1, folders.length)) * 100));
         ui.actStatus.textContent = `Folder ${fIdx + 1}/${folders.length}: ${folder.name}`;
 
         await selectFolderAndWait(folder);
@@ -2637,6 +2766,9 @@ renderList();
               c.errors++;
               addActionLog('⚠️', `Error on ${label}: ${err.message || err}`, '#b91c1c');
             }
+            updateActionStatsUI();
+            const frac = (fIdx + (rIdx + 1) / Math.max(1, pageTargets.length)) / Math.max(1, folders.length);
+            setTabProgress('actions', Math.min(99, Math.round(frac * 100)));
           }
 
           if (pageNum < totalPages && !state.stopRequested) {
@@ -2670,7 +2802,7 @@ renderList();
         setActionStatus(`⏸ Stopped at folder ${actionState.resumeIndex}/${actionState.folders.length} · Published: ${c.published} · Checked-In: ${c.checkedIn} · Skipped: ${c.skipped} · Errors: ${c.errors}`, 'warn');
       } else {
         actionState.stoppedMidRun = false;
-        ui.bar.style.width = '100%';
+        setTabProgress('actions', 100);
         const hasIssues = c.errors > 0 || c.skipped > 0;
         setActionStatus(
           `${hasIssues ? '⚠️' : '✅'} Done in ${elapsed}! Published: ${c.published} · Checked-In: ${c.checkedIn} · Skipped: ${c.skipped} · Errors: ${c.errors}`,
@@ -2682,6 +2814,9 @@ renderList();
     } finally {
       state.running = false;
       state.paused = false;
+      activeRunTab = '';
+      renderTabRunIndicators();
+      updateHeaderProgress();
       updateButtons();
       updateActionButtons();
       updateUploadButtons();
@@ -2962,6 +3097,14 @@ renderList();
     }
   }
 
+  function updateUploadStatsUI() {
+    const c = uploadState.counts;
+    if (ui.uUpd) ui.uUpd.textContent = String(c.updated);
+    if (ui.uUnch) ui.uUnch.textContent = String(c.unchanged);
+    if (ui.uMiss) ui.uMiss.textContent = String(c.notInExcel);
+    if (ui.uErr) ui.uErr.textContent = String(c.errors);
+  }
+
   function updateUploadButtons() {
     const busy = state.running;
     const hasFile = uploadState.rows.length > 0;
@@ -2969,6 +3112,11 @@ renderList();
     if (ui.liveDot) ui.liveDot.style.display = busy ? 'inline-block' : 'none';
     ui.upPick.disabled = busy;
     ui.upPick.style.opacity = busy ? '0.45' : '1';
+    if (ui.upPreview) {
+      ui.upPreview.disabled = busy || !hasFile;
+      ui.upPreview.style.opacity = (busy || !hasFile) ? '0.45' : '1';
+      ui.upPreview.style.display = canResume ? 'none' : 'inline-flex';
+    }
     ui.upApply.disabled = busy || !hasFile;
     ui.upApply.style.opacity = (busy || !hasFile) ? '0.45' : '1';
     ui.upApply.innerHTML = `${SVG.apply}<span>${canResume ? 'Resume Update' : 'Apply Excel'}</span>`;
@@ -3112,6 +3260,8 @@ renderList();
       uploadState.doneKeys = new Set();
       uploadState.logEntries = [];
       uploadState.counts = { updated: 0, unchanged: 0, notInExcel: 0, errors: 0 };
+      updateUploadStatsUI();
+      setTabProgress('upload', 0);
       ui.upLog.innerHTML = '';
       if (ui.upExportLog) ui.upExportLog.style.display = 'none';
       setUploadStatus(dryRun ? 'Preparing dry-run preview...' : 'Preparing folder tree...', 'info');
@@ -3123,6 +3273,10 @@ renderList();
     state.running = true;
     state.paused = false;
     state.stopRequested = false;
+    activeRunTab = 'upload';
+    activeRunStartedAt = canResume && uploadState.startedAt ? uploadState.startedAt : Date.now();
+    renderTabRunIndicators();
+    updateHeaderProgress();
     updateButtons();
     updateActionButtons();
     updateUploadButtons();
@@ -3153,7 +3307,7 @@ renderList();
 
       const erroredKeys = new Set();
 
-      const processFolderArticles = async (folder, onlyIdsSet = null) => {
+      const processFolderArticles = async (folder, onlyIdsSet = null, fIdxForBar = -1) => {
         await selectFolderAndWait(folder);
 
         // If Excel expects articles in this folder but the list looks momentarily empty, wait & retry once
@@ -3313,6 +3467,11 @@ renderList();
             await waitWhilePaused();
             if (state.stopRequested) break;
             await runTarget(pageTargets[rIdx], rIdx, pageTargets.length, false);
+            updateUploadStatsUI();
+            if (fIdxForBar >= 0) {
+              const frac = (fIdxForBar + (rIdx + 1) / Math.max(1, pageTargets.length)) / Math.max(1, folders.length);
+              setTabProgress('upload', Math.min(99, Math.round(frac * 100)));
+            }
           }
           // Force-reload folder once if any rows momentarily vanished after a sibling Check-In/Publish
           if (deferred.length > 0 && !state.stopRequested) {
@@ -3330,6 +3489,7 @@ renderList();
               await waitWhilePaused();
               if (state.stopRequested) break;
               await runTarget(deferred[dIdx], dIdx, deferred.length, true);
+              updateUploadStatsUI();
             }
           }
 
@@ -3354,10 +3514,10 @@ renderList();
         folder.status = 'scanning';
         folder.currentArticle = '';
         renderLiveTree(true);
-        ui.bar.style.width = `${Math.round((fIdx / Math.max(1, folders.length)) * 100)}%`;
+        setTabProgress('upload', Math.round((fIdx / Math.max(1, folders.length)) * 100));
         setUploadStatus(`Folder ${fIdx + 1}/${folders.length}: ${folder.name}`, 'info');
 
-        await processFolderArticles(folder, null);
+        await processFolderArticles(folder, null, fIdx);
 
         if (state.stopRequested) {
           folder.status = 'pending';
@@ -3413,7 +3573,8 @@ renderList();
         );
       } else {
         uploadState.stoppedMidRun = false;
-        ui.bar.style.width = '100%';
+        setTabProgress('upload', 100);
+        updateUploadStatsUI();
         const hasIssues = c.errors > 0;
         const doneLabel = dryRun ? `🔍 Preview done in ${elapsed}! Would update: ${c.updated}` : `${hasIssues ? '⚠️' : '✅'} Done in ${elapsed}! Updated: ${c.updated}`;
         setUploadStatus(
@@ -3426,6 +3587,9 @@ renderList();
     } finally {
       state.running = false;
       state.paused = false;
+      activeRunTab = '';
+      renderTabRunIndicators();
+      updateHeaderProgress();
       updateButtons();
       updateActionButtons();
       updateUploadButtons();
@@ -3542,7 +3706,7 @@ renderList();
     ui.sLocked.textContent = String(state.stats.checkedOutArticles);
     ui.sEmpty.textContent = String(state.stats.emptyArticles);
     const pct = state.stats.foldersTotal > 0 ? Math.round((state.stats.foldersDone / state.stats.foldersTotal) * 100) : 0;
-    ui.bar.style.width = `${pct}%`;
+    setTabProgress('overview', pct);
     ui.exports.style.display = (!state.running && state.articles.length > 0) ? 'flex' : 'none';
   }
 
@@ -3566,27 +3730,30 @@ renderList();
     }
   }
 
-  // Keep selected folder label synced while idle
+  // Keep selected folder label & live elapsed timer synced
   const syncTimer = setInterval(() => {
+    updateHeaderProgress();
     if (state.running) return;
     const sel = getSelectedFolderRow();
     const txt = sel ? (computeFolderPath(sel) || getFolderInfo(sel).name) : '(Click a folder in eGain)';
     ui.selected.textContent = txt;
-    ui.actSelected.textContent = txt;
-    ui.upSelected.textContent = txt;
+    ui.selected.title = txt;
   }, 600);
 
-  // Draggable header
+  // Draggable header (ignore clicks on buttons/icons and keep panel within viewport)
   let dragOffset = null;
   ui.header.addEventListener('mousedown', (e) => {
-    if (e.target.tagName === 'BUTTON') return;
+    if (e.target.closest('button')) return;
     const rect = panel.getBoundingClientRect();
     dragOffset = { x: e.clientX - rect.left, y: e.clientY - rect.top };
   });
   window.addEventListener('mousemove', (e) => {
     if (!dragOffset) return;
-    panel.style.left = `${Math.max(0, e.clientX - dragOffset.x)}px`;
-    panel.style.top = `${Math.max(0, e.clientY - dragOffset.y)}px`;
+    const rect = panel.getBoundingClientRect();
+    const maxX = Math.max(0, window.innerWidth - rect.width);
+    const maxY = Math.max(0, window.innerHeight - rect.height);
+    panel.style.left = `${Math.max(0, Math.min(maxX, e.clientX - dragOffset.x))}px`;
+    panel.style.top = `${Math.max(0, Math.min(maxY, e.clientY - dragOffset.y))}px`;
     panel.style.right = 'auto';
   });
   window.addEventListener('mouseup', () => {
@@ -3653,6 +3820,7 @@ renderList();
     const collapsed = ui.body.style.display === 'none';
     ui.body.style.display = collapsed ? 'flex' : 'none';
     ui.btnMin.innerHTML = collapsed ? SVG.min : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+    updateHeaderProgress();
   });
   ui.btnClose.addEventListener('click', () => {
     state.stopRequested = true;
@@ -3720,6 +3888,7 @@ renderList();
     }
     e.target.value = '';
   });
+  if (ui.upPreview) ui.upPreview.addEventListener('click', () => runUploadApply(false, true));
   ui.upApply.addEventListener('click', () => runUploadApply(uploadState.stoppedMidRun, false));
   ui.upExportLog.addEventListener('click', () => exportCsvLog(uploadState.logEntries, 'ePilot_Update_Log'));
   ui.actExportLog.addEventListener('click', () => exportCsvLog(actionState.logEntries, 'ePilot_Actions_Log'));
@@ -3728,10 +3897,12 @@ renderList();
     uploadState.folders = [];
     uploadState.resumeIndex = 0;
     uploadState.doneKeys = new Set();
+    uploadState.logEntries = [];
     uploadState.counts = { updated: 0, unchanged: 0, notInExcel: 0, errors: 0 };
-    ui.upLog.innerHTML = '<div style="color:#9ca3af;text-align:center;padding:8px;">Update log will appear here.</div>';
-    setUploadStatus('Progress cleared. Click Apply Excel to start fresh.', 'info');
-    ui.bar.style.width = '0%';
+    updateUploadStatsUI();
+    ui.upLog.innerHTML = '<div style="color:#64748b;text-align:center;padding:10px;">Update log will appear here.</div>';
+    setUploadStatus('Progress cleared. Click Preview or Apply Excel to start fresh.', 'info');
+    setTabProgress('upload', 0);
     updateUploadButtons();
   });
   ui.upPause.addEventListener('click', () => {
@@ -3752,10 +3923,12 @@ renderList();
     actionState.folders = [];
     actionState.resumeIndex = 0;
     actionState.doneKeys = new Set();
+    actionState.logEntries = [];
     actionState.counts = { checkedIn: 0, published: 0, skipped: 0, errors: 0 };
-    ui.actLog.innerHTML = '<div style="color:#9ca3af;text-align:center;padding:8px;">Action log will appear here.</div>';
+    updateActionStatsUI();
+    ui.actLog.innerHTML = '<div style="color:#64748b;text-align:center;padding:10px;">Action log will appear here.</div>';
     setActionStatus('Progress cleared. Select a folder and choose an action above.', 'info');
-    ui.bar.style.width = '0%';
+    setTabProgress('actions', 0);
     updateActionButtons();
   });
   ui.actPause.addEventListener('click', () => {

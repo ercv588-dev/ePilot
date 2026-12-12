@@ -1,6 +1,6 @@
 # 🧭 ePilot (eGain Knowledge Hub Scanner & Suite)
 
-A zero-install, cross-browser bookmarklet suite (**v3.3**) for **eGain AI Knowledge Hub** (`vertiv.egain.cloud`). Features a sleek **Soft-Slate Dark Mode** UI with crisp SVG icons, **Auto-Updating Bookmarklet + 1-click `↻` Update Check**, recursive folder & article scanning with **Live Tree** progress, **Resume after Stop**, **Scan Accuracy %**, **Excel (`.xlsx`) / HTML / JSON / Markdown** exports, **Bulk Actions** (**Check-In All** / **Publish All** + CSV Audit Log), and **Update from Excel** (CKEditor-aware diff, optional Article Title updates, and CSV Audit Log).
+A zero-install, cross-browser bookmarklet suite (**v3.5**) for **eGain AI Knowledge Hub** (`vertiv.egain.cloud`). Features a sleek **Soft-Slate Dark Mode** UI with crisp SVG icons, **Auto-Updating Bookmarklet + 1-click `↻` Update Check**, live elapsed timer & per-article progress, recursive folder & article scanning with **Live Tree** progress, **Resume after Stop**, **Scan Accuracy %**, **Excel (`.xlsx`) / HTML / JSON / Markdown** exports, **Bulk Actions** (**Check-In All** / **Publish All** + live counters & CSV Audit Log), and **Update from Excel** (**Preview Dry-Run**, CKEditor-aware diff, optional Article Title updates, live counters, and CSV Audit Log).
 
 Works on **Chrome, Edge, Firefox, and Safari** across both **macOS and Windows** (no Python, Node, or admin privileges required).
 
@@ -47,7 +47,7 @@ Works on **Chrome, Edge, Firefox, and Safari** across both **macOS and Windows**
    - **Only update changed articles** (ON by default — strips CKEditor `data-cke-*` noise so unchanged articles are accurately skipped)
    - **Also update Article Title if changed** (OFF by default)
    - **After edit:** `Save & Check-In` (default), `Save & Publish`, or `Save Only (keep Checked Out)`
-5. Click **🚀 Apply Excel** to apply updates. When done, click **📋 Download Update Log (.csv)** to save a timestamped audit trail.
+5. Click **👁 Preview** for a read-only dry run to inspect what would change, or **🚀 Apply Excel** to apply updates. When done, click **📋 Download Update Log (.csv)** to save a timestamped audit trail.
 
 ## Files
 

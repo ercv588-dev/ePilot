@@ -273,7 +273,7 @@ const installerHtml = `<!DOCTYPE html>
       </div>
 
       <h2>Alternative Install (Manual Bookmark or DevTools Console)</h2>
-      <p style="font-size:13.5px;color:#4b5563;margin:4px 0 8px;">
+      <p style="font-size:13.5px;color:#94a3b8;margin:4px 0 8px;">
         If dragging doesn't work or your Windows work laptop restricts bookmarklets, use one of the copy buttons below:
       </p>
       <div class="btn-row">
