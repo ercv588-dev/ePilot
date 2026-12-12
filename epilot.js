@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '5.0.0';
+  const VERSION = '5.1.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -107,23 +107,13 @@
         </div>
       </div>
       <div style="padding:12px;display:flex;flex-direction:column;gap:9px;overflow-y:auto;">
-        <div style="font-size:11.5px;color:#cbd5e1;line-height:1.45;">
-          Enter the product's <b>Media Server folder name</b> (e.g. <code style="background:#171c28;padding:1px 5px;border-radius:4px;color:#a5b4fc;">cvrg_q33</code>). ePilot will fetch every image, PDF &amp; DWG inside it and copy the Media Map to your clipboard.
-        </div>
-        <div style="display:flex;gap:6px;">
-          <input id="egs-ms-folder" type="text" placeholder="Media Server folder name (e.g. cvrg_q33)" style="flex:1;background:#171c28;color:#f8fafc;border:1px solid rgba(148,163,184,0.28);border-radius:8px;padding:7px 10px;font-size:12px;outline:none;" />
-        </div>
-        <div style="display:flex;gap:6px;">
-          <button id="egs-ms-fetch" style="flex:1;background:linear-gradient(180deg,#6366f1 0%,#4f46e5 100%);color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:600;cursor:pointer;">Fetch &amp; Copy Media Map</button>
-          <button id="egs-ms-dl" style="display:none;background:#2f3950;color:#e2e8f0;border:1px solid rgba(148,163,184,0.22);border-radius:8px;padding:8px 10px;font-size:11.5px;font-weight:600;cursor:pointer;">Save .json</button>
-        </div>
-        <div id="egs-ms-choices" style="display:none;flex-direction:column;gap:5px;background:#171c28;border:1px solid rgba(148,163,184,0.18);border-radius:9px;padding:8px;max-height:160px;overflow-y:auto;"></div>
-        <div id="egs-ms-status" style="font-size:11.5px;color:#94a3b8;line-height:1.45;background:#262e40;border:1px solid rgba(148,163,184,0.16);border-radius:9px;padding:8px 10px;">Ready. Type a folder name and click <b>Fetch &amp; Copy Media Map</b>.</div>
+        <div id="egs-ms-status" style="font-size:12px;color:#6ee7b7;line-height:1.45;background:rgba(16,185,129,0.14);border:1px solid rgba(52,211,153,0.34);border-radius:9px;padding:9px 11px;">Connecting Media Server...</div>
+        <button id="egs-ms-copy-key" style="background:linear-gradient(180deg,#6366f1 0%,#4f46e5 100%);color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:600;cursor:pointer;">Copy Media Server Key</button>
+        <div style="font-size:10.5px;color:#94a3b8;line-height:1.4;">Once connected in eGain, you can type any folder name (e.g. <code style="color:#a5b4fc;">cvrg_q33</code>) directly in ePilot's <b>Media</b> tab and click <b>Link Media to eGain</b> — no need to come back here!</div>
       </div>
     `;
     document.body.appendChild(msPanel);
 
-    // Drag support for Media Server Bridge
     const msHdr = msPanel.querySelector('#egs-ms-hdr');
     let mDrag = false, mdx = 0, mdy = 0;
     msHdr.addEventListener('mousedown', (e) => {
@@ -142,206 +132,50 @@
     window.addEventListener('mouseup', () => { mDrag = false; });
 
     msPanel.querySelector('#egs-ms-close').addEventListener('click', () => msPanel.remove());
-    const msInput = msPanel.querySelector('#egs-ms-folder');
-    const msFetchBtn = msPanel.querySelector('#egs-ms-fetch');
-    const msDlBtn = msPanel.querySelector('#egs-ms-dl');
-    const msChoices = msPanel.querySelector('#egs-ms-choices');
     const msStatus = msPanel.querySelector('#egs-ms-status');
-    let lastJsonStr = '';
-    let lastFolderLabel = 'media_map';
+    const msCopyBtn = msPanel.querySelector('#egs-ms-copy-key');
 
-    // Pre-fill folder name if user already clicked into a folder breadcrumb in Media Server
-    try {
-      const crumbs = Array.from(document.querySelectorAll('nav button, [class*="breadcrumb" i] button, [class*="breadcrumb" i] span'))
-        .map((el) => (el.textContent || '').trim())
-        .filter((t) => t && !/^(Home|\/|>)$/i.test(t));
-      if (crumbs.length) msInput.value = crumbs[crumbs.length - 1];
-    } catch (_) {}
-
-    const setMsStatus = (html, tone = 'info') => {
-      const styles = {
-        info: 'background:#262e40;color:#cbd5e1;border-color:rgba(148,163,184,0.16);',
-        ok: 'background:rgba(16,185,129,0.14);color:#6ee7b7;border-color:rgba(52,211,153,0.34);',
-        warn: 'background:rgba(245,158,11,0.14);color:#fde68a;border-color:rgba(251,191,36,0.34);',
-        err: 'background:rgba(244,63,94,0.14);color:#fda4af;border-color:rgba(251,113,133,0.34);',
-      };
-      msStatus.style.cssText = `font-size:11.5px;line-height:1.45;border:1px solid;border-radius:9px;padding:8px 10px;${styles[tone] || styles.info}`;
-      msStatus.innerHTML = html;
-    };
-
-    const apiGet = async (url, token) => {
-      const resp = await fetch(url, {
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-      });
-      if (!resp.ok) throw new Error(`Media Server API ${resp.status}: ${resp.statusText}`);
-      return await resp.json();
-    };
-
-    const listAllAssetsInFolder = async (folderId, type, sess) => {
-      const all = [];
-      let lastKey = null;
-      for (let guard = 0; guard < 100; guard++) {
-        let url = `${sess.serviceHost}/media-server/v1/assets?departmentId=${encodeURIComponent(sess.deptId)}&type=${type}&assetId=${encodeURIComponent(folderId)}`;
-        if (lastKey) {
-          const lkStr = typeof lastKey === 'string' ? lastKey : JSON.stringify(lastKey);
-          url += `&lastEvaluatedKey=${encodeURIComponent(lkStr)}`;
-        }
-        const data = await apiGet(url, sess.token);
-        const batch = Array.isArray(data) ? data : (data.assets || data.items || data.data || []);
-        all.push(...batch);
-        lastKey = data && (data.lastEvaluatedKey || data.LastEvaluatedKey || null);
-        if (!lastKey || !batch.length) break;
-      }
-      return all;
-    };
-
-    const crawlFolderAndCopy = async (rootFolder, sess) => {
-      msChoices.style.display = 'none';
-      msFetchBtn.disabled = true;
-      msFetchBtn.style.opacity = '0.5';
-      try {
-        const filesMap = {};
-        const stats = { images: 0, pdfs: 0, dwgs: 0, other: 0, folders: 0 };
-        const queue = [{ id: rootFolder.assetId, subPath: '' }];
-        const visited = new Set();
-
-        while (queue.length) {
-          const cur = queue.shift();
-          if (visited.has(cur.id)) continue;
-          visited.add(cur.id);
-          stats.folders++;
-          setMsStatus(`Scanning <b>${rootFolder.name}${cur.subPath ? '/' + cur.subPath : ''}</b>... (${Object.keys(filesMap).length} files found)`, 'info');
-
-          const [subFolders, files] = await Promise.all([
-            listAllAssetsInFolder(cur.id, 'folder', sess),
-            listAllAssetsInFolder(cur.id, 'file', sess),
-          ]);
-
-          for (const sf of subFolders) {
-            if (sf && sf.assetId) {
-              queue.push({ id: sf.assetId, subPath: cur.subPath ? `${cur.subPath}/${sf.name}` : sf.name });
-            }
-          }
-          for (const f of files) {
-            if (!f || !f.name) continue;
-            const kind = inferMediaKind(f.name, f.mimeType);
-            if (kind === 'image') stats.images++;
-            else if (kind === 'pdf') stats.pdfs++;
-            else if (kind === 'dwg') stats.dwgs++;
-            else stats.other++;
-            const url = buildMediaAssetUrl(f, sess.tenantId, sess.serviceHost);
-            const key = f.name.trim().toLowerCase();
-            filesMap[key] = { name: f.name.trim(), url, kind, mimeType: f.mimeType || '', subfolder: cur.subPath };
-          }
-        }
-
-        const payload = {
-          __epilotMediaMap: true,
-          version: VERSION,
-          folderName: rootFolder.name,
-          folderId: rootFolder.assetId,
-          tenantId: sess.tenantId,
-          serviceHost: sess.serviceHost,
-          fetchedAt: new Date().toISOString(),
-          stats,
-          files: filesMap,
-        };
-        lastJsonStr = JSON.stringify(payload);
-        lastFolderLabel = rootFolder.name.replace(/[^a-z0-9_-]+/gi, '_');
-        msDlBtn.style.display = 'inline-block';
-
-        let copied = false;
-        try {
-          await navigator.clipboard.writeText(lastJsonStr);
-          copied = true;
-        } catch (_) {
-          try {
-            const ta = document.createElement('textarea');
-            ta.value = lastJsonStr;
-            ta.style.cssText = 'position:fixed;opacity:0;left:-9999px;';
-            document.body.appendChild(ta);
-            ta.select();
-            copied = document.execCommand('copy');
-            ta.remove();
-          } catch (__) {}
-        }
-
-        const total = Object.keys(filesMap).length;
-        setMsStatus(
-          `✅ <b>${rootFolder.name}</b>: ${total} file(s) (${stats.images} images · ${stats.pdfs} PDFs · ${stats.dwgs} DWGs${stats.other ? ` · ${stats.other} other` : ''})<br><br>` +
-          (copied
-            ? `📋 <b>Copied to clipboard!</b> Switch back to your eGain tab → <b>Media</b> tab → click <b>Paste Media Map</b>.`
-            : `Click <b>Save .json</b> above, then load it in eGain → <b>Media</b> tab → <b>Load .json</b>.`),
-          'ok'
-        );
-      } catch (err) {
-        setMsStatus(`⚠️ ${err.message || err}`, 'err');
-      } finally {
-        msFetchBtn.disabled = false;
-        msFetchBtn.style.opacity = '1';
-      }
-    };
-
-    msFetchBtn.addEventListener('click', async () => {
-      const q = (msInput.value || '').trim();
-      if (!q) {
-        setMsStatus('Please enter a Media Server folder name first (e.g. <b>cvrg_q33</b>).', 'warn');
-        msInput.focus();
-        return;
-      }
+    const copySessionKey = async () => {
       const sess = getMediaServerSession();
       if (!sess.token) {
-        setMsStatus('⚠️ Media Server session token not found. Make sure you are signed into Media Server and refresh the page.', 'err');
+        msStatus.style.cssText = 'font-size:12px;line-height:1.45;border-radius:9px;padding:9px 11px;background:rgba(244,63,94,0.14);color:#fda4af;border:1px solid rgba(251,113,133,0.34);';
+        msStatus.innerHTML = '⚠️ Media Server session token not found. Make sure Media Server finished loading and try again.';
         return;
       }
-      msChoices.style.display = 'none';
-      setMsStatus(`Searching Media Server for folder <b>${q}</b>...`, 'info');
+      const keyStr = JSON.stringify({
+        __epilotMediaAuth: true,
+        token: sess.token,
+        tenantId: sess.tenantId,
+        deptId: sess.deptId,
+        serviceHost: sess.serviceHost,
+        copiedAt: new Date().toISOString(),
+      });
+      let copied = false;
       try {
-        const searchUrl = `${sess.serviceHost}/media-server/v1/assets/search?q=${encodeURIComponent(q)}&departmentId=${encodeURIComponent(sess.deptId)}&type=folder`;
-        const data = await apiGet(searchUrl, sess.token);
-        const matches = Array.isArray(data) ? data : (data.assets || data.items || data.data || []);
-        if (!matches.length) {
-          setMsStatus(`⚠️ No folder found matching "<b>${q}</b>" in department ${sess.deptId}. Check the exact spelling in Media Server.`, 'warn');
-          return;
-        }
-        const exact = matches.find((m) => (m.name || '').trim().toLowerCase() === q.toLowerCase());
-        if (exact) {
-          await crawlFolderAndCopy(exact, sess);
-          return;
-        }
-        if (matches.length === 1) {
-          await crawlFolderAndCopy(matches[0], sess);
-          return;
-        }
-        msChoices.innerHTML = `<div style="font-size:11px;color:#94a3b8;font-weight:600;margin-bottom:2px;">Multiple folders matched — click one:</div>`;
-        for (const m of matches.slice(0, 15)) {
-          const btn = document.createElement('button');
-          btn.style.cssText = 'text-align:left;background:#262e40;color:#f1f5f9;border:1px solid rgba(148,163,184,0.2);border-radius:7px;padding:6px 9px;font-size:11.5px;cursor:pointer;';
-          btn.textContent = `📁 ${m.name}`;
-          btn.addEventListener('click', () => crawlFolderAndCopy(m, sess));
-          msChoices.appendChild(btn);
-        }
-        msChoices.style.display = 'flex';
-        setMsStatus(`Found ${matches.length} matching folders — pick the right one above.`, 'info');
-      } catch (err) {
-        setMsStatus(`⚠️ ${err.message || err}`, 'err');
+        await navigator.clipboard.writeText(keyStr);
+        copied = true;
+      } catch (_) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = keyStr;
+          ta.style.cssText = 'position:fixed;opacity:0;left:-9999px;';
+          document.body.appendChild(ta);
+          ta.select();
+          copied = document.execCommand('copy');
+          ta.remove();
+        } catch (__) {}
       }
-    });
+      if (copied) {
+        msStatus.style.cssText = 'font-size:12px;line-height:1.45;border-radius:9px;padding:9px 11px;background:rgba(16,185,129,0.14);color:#6ee7b7;border:1px solid rgba(52,211,153,0.34);';
+        msStatus.innerHTML = '✅ <b>Media Server Key copied!</b><br>Switch back to your eGain tab → <b>Media</b> tab → click <b>Connect</b>, then just type any folder name &amp; click <b>Link Media</b>!';
+      } else {
+        msStatus.style.cssText = 'font-size:12px;line-height:1.45;border-radius:9px;padding:9px 11px;background:rgba(245,158,11,0.14);color:#fde68a;border:1px solid rgba(251,191,36,0.34);';
+        msStatus.innerHTML = 'Click <b>Copy Media Server Key</b> below, then switch back to eGain and click <b>Connect</b>.';
+      }
+    };
 
-    msInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') msFetchBtn.click();
-    });
-
-    msDlBtn.addEventListener('click', () => {
-      if (!lastJsonStr) return;
-      const blob = new Blob([lastJsonStr], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `ePilot_MediaMap_${lastFolderLabel}.json`;
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-    });
+    msCopyBtn.addEventListener('click', copySessionKey);
+    copySessionKey();
     return;
   }
   // Ensure Chrome/Edge/Firefox don't cap the PerformanceResourceTiming buffer at 250 entries during large scans
@@ -2651,21 +2485,28 @@ renderList();
       </div>
 
       <div id="egs-pane-media" style="display:none;flex-direction:column;gap:7px;">
-        <div class="egs-card" style="display:flex;flex-direction:column;gap:6px;font-size:11px;color:#cbd5e1;line-height:1.4;">
-          <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;font-weight:700;">1. Load Media Server Folder</div>
-          <div style="display:flex;gap:5px;">
-            <button id="egs-med-open" class="egs-btn egs-btn-sky" style="flex:1;padding:6px 8px;font-size:11.5px;">Open Media Server</button>
+        <div id="egs-med-conn-card" class="egs-card" style="display:flex;flex-direction:column;gap:6px;font-size:11px;color:#cbd5e1;line-height:1.4;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <span id="egs-med-conn-badge" style="font-size:10.5px;font-weight:700;color:#fbbf24;">Media Server: Not Connected (1-time setup)</span>
+            <button id="egs-med-reconn" class="egs-btn egs-btn-soft" style="display:none;padding:3px 7px;font-size:10px;">Reconnect</button>
           </div>
-          <div style="font-size:10.5px;color:#94a3b8;">In the Media Server tab, click your <b>ePilot</b> bookmarklet, enter the folder name (e.g. <code style="color:#a5b4fc;">cvrg_q33</code>), and click <b>Fetch &amp; Copy Media Map</b>.</div>
-          <div style="display:flex;gap:5px;">
-            <button id="egs-med-paste" class="egs-btn egs-btn-soft" style="flex:1;padding:6px 8px;font-size:11.5px;">Paste Media Map</button>
-            <input type="file" id="egs-med-file" accept=".json" style="display:none;" />
-            <button id="egs-med-load" class="egs-btn egs-btn-soft" style="padding:6px 9px;font-size:11.5px;">Load .json</button>
+          <div id="egs-med-conn-actions" style="display:flex;flex-direction:column;gap:5px;">
+            <div style="font-size:10.5px;color:#94a3b8;">Click <b>Open Media Server</b> → click your <b>ePilot</b> bookmarklet there → come back &amp; click <b>Connect</b> (once per session).</div>
+            <div style="display:flex;gap:5px;">
+              <button id="egs-med-open" class="egs-btn egs-btn-sky" style="flex:1;padding:6px 8px;font-size:11.5px;">Open Media Server</button>
+              <button id="egs-med-paste" class="egs-btn egs-btn-emerald" style="flex:1;padding:6px 8px;font-size:11.5px;">Connect</button>
+            </div>
+            <div id="egs-med-paste-box" style="display:none;flex-direction:column;gap:5px;margin-top:2px;">
+              <textarea id="egs-med-paste-ta" rows="2" placeholder="Paste Media Server Key here (Ctrl+V)..." style="width:100%;background:#171c28;color:#f1f5f9;border:1px solid rgba(148,163,184,0.28);border-radius:7px;padding:6px 8px;font-size:11px;resize:vertical;outline:none;"></textarea>
+              <button id="egs-med-paste-apply" class="egs-btn egs-btn-emerald" style="padding:5px 8px;font-size:11px;">Apply Key</button>
+            </div>
           </div>
-          <div id="egs-med-paste-box" style="display:none;flex-direction:column;gap:5px;margin-top:2px;">
-            <textarea id="egs-med-paste-ta" rows="3" placeholder="Paste the Media Map JSON here (Ctrl+V)..." style="width:100%;background:#171c28;color:#f1f5f9;border:1px solid rgba(148,163,184,0.28);border-radius:7px;padding:6px 8px;font-size:11px;resize:vertical;outline:none;"></textarea>
-            <button id="egs-med-paste-apply" class="egs-btn egs-btn-emerald" style="padding:5px 8px;font-size:11px;">Use Pasted Media Map</button>
-          </div>
+        </div>
+
+        <div class="egs-card" style="display:flex;flex-direction:column;gap:5px;">
+          <label for="egs-med-folder" style="font-size:10.5px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.04em;">Media Server Folder Name</label>
+          <input type="text" id="egs-med-folder" placeholder="e.g. cvrg_q33" style="width:100%;background:#171c28;color:#f8fafc;border:1px solid rgba(148,163,184,0.28);border-radius:8px;padding:7px 10px;font-size:12px;outline:none;" />
+          <div id="egs-med-choices" style="display:none;flex-direction:column;gap:4px;max-height:120px;overflow-y:auto;"></div>
         </div>
 
         <div id="egs-med-info" style="display:none;border-radius:9px;padding:7px 10px;font-size:11.5px;line-height:1.35;border:1px solid rgba(52,211,153,0.32);background:rgba(16,185,129,0.14);color:#6ee7b7;"></div>
@@ -2833,13 +2674,16 @@ renderList();
     impStatus: panel.querySelector('#egs-imp-status'),
     impLog: panel.querySelector('#egs-imp-log'),
     impExportLog: panel.querySelector('#egs-imp-export-log'),
+    medConnBadge: panel.querySelector('#egs-med-conn-badge'),
+    medConnActions: panel.querySelector('#egs-med-conn-actions'),
+    medReconn: panel.querySelector('#egs-med-reconn'),
     medOpen: panel.querySelector('#egs-med-open'),
     medPaste: panel.querySelector('#egs-med-paste'),
-    medFile: panel.querySelector('#egs-med-file'),
-    medLoad: panel.querySelector('#egs-med-load'),
     medPasteBox: panel.querySelector('#egs-med-paste-box'),
     medPasteTa: panel.querySelector('#egs-med-paste-ta'),
     medPasteApply: panel.querySelector('#egs-med-paste-apply'),
+    medFolder: panel.querySelector('#egs-med-folder'),
+    medChoices: panel.querySelector('#egs-med-choices'),
     medInfo: panel.querySelector('#egs-med-info'),
     medSubfolders: panel.querySelector('#egs-med-subfolders'),
     medImgs: panel.querySelector('#egs-med-imgs'),
@@ -3060,10 +2904,12 @@ renderList();
 
   async function openArticleForAction(rowMeta) {
     const prevArtId = parseArticleIdFromUrl();
+    if (typeof tryClickModifiedFormYesNow === 'function') tryClickModifiedFormYesNow();
     rowMeta.clickEl.scrollIntoView({ block: 'nearest' });
     rowMeta.clickEl.click();
     // Wait until the NEW article itself has mounted (title or iframe ID matches) AND its toolbar is visible
     await waitFor(() => {
+      if (typeof tryClickModifiedFormYesNow === 'function') tryClickModifiedFormYesNow();
       const curArtId = parseArticleIdFromUrl();
       const titleEl = document.querySelector('.article-name-component_input-span');
       const shownTitle = titleEl ? cleanText(titleEl.getAttribute('title') || titleEl.textContent) : '';
@@ -5831,8 +5677,10 @@ renderList();
     setImportStatus('Stopping after current file...', 'info');
   });
 
-  // ---------- Media Server Linking (v5.0) ----------
+  // ---------- Media Server Linking (v5.1 — 1-time Connect + Direct Folder Name) ----------
+  const MEDIA_AUTH_STORAGE_KEY = 'epilot_media_auth_v1';
   const mediaState = {
+    auth: null,
     map: null,
     stoppedMidRun: false,
     startedAt: 0,
@@ -5842,6 +5690,14 @@ renderList();
     logEntries: [],
     counts: { updated: 0, linked: 0, missing: 0, errors: 0 },
   };
+
+  try {
+    const savedAuth = sessionStorage.getItem(MEDIA_AUTH_STORAGE_KEY);
+    if (savedAuth) {
+      const parsed = JSON.parse(savedAuth);
+      if (parsed && parsed.token) mediaState.auth = parsed;
+    }
+  } catch (_) {}
 
   function setMediaStatus(msg, tone = 'info') {
     ui.medStatus.textContent = msg;
@@ -5878,11 +5734,29 @@ renderList();
     ui.medLog.scrollTop = ui.medLog.scrollHeight;
   }
 
+  function updateMediaConnUI() {
+    const connected = Boolean(mediaState.auth && mediaState.auth.token);
+    if (connected) {
+      ui.medConnBadge.textContent = '✅ Media Server Connected';
+      ui.medConnBadge.style.color = '#6ee7b7';
+      ui.medConnActions.style.display = 'none';
+      ui.medReconn.style.display = 'inline-flex';
+    } else {
+      ui.medConnBadge.textContent = 'Media Server: Not Connected (1-time setup)';
+      ui.medConnBadge.style.color = '#fbbf24';
+      ui.medConnActions.style.display = 'flex';
+      ui.medReconn.style.display = 'none';
+    }
+  }
+
   function updateMediaButtons() {
+    const hasAuth = Boolean(mediaState.auth && mediaState.auth.token);
+    const hasFolderName = Boolean(ui.medFolder && cleanText(ui.medFolder.value));
     const hasMap = Boolean(mediaState.map && mediaState.map.files && Object.keys(mediaState.map.files).length > 0);
+    const canStart = (hasAuth && hasFolderName) || hasMap;
     const canResume = mediaState.stoppedMidRun && mediaState.resumeIndex < mediaState.folders.length;
-    ui.medStart.disabled = state.running || !hasMap;
-    ui.medStart.style.opacity = (state.running || !hasMap) ? '0.45' : '1';
+    ui.medStart.disabled = state.running || !canStart;
+    ui.medStart.style.opacity = (state.running || !canStart) ? '0.45' : '1';
     ui.medStart.innerHTML = canResume
       ? `${SVG.play}<span>Resume Link (${mediaState.resumeIndex}/${mediaState.folders.length})</span>`
       : `${SVG.apply}<span>Link Media to eGain</span>`;
@@ -5893,28 +5767,12 @@ renderList();
     ui.medStop.disabled = !state.running;
     ui.medStop.style.opacity = state.running ? '1' : '0.45';
     ui.medExportLog.style.display = (!state.running && mediaState.logEntries.length > 0) ? 'inline-flex' : 'none';
+    updateMediaConnUI();
   }
 
-  function loadMediaMapFromText(rawText) {
-    const txt = String(rawText || '').trim();
-    if (!txt) {
-      setMediaStatus('Clipboard is empty. Open Media Server, click ePilot there, and click Fetch & Copy Media Map.', 'warn');
-      return false;
-    }
-    let parsed;
-    try {
-      parsed = JSON.parse(txt);
-    } catch (_) {
-      setMediaStatus('Invalid Media Map JSON. Copy it using ePilot on the Media Server tab.', 'error');
-      return false;
-    }
-    if (!parsed || !parsed.__epilotMediaMap || !parsed.files || typeof parsed.files !== 'object') {
-      setMediaStatus('That JSON is not an ePilot Media Map. Fetch & Copy it from the Media Server tab.', 'error');
-      return false;
-    }
-    // Build normalized lookup index alongside exact lowercase keys
+  function indexMediaMap(parsed) {
     const normIndex = {};
-    for (const [k, v] of Object.entries(parsed.files)) {
+    for (const [k, v] of Object.entries(parsed.files || {})) {
       const lk = k.toLowerCase();
       normIndex[lk] = v;
       const alt = lk.replace(/[\s%20]+/g, '_');
@@ -5924,22 +5782,178 @@ renderList();
     }
     parsed._normIndex = normIndex;
     mediaState.map = parsed;
-    mediaState.stoppedMidRun = false;
-    mediaState.resumeIndex = 0;
-    mediaState.doneKeys = new Set();
-
     const s = parsed.stats || {};
-    const total = Object.keys(parsed.files).length;
+    const total = Object.keys(parsed.files || {}).length;
     ui.medInfo.style.display = 'block';
     ui.medInfo.innerHTML = `<div style="font-weight:700;">&#9989; Media Server: ${escapeHtml(parsed.folderName || 'Loaded')}</div>` +
       `<div style="font-size:11px;margin-top:2px;opacity:0.92;">${total} file(s) ready — ${s.images || 0} images · ${s.pdfs || 0} PDFs · ${s.dwgs || 0} DWGs${s.other ? ` · ${s.other} other` : ''}</div>`;
     if (ui.impAutoMediaLbl) {
       ui.impAutoMediaLbl.innerHTML = `Auto-link media (<b style="color:#6ee7b7;">${escapeHtml(parsed.folderName || 'Loaded')}</b> · ${total} files)`;
     }
-    ui.medPasteBox.style.display = 'none';
-    setMediaStatus(`Media Map "${parsed.folderName}" loaded! Select your target eGain folder and click Link Media to eGain.`, 'done');
-    updateMediaButtons();
-    return true;
+  }
+
+  function loadMediaKeyOrMapFromText(rawText) {
+    const txt = String(rawText || '').trim();
+    if (!txt) {
+      setMediaStatus('Clipboard is empty. Click Open Media Server → click ePilot there → come back & click Connect.', 'warn');
+      return false;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(txt);
+    } catch (_) {
+      setMediaStatus('Clipboard does not contain a valid ePilot Media Server Key.', 'error');
+      return false;
+    }
+    if (parsed && parsed.__epilotMediaAuth && parsed.token) {
+      mediaState.auth = {
+        token: parsed.token,
+        tenantId: parsed.tenantId || 'TMPROD67434354',
+        deptId: parsed.deptId || '999',
+        serviceHost: (parsed.serviceHost || 'https://napsapps.egain.services').replace(/\/+$/, ''),
+      };
+      try { sessionStorage.setItem(MEDIA_AUTH_STORAGE_KEY, JSON.stringify(mediaState.auth)); } catch (_) {}
+      ui.medPasteBox.style.display = 'none';
+      setMediaStatus('✅ Media Server connected! Just type the folder name (e.g. cvrg_q33) and click Link Media to eGain.', 'done');
+      updateMediaButtons();
+      if (ui.medFolder) ui.medFolder.focus();
+      return true;
+    }
+    if (parsed && parsed.__epilotMediaMap && parsed.files && typeof parsed.files === 'object') {
+      indexMediaMap(parsed);
+      if (parsed.folderName && ui.medFolder) ui.medFolder.value = parsed.folderName;
+      mediaState.stoppedMidRun = false;
+      mediaState.resumeIndex = 0;
+      mediaState.doneKeys = new Set();
+      ui.medPasteBox.style.display = 'none';
+      setMediaStatus(`Media Map "${parsed.folderName}" loaded! Click Link Media to eGain.`, 'done');
+      updateMediaButtons();
+      return true;
+    }
+    setMediaStatus('That clipboard content is not an ePilot Media Server Key. Click ePilot on the Media Server tab first.', 'error');
+    return false;
+  }
+
+  async function fetchMediaMapDirectly(folderQuery, specificFolder = null) {
+    const auth = mediaState.auth;
+    if (!auth || !auth.token) throw new Error('Media Server not connected. Click Connect first.');
+    const apiGet = async (url) => {
+      const resp = await fetch(url, { headers: { Authorization: `Bearer ${auth.token}`, Accept: 'application/json' } });
+      if (resp.status === 401 || resp.status === 403) {
+        mediaState.auth = null;
+        try { sessionStorage.removeItem(MEDIA_AUTH_STORAGE_KEY); } catch (_) {}
+        updateMediaButtons();
+        throw new Error('Media Server session expired — click Open Media Server → ePilot → Connect to refresh.');
+      }
+      if (!resp.ok) throw new Error(`Media Server API ${resp.status}: ${resp.statusText}`);
+      return await resp.json();
+    };
+
+    let rootFolder = specificFolder;
+    if (!rootFolder) {
+      setMediaStatus(`Searching Media Server for "${folderQuery}"...`, 'info');
+      const searchUrl = `${auth.serviceHost}/media-server/v1/assets/search?q=${encodeURIComponent(folderQuery)}&departmentId=${encodeURIComponent(auth.deptId)}&type=folder`;
+      const data = await apiGet(searchUrl);
+      const matches = Array.isArray(data) ? data : (data.assets || data.items || data.data || []);
+      if (!matches.length) throw new Error(`No Media Server folder found matching "${folderQuery}".`);
+      rootFolder = matches.find((m) => cleanText(m.name).toLowerCase() === folderQuery.toLowerCase()) || (matches.length === 1 ? matches[0] : null);
+      if (!rootFolder) {
+        ui.medChoices.innerHTML = `<div style="font-size:10.5px;color:#94a3b8;font-weight:600;">Multiple folders matched — pick one:</div>`;
+        for (const m of matches.slice(0, 12)) {
+          const btn = document.createElement('button');
+          btn.className = 'egs-btn egs-btn-soft';
+          btn.style.cssText = 'justify-content:flex-start;padding:5px 8px;font-size:11px;';
+          btn.textContent = `📁 ${m.name}`;
+          btn.addEventListener('click', () => {
+            ui.medFolder.value = m.name;
+            ui.medChoices.style.display = 'none';
+            runLinkMedia(false, m);
+          });
+          ui.medChoices.appendChild(btn);
+        }
+        ui.medChoices.style.display = 'flex';
+        return null;
+      }
+    }
+
+    const listAll = async (folderId, type) => {
+      const all = [];
+      let lastKey = null;
+      for (let guard = 0; guard < 100; guard++) {
+        let url = `${auth.serviceHost}/media-server/v1/assets?departmentId=${encodeURIComponent(auth.deptId)}&type=${type}&assetId=${encodeURIComponent(folderId)}`;
+        if (lastKey) url += `&lastEvaluatedKey=${encodeURIComponent(typeof lastKey === 'string' ? lastKey : JSON.stringify(lastKey))}`;
+        const data = await apiGet(url);
+        const batch = Array.isArray(data) ? data : (data.assets || data.items || data.data || []);
+        all.push(...batch);
+        lastKey = data && (data.lastEvaluatedKey || data.LastEvaluatedKey || null);
+        if (!lastKey || !batch.length) break;
+      }
+      return all;
+    };
+
+    const inferKind = (name, mime) => {
+      const n = String(name || '').toLowerCase();
+      const m = String(mime || '').toLowerCase();
+      if (m.startsWith('image/') || /\.(png|jpe?g|gif|svg|webp|bmp|ico|tif|tiff)$/i.test(n)) return 'image';
+      if (m.includes('pdf') || /\.pdf$/i.test(n)) return 'pdf';
+      if (/\.(dwg|dxf|vsd|vsdx)$/i.test(n)) return 'dwg';
+      return 'file';
+    };
+    const inferMime = (name) => {
+      const n = String(name || '').toLowerCase();
+      if (n.endsWith('.pdf')) return 'application/pdf';
+      if (n.endsWith('.dwg')) return 'application/acad';
+      if (n.endsWith('.dxf')) return 'application/dxf';
+      if (n.endsWith('.png')) return 'image/png';
+      if (n.endsWith('.jpg') || n.endsWith('.jpeg')) return 'image/jpeg';
+      return 'application/octet-stream';
+    };
+
+    const filesMap = {};
+    const stats = { images: 0, pdfs: 0, dwgs: 0, other: 0, folders: 0 };
+    const queue = [{ id: rootFolder.assetId, subPath: '' }];
+    const visited = new Set();
+
+    while (queue.length) {
+      const cur = queue.shift();
+      if (visited.has(cur.id)) continue;
+      visited.add(cur.id);
+      stats.folders++;
+      setMediaStatus(`Fetching Media Server: ${rootFolder.name}${cur.subPath ? '/' + cur.subPath : ''} (${Object.keys(filesMap).length} files)...`, 'info');
+      const [subFolders, files] = await Promise.all([
+        listAll(cur.id, 'folder'),
+        listAll(cur.id, 'file'),
+      ]);
+      for (const sf of subFolders) {
+        if (sf && sf.assetId) queue.push({ id: sf.assetId, subPath: cur.subPath ? `${cur.subPath}/${sf.name}` : sf.name });
+      }
+      for (const f of files) {
+        if (!f || !f.name) continue;
+        const kind = inferKind(f.name, f.mimeType);
+        if (kind === 'image') stats.images++;
+        else if (kind === 'pdf') stats.pdfs++;
+        else if (kind === 'dwg') stats.dwgs++;
+        else stats.other++;
+        const url = (kind === 'image' && f.location)
+          ? `${auth.serviceHost}/media-server/public/inline/${auth.tenantId}/${f.location}`
+          : `${auth.serviceHost}/media-server/v1/asset/${f.assetId}?mimeType=${encodeURIComponent(f.mimeType || inferMime(f.name))}&type=file&display=link`;
+        filesMap[f.name.trim().toLowerCase()] = { name: f.name.trim(), url, kind, mimeType: f.mimeType || '', subfolder: cur.subPath };
+      }
+    }
+
+    const payload = {
+      __epilotMediaMap: true,
+      version: VERSION,
+      folderName: rootFolder.name,
+      folderId: rootFolder.assetId,
+      tenantId: auth.tenantId,
+      serviceHost: auth.serviceHost,
+      fetchedAt: new Date().toISOString(),
+      stats,
+      files: filesMap,
+    };
+    indexMediaMap(payload);
+    return payload;
   }
 
   function extractMediaBasename(rawUrl) {
@@ -6049,10 +6063,21 @@ renderList();
     return '';
   }
 
-  async function runLinkMedia(resumeMode = false) {
+  async function runLinkMedia(resumeMode = false, specificFolder = null) {
     if (state.running) return;
+    const folderQuery = cleanText(ui.medFolder ? ui.medFolder.value : '');
+    const needFetch = Boolean(folderQuery && (!mediaState.map || cleanText(mediaState.map.folderName).toLowerCase() !== folderQuery.toLowerCase()));
+    if (needFetch) {
+      try {
+        const fetched = await fetchMediaMapDirectly(folderQuery, specificFolder);
+        if (!fetched) return; // User needs to pick from multiple matching folders
+      } catch (err) {
+        setMediaStatus(`⚠️ ${err.message || err}`, 'error');
+        return;
+      }
+    }
     if (!mediaState.map || !mediaState.map.files) {
-      setMediaStatus('Load a Media Map first (Open Media Server → Fetch & Copy → Paste Media Map).', 'error');
+      setMediaStatus('Connect Media Server once, type a folder name (e.g. cvrg_q33), and click Link Media to eGain.', 'error');
       return;
     }
     const canResume = resumeMode && mediaState.stoppedMidRun && mediaState.folders.length > 0 && mediaState.resumeIndex < mediaState.folders.length;
@@ -6198,6 +6223,7 @@ renderList();
               const prevHtml = readOpenArticleBodyHtml();
               await openArticleForAction(rowMeta);
               await waitFor(() => {
+                if (typeof tryClickModifiedFormYesNow === 'function') tryClickModifiedFormYesNow();
                 const cur = readOpenArticleBodyHtml();
                 return cur.length > 0 && cur !== prevHtml;
               }, 4000, 80);
@@ -6310,34 +6336,35 @@ renderList();
     }
   }
 
-  ui.tabMedia.addEventListener('click', () => switchTab('media'));
+  ui.tabMedia.addEventListener('click', () => { switchTab('media'); updateMediaButtons(); });
   ui.medOpen.addEventListener('click', () => {
     window.open(MEDIA_SERVER_LANDING_URL, '_blank', 'noopener');
+  });
+  ui.medReconn.addEventListener('click', () => {
+    mediaState.auth = null;
+    try { sessionStorage.removeItem(MEDIA_AUTH_STORAGE_KEY); } catch (_) {}
+    updateMediaButtons();
   });
   ui.medPaste.addEventListener('click', async () => {
     try {
       const txt = await navigator.clipboard.readText();
-      if (txt && loadMediaMapFromText(txt)) return;
+      if (txt && loadMediaKeyOrMapFromText(txt)) return;
     } catch (_) {}
     ui.medPasteBox.style.display = 'flex';
     ui.medPasteTa.focus();
   });
   ui.medPasteApply.addEventListener('click', () => {
-    loadMediaMapFromText(ui.medPasteTa.value);
+    loadMediaKeyOrMapFromText(ui.medPasteTa.value);
   });
-  ui.medLoad.addEventListener('click', () => ui.medFile.click());
-  ui.medFile.addEventListener('change', async (e) => {
-    const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    try {
-      const txt = await f.text();
-      loadMediaMapFromText(txt);
-    } catch (err) {
-      setMediaStatus(`⚠️ Failed to read file: ${err.message || err}`, 'error');
-    }
-    e.target.value = '';
+  ui.medFolder.addEventListener('input', () => {
+    ui.medChoices.style.display = 'none';
+    updateMediaButtons();
+  });
+  ui.medFolder.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !ui.medStart.disabled) ui.medStart.click();
   });
   ui.medStart.addEventListener('click', () => runLinkMedia(mediaState.stoppedMidRun));
+  updateMediaButtons();
   ui.medExportLog.addEventListener('click', () => exportCsvLog(mediaState.logEntries, 'ePilot_Media_Log'));
   ui.medReset.addEventListener('click', () => {
     mediaState.stoppedMidRun = false;
