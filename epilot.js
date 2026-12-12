@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '4.1.3';
+  const VERSION = '4.1.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4408,50 +4408,68 @@ renderList();
     };
 
     if (isOnFolderEditPage()) {
-      // Attempt 1: Click visible "Close" button (outside ePilot panel)
-      const closeBtns = Array.from(document.querySelectorAll('button, [role="button"], a')).filter((el) => {
+      // Attempt 1: Click the exact "Close" button in the bottom Edit Folder toolbar (next to Save / Workflows)
+      const exactCloseBtns = Array.from(document.querySelectorAll('button, [role="button"], a, input[type="button"]')).filter((el) => {
         if (!isElVisible(el) || panel.contains(el)) return false;
-        const txt = cleanText(el.textContent).toLowerCase();
-        const ti = cleanText(el.getAttribute('title') || el.getAttribute('aria-label') || '').toLowerCase();
-        return txt === 'close' || ti === 'close';
+        const txt = cleanText(el.textContent || el.value || '').toLowerCase();
+        return txt === 'close';
       });
-      if (closeBtns.length) {
-        fireClick(closeBtns[closeBtns.length - 1]);
-        await waitFor(() => !isOnFolderEditPage(), 3500, 100);
+      // Prefer the Close button sitting next to Save / Workflows / Find and Replace
+      const toolbarClose = exactCloseBtns.find((b) => {
+        const pTxt = ((b.parentElement && b.parentElement.parentElement ? b.parentElement.parentElement.textContent : '') || '').toLowerCase();
+        return pTxt.includes('save') || pTxt.includes('workflows');
+      }) || exactCloseBtns[0];
+
+      if (toolbarClose) {
+        fireClick(toolbarClose);
+        await waitFor(() => !isOnFolderEditPage(), 5000, 100);
       }
-      // Attempt 2: Click the "< Edit Folder:" back arrow
+
+      // Attempt 2: Click the "<" back icon next to "Edit Folder:"
       if (isOnFolderEditPage()) {
-        const backBtn = Array.from(document.querySelectorAll('button, [role="button"], a, span')).find((el) => {
+        const editHeading = Array.from(document.querySelectorAll('h1, h2, h3, div, span')).find((el) =>
+          isElVisible(el) && !panel.contains(el) && /Edit Folder:/i.test(cleanText(el.textContent)) && cleanText(el.textContent).length < 120
+        );
+        const backHost = editHeading && editHeading.parentElement ? editHeading.parentElement : document;
+        const backBtn = Array.from(backHost.querySelectorAll('button, [role="button"], a, svg, i, span')).find((el) => {
           if (!isElVisible(el) || panel.contains(el)) return false;
           const ti = cleanText(el.getAttribute('title') || el.getAttribute('aria-label') || '').toLowerCase();
-          const txt = cleanText(el.textContent);
-          return ti.includes('back') || txt === '<' || /^<\s*Edit Folder/i.test(txt);
+          const cls = String(el.className || '').toLowerCase();
+          return ti.includes('back') || ti.includes('close') || cls.includes('back') || cls.includes('arrow') || cls.includes('chevron');
         });
         if (backBtn) {
           fireClick(backBtn);
-          await waitFor(() => !isOnFolderEditPage(), 3500, 100);
+          await waitFor(() => !isOnFolderEditPage(), 4000, 100);
         }
       }
-      // Attempt 3: Browser history back fallback
+
+      // Attempt 3: Try history.go(-2) if #General hash was pushed, then history.back()
       if (isOnFolderEditPage()) {
-        window.history.back();
+        window.history.go(window.location.hash ? -2 : -1);
         await waitFor(() => !isOnFolderEditPage(), 6000, 100);
       }
-      await sleep(350);
+      await sleep(400);
     }
 
-    // Re-expand parent if eGain collapsed it on returning from Edit Folder
-    const pRowAfter = findLiveFolderRow(parentObj);
-    if (pRowAfter) {
-      const pInfoAfter = getFolderInfo(pRowAfter);
-      if (pInfoAfter.expandBtn && pInfoAfter.expandState === 'Expand') {
-        pInfoAfter.expandBtn.click();
-        await waitFor(() => {
-          const cur = findLiveFolderRow(parentObj);
-          const b = cur && cur.querySelector('[role="button"].expand-icon');
-          return b && b.getAttribute('title') === 'Collapse';
-        }, 6000, 70);
-        await sleep(150);
+    // Re-expand ancestor chain from root down to parentObj in case eGain collapsed the tree on returning from Edit Folder
+    if (parentObj && parentObj.path) {
+      const ancestors = parentObj.path.split(' > ');
+      let accPath = '';
+      for (const part of ancestors) {
+        accPath = accPath ? `${accPath} > ${part}` : part;
+        const row = findLiveFolderRow({ name: part, path: accPath, level: -1, folderId: '' });
+        if (row) {
+          const info = getFolderInfo(row);
+          if (info.expandBtn && info.expandState === 'Expand') {
+            info.expandBtn.click();
+            await waitFor(() => {
+              const cur = findLiveFolderRow({ name: part, path: accPath, level: -1, folderId: '' });
+              const b = cur && cur.querySelector('[role="button"].expand-icon');
+              return b && b.getAttribute('title') === 'Collapse';
+            }, 6000, 70);
+            await sleep(120);
+          }
+        }
       }
     }
 
