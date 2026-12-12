@@ -259,7 +259,7 @@ const installerHtml = `<!DOCTYPE html>
         <li>Open <b>eGain AI Knowledge Hub</b> (<code>vertiv.egain.cloud</code>) in any browser.</li>
         <li>Click any product or archive folder in the left <b>Folders</b> tree (for example, <code>SmartCabinet2-M</code>).</li>
         <li>Click the <b>&#129517; ePilot</b> bookmark in your bookmarks bar.</li>
-        <li>A floating <b>ePilot</b> panel appears in the top-right corner with <b>Scan</b>, <b>Live Tree</b>, <b>Actions</b>, and <b>Update</b> tabs.</li>
+        <li>A floating <b>ePilot</b> panel appears in the top-right corner with <b>Scan</b>, <b>Tree</b>, <b>Actions</b>, <b>Update</b>, and <b>Import</b> tabs.</li>
         <li>When finished (or even if you click <b>Stop</b> partway through), export as <b>Excel (.xlsx)</b>, <b>Interactive HTML Report</b>, <b>Full JSON</b>, or <b>Markdown</b>.</li>
       </ol>
 
@@ -270,6 +270,7 @@ const installerHtml = `<!DOCTYPE html>
         <div class="card"><b>Metadata &amp; Lock Status</b>Article ID, stage, availability, checked-out user, last modified by/date, language, AI flag, custom attributes.</div>
         <div class="card"><b>Bulk Actions</b>Check-In All or Publish All articles in the current folder (or subfolders) with Pause/Resume &amp; live log.</div>
         <div class="card"><b>Update from Excel</b>Load an updated <code>.xlsx</code>, verify Body HTML &amp; Body Text match, and push edits back to eGain (Check-In, Publish, or Save Only).</div>
+        <div class="card"><b>Import Local Folder (.htm)</b>Mirror a Windows Explorer / Finder folder tree &amp; <code>.htm</code> files into eGain with customizable Custom Attributes.</div>
       </div>
 
       <h2>Alternative Install (Manual Bookmark or DevTools Console)</h2>

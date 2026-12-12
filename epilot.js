@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '3.5.7';
+  const VERSION = '4.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2057,11 +2057,12 @@ renderList();
         <div id="egs-selected" title="(Click a folder in eGain)" style="font-weight:600;font-size:11.5px;color:#f1f5f9;word-break:break-word;line-height:1.35;">(Click a folder in eGain)</div>
       </div>
 
-      <div style="display:flex;gap:3px;background:#171c28;padding:3px;border-radius:9px;border:1px solid rgba(148,163,184,0.12);">
-        <button id="egs-tab-overview" style="flex:1;border:none;border-radius:7px;padding:6px 4px;font-size:11.5px;font-weight:600;cursor:pointer;background:#2f3950;color:#f8fafc;box-shadow:0 1px 3px rgba(0,0,0,0.3);">Scan</button>
-        <button id="egs-tab-tree" style="flex:1;border:none;border-radius:7px;padding:6px 4px;font-size:11.5px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Live Tree</button>
-        <button id="egs-tab-actions" style="flex:1;border:none;border-radius:7px;padding:6px 4px;font-size:11.5px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Actions</button>
-        <button id="egs-tab-upload" style="flex:1;border:none;border-radius:7px;padding:6px 4px;font-size:11.5px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Update</button>
+      <div style="display:flex;gap:2px;background:#171c28;padding:3px;border-radius:9px;border:1px solid rgba(148,163,184,0.12);">
+        <button id="egs-tab-overview" style="flex:1;border:none;border-radius:7px;padding:6px 2px;font-size:11px;font-weight:600;cursor:pointer;background:#2f3950;color:#f8fafc;box-shadow:0 1px 3px rgba(0,0,0,0.3);">Scan</button>
+        <button id="egs-tab-tree" style="flex:1;border:none;border-radius:7px;padding:6px 2px;font-size:11px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Tree</button>
+        <button id="egs-tab-actions" style="flex:1;border:none;border-radius:7px;padding:6px 2px;font-size:11px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Actions</button>
+        <button id="egs-tab-upload" style="flex:1;border:none;border-radius:7px;padding:6px 2px;font-size:11px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Update</button>
+        <button id="egs-tab-import" style="flex:1;border:none;border-radius:7px;padding:6px 2px;font-size:11px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Import</button>
       </div>
 
       <div style="background:#171c28;height:4px;border-radius:999px;overflow:hidden;">
@@ -2251,6 +2252,81 @@ renderList();
         </div>
         <button id="egs-up-export-log" class="egs-btn egs-btn-soft" style="display:none;padding:6px 10px;font-size:11.5px;">${SVG.download}<span>Download Update Log (.csv)</span></button>
       </div>
+
+      <div id="egs-pane-import" style="display:none;flex-direction:column;gap:7px;">
+        <input type="file" id="egs-imp-dir" webkitdirectory directory multiple style="display:none;" />
+        <button id="egs-imp-pick" class="egs-btn egs-btn-soft" style="width:100%;">${SVG.file}<span>Choose Local Folder (.htm files)</span></button>
+        <div id="egs-imp-info" style="display:none;border-radius:9px;padding:7px 10px;font-size:11.5px;line-height:1.35;border:1px solid rgba(52,211,153,0.32);background:rgba(16,185,129,0.14);color:#6ee7b7;"></div>
+
+        <div class="egs-card" style="display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:#e2e8f0;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span style="font-size:10px;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;font-weight:700;">Custom Attributes</span>
+            <div style="display:flex;gap:4px;">
+              <button id="egs-imp-detect-attrs" class="egs-btn egs-btn-soft" style="padding:3px 7px;font-size:10px;" title="Read Custom Attributes from the currently open eGain article">Detect</button>
+              <button id="egs-imp-add-attr" class="egs-btn egs-btn-soft" style="padding:3px 7px;font-size:10px;" title="Add Custom Attribute">+ Add</button>
+            </div>
+          </div>
+          <div id="egs-imp-attrs" style="display:flex;flex-direction:column;gap:4px;"></div>
+        </div>
+
+        <div class="egs-card" style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:#e2e8f0;">
+          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
+            <input type="checkbox" id="egs-imp-include-root" checked />
+            <span>Create root folder inside selected eGain folder</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
+            <input type="checkbox" id="egs-imp-skip-existing" checked />
+            <span>Skip existing articles (uncheck to update body)</span>
+          </label>
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;padding-top:5px;border-top:1px solid rgba(148,163,184,0.12);">
+            <span style="color:#94a3b8;">Article Title</span>
+            <select id="egs-imp-title-src">
+              <option value="filename" selected>Filename (without .htm)</option>
+              <option value="html">&lt;title&gt; / &lt;h1&gt; (fallback filename)</option>
+            </select>
+          </label>
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span style="color:#94a3b8;">After create</span>
+            <select id="egs-imp-mode">
+              <option value="checkin" selected>Save &amp; Check-In</option>
+              <option value="publish">Save &amp; Publish</option>
+              <option value="save">Save Only (Checked Out)</option>
+            </select>
+          </label>
+        </div>
+
+        <div style="display:flex;gap:6px;">
+          <button id="egs-imp-start" disabled class="egs-btn egs-btn-primary" style="flex:1;opacity:0.45;">${SVG.apply}<span>Import to eGain</span></button>
+          <button id="egs-imp-reset" class="egs-btn egs-btn-soft" style="display:none;" title="Clear stopped progress">Reset</button>
+          <button id="egs-imp-pause" disabled class="egs-btn egs-btn-warn" style="opacity:0.45;">Pause</button>
+          <button id="egs-imp-stop" disabled class="egs-btn egs-btn-danger" style="opacity:0.45;">Stop</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center;">
+          <div class="egs-card" style="padding:5px 4px;">
+            <div id="egs-i-fold" style="font-weight:700;font-size:13px;color:#a5b4fc;">0</div>
+            <div style="font-size:9.5px;color:#94a3b8;">Folders</div>
+          </div>
+          <div class="egs-card" style="padding:5px 4px;">
+            <div id="egs-i-created" style="font-weight:700;font-size:13px;color:#6ee7b7;">0</div>
+            <div style="font-size:9.5px;color:#94a3b8;">Created</div>
+          </div>
+          <div class="egs-card" style="padding:5px 4px;">
+            <div id="egs-i-skip" style="font-weight:700;font-size:13px;color:#94a3b8;">0</div>
+            <div style="font-size:9.5px;color:#94a3b8;">Skipped</div>
+          </div>
+          <div class="egs-card" style="padding:5px 4px;">
+            <div id="egs-i-err" style="font-weight:700;font-size:13px;color:#fda4af;">0</div>
+            <div style="font-size:9.5px;color:#94a3b8;">Errors</div>
+          </div>
+        </div>
+
+        <div id="egs-imp-status" style="font-size:11.5px;color:#cbd5e1;line-height:1.4;">Choose a local folder with .htm files, customize attributes, and click Import.</div>
+        <div id="egs-imp-log" style="max-height:165px;overflow-y:auto;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:7px;background:#171c28;font-size:11px;display:flex;flex-direction:column;gap:4px;">
+          <div style="color:#64748b;text-align:center;padding:10px;">Import log will appear here.</div>
+        </div>
+        <button id="egs-imp-export-log" class="egs-btn egs-btn-soft" style="display:none;padding:6px 10px;font-size:11.5px;">${SVG.download}<span>Download Import Log (.csv)</span></button>
+      </div>
     </div>
   `;
 
@@ -2290,10 +2366,12 @@ renderList();
     tabTree: panel.querySelector('#egs-tab-tree'),
     tabActions: panel.querySelector('#egs-tab-actions'),
     tabUpload: panel.querySelector('#egs-tab-upload'),
+    tabImport: panel.querySelector('#egs-tab-import'),
     paneOverview: panel.querySelector('#egs-pane-overview'),
     paneTree: panel.querySelector('#egs-pane-tree'),
     paneActions: panel.querySelector('#egs-pane-actions'),
     paneUpload: panel.querySelector('#egs-pane-upload'),
+    paneImport: panel.querySelector('#egs-pane-import'),
     treeList: panel.querySelector('#egs-tree-list'),
     treeCount: panel.querySelector('#egs-tree-count'),
     actSubfolders: panel.querySelector('#egs-act-subfolders'),
@@ -2328,12 +2406,33 @@ renderList();
     upStatus: panel.querySelector('#egs-up-status'),
     upLog: panel.querySelector('#egs-up-log'),
     upExportLog: panel.querySelector('#egs-up-export-log'),
+    impDir: panel.querySelector('#egs-imp-dir'),
+    impPick: panel.querySelector('#egs-imp-pick'),
+    impInfo: panel.querySelector('#egs-imp-info'),
+    impDetectAttrs: panel.querySelector('#egs-imp-detect-attrs'),
+    impAddAttr: panel.querySelector('#egs-imp-add-attr'),
+    impAttrs: panel.querySelector('#egs-imp-attrs'),
+    impIncludeRoot: panel.querySelector('#egs-imp-include-root'),
+    impSkipExisting: panel.querySelector('#egs-imp-skip-existing'),
+    impTitleSrc: panel.querySelector('#egs-imp-title-src'),
+    impMode: panel.querySelector('#egs-imp-mode'),
+    impStart: panel.querySelector('#egs-imp-start'),
+    impReset: panel.querySelector('#egs-imp-reset'),
+    impPause: panel.querySelector('#egs-imp-pause'),
+    impStop: panel.querySelector('#egs-imp-stop'),
+    iFold: panel.querySelector('#egs-i-fold'),
+    iCreated: panel.querySelector('#egs-i-created'),
+    iSkip: panel.querySelector('#egs-i-skip'),
+    iErr: panel.querySelector('#egs-i-err'),
+    impStatus: panel.querySelector('#egs-imp-status'),
+    impLog: panel.querySelector('#egs-imp-log'),
+    impExportLog: panel.querySelector('#egs-imp-export-log'),
   };
 
   let currentTab = 'overview';
   let activeRunTab = '';
   let activeRunStartedAt = 0;
-  const tabProgress = { overview: 0, actions: 0, upload: 0 };
+  const tabProgress = { overview: 0, actions: 0, upload: 0, import: 0 };
 
   function setTabProgress(tab, pct) {
     const clamped = Math.max(0, Math.min(100, Math.round(pct || 0)));
@@ -2348,6 +2447,7 @@ renderList();
       ['overview', ui.tabOverview, 'Scan'],
       ['actions', ui.tabActions, 'Actions'],
       ['upload', ui.tabUpload, 'Update'],
+      ['import', ui.tabImport, 'Import'],
     ];
     for (const [key, btn, base] of labels) {
       btn.textContent = activeRunTab === key ? `● ${base}` : base;
@@ -2376,6 +2476,7 @@ renderList();
       ['tree', ui.tabTree, ui.paneTree],
       ['actions', ui.tabActions, ui.paneActions],
       ['upload', ui.tabUpload, ui.paneUpload],
+      ['import', ui.tabImport, ui.paneImport],
     ];
     for (const [key, btn, pane] of tabs) {
       const active = key === name;
@@ -3997,7 +4098,7 @@ renderList();
     uploadState.counts = { updated: 0, unchanged: 0, notInExcel: 0, errors: 0 };
     updateUploadStatsUI();
     ui.upLog.innerHTML = '<div style="color:#64748b;text-align:center;padding:10px;">Update log will appear here.</div>';
-    setUploadStatus('Progress cleared. Click Preview or Apply Excel to start fresh.', 'info');
+    setUploadStatus('Progress cleared. Click Apply Excel to start fresh.', 'info');
     setTabProgress('upload', 0);
     updateUploadButtons();
   });
@@ -4038,6 +4139,671 @@ renderList();
     ui.actStatus.textContent = 'Stopping after current article...';
   });
 
+  // ---------- Import Local Folder (.htm / .html) to eGain ----------
+  const importState = {
+    rootFolderName: '',
+    items: [], // { relFolderParts: string[], fileName: string, file: File }
+    folderOrder: [], // unique relative folder paths in parent-first order
+    customAttrs: [
+      { name: 'Content Type', value: 'General' },
+      { name: 'Document Access', value: 'Everyone' },
+      { name: 'Notification', value: 'None' },
+    ],
+    stoppedMidRun: false,
+    startedAt: 0,
+    resumeIndex: 0,
+    doneKeys: new Set(),
+    logEntries: [],
+    counts: { folders: 0, created: 0, skipped: 0, errors: 0 },
+  };
+
+  function renderImportAttrsUI() {
+    if (!ui.impAttrs) return;
+    ui.impAttrs.innerHTML = '';
+    importState.customAttrs.forEach((attr, idx) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:grid;grid-template-columns:1fr 1fr auto;gap:4px;align-items:center;';
+      const kIn = document.createElement('input');
+      kIn.type = 'text';
+      kIn.placeholder = 'Attribute name';
+      kIn.value = attr.name || '';
+      kIn.style.cssText = 'width:100%;background:#171c28;color:#f1f5f9;border:1px solid rgba(148,163,184,0.24);border-radius:6px;padding:4px 6px;font-size:11px;outline:none;';
+      kIn.addEventListener('input', () => { importState.customAttrs[idx].name = kIn.value; });
+
+      const vIn = document.createElement('input');
+      vIn.type = 'text';
+      vIn.placeholder = 'Value (blank = skip)';
+      vIn.value = attr.value || '';
+      vIn.style.cssText = 'width:100%;background:#171c28;color:#f1f5f9;border:1px solid rgba(148,163,184,0.24);border-radius:6px;padding:4px 6px;font-size:11px;outline:none;';
+      vIn.addEventListener('input', () => { importState.customAttrs[idx].value = vIn.value; });
+
+      const del = document.createElement('button');
+      del.className = 'egs-icon-btn';
+      del.title = 'Remove attribute';
+      del.style.cssText = 'width:22px;height:22px;font-size:13px;color:#94a3b8;';
+      del.innerHTML = '&times;';
+      del.addEventListener('click', () => {
+        importState.customAttrs.splice(idx, 1);
+        renderImportAttrsUI();
+      });
+
+      row.appendChild(kIn);
+      row.appendChild(vIn);
+      row.appendChild(del);
+      ui.impAttrs.appendChild(row);
+    });
+  }
+  renderImportAttrsUI();
+
+  function addImportLog(icon, text, color = '#cbd5e1') {
+    const darkMap = { '#0369a1': '#7dd3fc', '#047857': '#6ee7b7', '#b91c1c': '#fda4af', '#6b7280': '#94a3b8', '#4f46e5': '#a5b4fc', '#374151': '#cbd5e1' };
+    const row = document.createElement('div');
+    row.style.cssText = `color:${darkMap[color] || color};line-height:1.35;word-break:break-word;`;
+    row.textContent = `${icon} ${text}`;
+    ui.impLog.appendChild(row);
+    ui.impLog.scrollTop = ui.impLog.scrollHeight;
+    importState.logEntries.push({ time: new Date().toISOString(), status: icon, text });
+  }
+
+  function setImportStatus(msg, tone = 'info') {
+    ui.impStatus.textContent = msg;
+    if (tone === 'done') {
+      ui.impStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(16,185,129,0.15);border:1px solid rgba(52,211,153,0.35);color:#6ee7b7;';
+    } else if (tone === 'warn') {
+      ui.impStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(245,158,11,0.15);border:1px solid rgba(251,191,36,0.35);color:#fcd34d;';
+    } else if (tone === 'error') {
+      ui.impStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(244,63,94,0.15);border:1px solid rgba(251,113,133,0.35);color:#fda4af;';
+    } else {
+      ui.impStatus.style.cssText = 'font-size:11.5px;font-weight:400;line-height:1.4;padding:0;border:none;background:transparent;color:#cbd5e1;';
+    }
+  }
+
+  function updateImportStatsUI() {
+    const c = importState.counts;
+    if (ui.iFold) ui.iFold.textContent = String(c.folders);
+    if (ui.iCreated) ui.iCreated.textContent = String(c.created);
+    if (ui.iSkip) ui.iSkip.textContent = String(c.skipped);
+    if (ui.iErr) ui.iErr.textContent = String(c.errors);
+  }
+
+  function updateImportButtons() {
+    const busy = state.running;
+    const hasItems = importState.items.length > 0;
+    const canResume = !busy && importState.stoppedMidRun && importState.resumeIndex < importState.items.length;
+    if (ui.liveDot) ui.liveDot.style.display = busy ? 'inline-block' : 'none';
+    ui.impPick.disabled = busy;
+    ui.impPick.style.opacity = busy ? '0.45' : '1';
+    ui.impStart.disabled = busy || !hasItems;
+    ui.impStart.style.opacity = (busy || !hasItems) ? '0.45' : '1';
+    ui.impStart.innerHTML = `${SVG.apply}<span>${canResume ? 'Resume Import' : 'Import to eGain'}</span>`;
+    ui.impStart.className = canResume ? 'egs-btn egs-btn-emerald' : 'egs-btn egs-btn-primary';
+    ui.impReset.style.display = canResume ? 'inline-flex' : 'none';
+    ui.impPause.disabled = !busy;
+    ui.impPause.style.opacity = busy ? '1' : '0.45';
+    ui.impPause.textContent = state.paused ? 'Resume' : 'Pause';
+    ui.impStop.disabled = !busy;
+    ui.impStop.style.opacity = busy ? '1' : '0.45';
+    if (ui.impExportLog) ui.impExportLog.style.display = (!busy && importState.logEntries.length > 0) ? 'inline-flex' : 'none';
+  }
+
+  function parseHtmFileContent(rawText, fileName, titleSrc) {
+    const baseName = fileName.replace(/\.(html?|xhtml)$/i, '').trim();
+    const doc = new DOMParser().parseFromString(String(rawText || ''), 'text/html');
+    const bodyHtml = doc && doc.body ? (doc.body.innerHTML || '').trim() : String(rawText || '').trim();
+    let title = baseName;
+    if (titleSrc === 'html' && doc) {
+      const tTag = cleanText(doc.title || '');
+      const h1El = doc.body && doc.body.querySelector('h1');
+      const h1Txt = cleanText(h1El ? h1El.textContent : '');
+      if (tTag) title = tTag;
+      else if (h1Txt) title = h1Txt;
+    }
+    return { title: title || baseName, bodyHtml };
+  }
+
+  function findCreateFolderButton() {
+    const sels = [
+      '[data-testid*="create-folder" i]',
+      '[data-testid*="add-folder" i]',
+      '[data-testid*="new-folder" i]',
+      'button[title*="New Folder" i]',
+      'button[title*="Create Folder" i]',
+      'button[title*="Add Folder" i]',
+      '[role="button"][title*="New Folder" i]',
+      '[role="button"][title*="Create Folder" i]',
+      '[role="button"][title*="Add Folder" i]',
+      '[aria-label*="New Folder" i]',
+      '[aria-label*="Create Folder" i]',
+      '[aria-label*="Add Folder" i]',
+    ];
+    for (const s of sels) {
+      const el = document.querySelector(s);
+      if (isElVisible(el)) return el;
+    }
+    return findVisibleButton('New Folder') || findVisibleButton('Create Folder') || findVisibleButton('Add Folder');
+  }
+
+  function findCreateArticleButton() {
+    const sels = [
+      '[data-testid*="create-article" i]',
+      '[data-testid*="add-article" i]',
+      '[data-testid*="new-article" i]',
+      'button[title*="New Article" i]',
+      'button[title*="Create Article" i]',
+      'button[title*="Add Article" i]',
+      '[role="button"][title*="New Article" i]',
+      '[role="button"][title*="Create Article" i]',
+      '[role="button"][title*="Add Article" i]',
+      '[aria-label*="New Article" i]',
+      '[aria-label*="Create Article" i]',
+      '[aria-label*="Add Article" i]',
+    ];
+    for (const s of sels) {
+      const el = document.querySelector(s);
+      if (isElVisible(el)) return el;
+    }
+    return findVisibleButton('New Article') || findVisibleButton('Create Article') || findVisibleButton('Add Article');
+  }
+
+  function findDirectChildFolderRow(parentObj, childName) {
+    const rows = getFolderRows();
+    const pRow = findLiveFolderRow(parentObj);
+    if (!pRow) return null;
+    const pIdx = rows.indexOf(pRow);
+    const pLevel = getLevel(pRow);
+    const want = cleanText(childName).toLowerCase();
+    for (let i = pIdx + 1; i < rows.length; i++) {
+      const info = getFolderInfo(rows[i]);
+      if (info.level <= pLevel) break;
+      if (info.level === pLevel + 1 && cleanText(info.name).toLowerCase() === want) {
+        return { tr: rows[i], info };
+      }
+    }
+    return null;
+  }
+
+  async function ensureSubfolderInEgain(parentObj, childName) {
+    await selectFolderAndWait(parentObj);
+    // Expand parent if collapsed so existing children are visible
+    const pRow = findLiveFolderRow(parentObj);
+    if (pRow) {
+      const pInfo = getFolderInfo(pRow);
+      if (pInfo.expandBtn && pInfo.expandState === 'Expand') {
+        pInfo.expandBtn.click();
+        await waitFor(() => {
+          const cur = findLiveFolderRow(parentObj);
+          const b = cur && cur.querySelector('[role="button"].expand-icon');
+          return b && b.getAttribute('title') === 'Collapse';
+        }, 6000, 70);
+        await sleep(150);
+      }
+    }
+
+    const existing = findDirectChildFolderRow(parentObj, childName);
+    if (existing) {
+      return {
+        created: false,
+        folderObj: {
+          name: existing.info.name,
+          level: existing.info.level,
+          path: computeFolderPath(existing.tr),
+          folderId: existing.info.folderId || '',
+        },
+      };
+    }
+
+    const createBtn = findCreateFolderButton();
+    if (!createBtn) {
+      throw new Error(`Create Folder button not found while creating "${childName}"`);
+    }
+    createBtn.click();
+    await sleep(300);
+
+    const modal = await waitFor(
+      () => Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i]')).find(isElVisible),
+      4000,
+      70
+    );
+    const scope = modal || document;
+    const nameInput = await waitFor(() => {
+      const inputs = Array.from(scope.querySelectorAll('input[type="text"], input:not([type]), input[data-testid*="folder" i]'));
+      return inputs.find((inp) => isElVisible(inp) && !panel.contains(inp));
+    }, 4000, 70);
+    if (!nameInput) {
+      throw new Error(`Folder name input not found for "${childName}"`);
+    }
+
+    setReactInputValue(nameInput, childName);
+    await sleep(150);
+
+    const confirmBtn =
+      findVisibleButton('Done', scope) ||
+      findVisibleButton('Create', scope) ||
+      findVisibleButton('Save', scope) ||
+      findVisibleButton('OK', scope) ||
+      findVisibleButton('Add', scope);
+    if (confirmBtn) {
+      confirmBtn.click();
+    } else {
+      nameInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }));
+    }
+
+    const createdHit = await waitFor(() => findDirectChildFolderRow(parentObj, childName), 10000, 100);
+    if (!createdHit) {
+      throw new Error(`New folder "${childName}" did not appear in tree`);
+    }
+    await sleep(250);
+    return {
+      created: true,
+      folderObj: {
+        name: createdHit.info.name,
+        level: createdHit.info.level,
+        path: computeFolderPath(createdHit.tr),
+        folderId: createdHit.info.folderId || '',
+      },
+    };
+  }
+
+  async function applyCustomAttributes(attrs) {
+    const active = (attrs || []).filter((a) => cleanText(a.name) && cleanText(a.value));
+    if (!active.length) return;
+
+    // Ensure Properties section is visible if collapsed
+    const propsTab = findVisibleButton('Properties') || document.querySelector('[data-testid*="properties" i][role="tab"], button[title="Properties"]');
+    if (isElVisible(propsTab) && propsTab.getAttribute('aria-selected') === 'false') {
+      propsTab.click();
+      await sleep(250);
+    }
+
+    for (const attr of active) {
+      const wantName = cleanText(attr.name).toLowerCase();
+      const wantVal = cleanText(attr.value);
+
+      // Locate matching custom attribute label in eGain
+      const titleEls = Array.from(document.querySelectorAll('[data-testid="label-article-custom-attribute-title"], label, [class*="attribute" i]'));
+      const labelEl = titleEls.find((el) => !panel.contains(el) && cleanText(el.textContent).replace(/:$/, '').toLowerCase() === wantName);
+      if (!labelEl) continue;
+
+      const container = labelEl.closest('[class*="attribute" i], .form-group, .row, li, div')?.parentElement || labelEl.parentElement;
+      if (!container) continue;
+
+      // 1. Native <select>
+      const sel = container.querySelector('select');
+      if (isElVisible(sel)) {
+        const opt = Array.from(sel.options).find((o) => cleanText(o.textContent).toLowerCase() === wantVal.toLowerCase() || cleanText(o.value).toLowerCase() === wantVal.toLowerCase());
+        if (opt) {
+          sel.value = opt.value;
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+          await sleep(120);
+          continue;
+        }
+      }
+
+      // 2. Native text <input> or <textarea>
+      const inp = container.querySelector('input[type="text"], input:not([type]), textarea');
+      if (isElVisible(inp) && !inp.readOnly && inp.getAttribute('role') !== 'combobox') {
+        setReactInputValue(inp, wantVal);
+        await sleep(120);
+        continue;
+      }
+
+      // 3. Custom dropdown / combobox / value button
+      const trigger =
+        container.querySelector('[role="combobox"], [role="button"], button, [data-testid="label-article-custom-attribute-value"]') ||
+        labelEl.nextElementSibling;
+      if (isElVisible(trigger)) {
+        trigger.click();
+        await sleep(220);
+        const optionEl = await waitFor(() => {
+          const opts = Array.from(document.querySelectorAll('[role="option"], [role="menuitem"], li[class*="option" i], .dropdown-item, div[class*="menu" i] li'));
+          return opts.find((o) => isElVisible(o) && cleanText(o.textContent).toLowerCase() === wantVal.toLowerCase());
+        }, 2000, 70);
+        if (optionEl) {
+          optionEl.click();
+          await sleep(150);
+        }
+      }
+    }
+  }
+
+  async function runImportFolder(resume = false) {
+    if (state.running || importState.items.length === 0) return;
+    const canResume = resume && importState.stoppedMidRun && importState.resumeIndex < importState.items.length;
+    const destTr = getSelectedFolderRow();
+    if (!canResume && !destTr) {
+      setImportStatus('Please click a destination folder in eGain first.', 'error');
+      return;
+    }
+
+    const includeRoot = ui.impIncludeRoot.checked;
+    const skipExisting = ui.impSkipExisting.checked;
+    const titleSrc = ui.impTitleSrc.value;
+    const postMode = ui.impMode.value;
+    const postLabel = postMode === 'publish' ? 'Save & Publish' : postMode === 'save' ? 'Save Only (Checked Out)' : 'Save & Check-In';
+    const destPath = destTr ? (computeFolderPath(destTr) || getFolderInfo(destTr).name) : '';
+    const activeAttrs = importState.customAttrs.filter((a) => cleanText(a.name) && cleanText(a.value));
+    const attrSummary = activeAttrs.length ? activeAttrs.map((a) => `${a.name}: ${a.value}`).join(', ') : '(none)';
+
+    if (!canResume) {
+      if (!window.confirm(
+        `ePilot: Import "${importState.rootFolderName}" (${importState.folderOrder.length} folders, ${importState.items.length} .htm files) into:\n\n${destPath}\n\nCustom Attributes: ${attrSummary}\nMode: ${postLabel}\nSkip existing: ${skipExisting ? 'Yes' : 'No'}\n\nClick OK to proceed.`
+      )) {
+        return;
+      }
+      importState.stoppedMidRun = false;
+      importState.startedAt = Date.now();
+      importState.resumeIndex = 0;
+      importState.doneKeys = new Set();
+      importState.logEntries = [];
+      importState.counts = { folders: 0, created: 0, skipped: 0, errors: 0 };
+      updateImportStatsUI();
+      setTabProgress('import', 0);
+      ui.impLog.innerHTML = '';
+      if (ui.impExportLog) ui.impExportLog.style.display = 'none';
+      setImportStatus('Starting folder & article import...', 'info');
+    } else {
+      importState.stoppedMidRun = false;
+      setImportStatus(`Resuming import from file ${importState.resumeIndex + 1}/${importState.items.length}...`, 'info');
+    }
+
+    state.running = true;
+    state.paused = false;
+    state.stopRequested = false;
+    activeRunTab = 'import';
+    activeRunStartedAt = canResume && importState.startedAt ? importState.startedAt : Date.now();
+    renderTabRunIndicators();
+    updateHeaderProgress();
+    updateButtons();
+    updateActionButtons();
+    updateUploadButtons();
+    updateImportButtons();
+
+    const c = importState.counts;
+
+    try {
+      const destInfo = getFolderInfo(destTr);
+      const baseFolderObj = {
+        name: destInfo.name,
+        level: destInfo.level,
+        path: destPath,
+        folderId: destInfo.folderId || parseFolderIdFromUrl(),
+      };
+
+      const folderCache = new Map(); // relKey -> folderObj
+      folderCache.set('', baseFolderObj);
+
+      // Build Live Tree preview entries from local folder structure
+      const treeEntries = importState.folderOrder.map((relKey) => {
+        const parts = relKey ? relKey.split('/') : [];
+        return {
+          name: parts.length ? parts[parts.length - 1] : baseFolderObj.name,
+          relativeDepth: parts.length,
+          path: relKey,
+          articleCount: 0,
+          articleTotal: importState.items.filter((it) => it.relFolderKey === relKey).length,
+          status: 'pending',
+          currentArticle: '',
+        };
+      });
+      state.folders = treeEntries;
+      state.stats.foldersTotal = treeEntries.length;
+      state.stats.foldersDone = 0;
+      renderLiveTree(true);
+
+      const ensureFolderChain = async (relParts) => {
+        let curParts = [];
+        let parentObj = baseFolderObj;
+        for (const part of relParts) {
+          curParts.push(part);
+          const key = curParts.join('/');
+          if (folderCache.has(key)) {
+            parentObj = folderCache.get(key);
+            continue;
+          }
+          setImportStatus(`Ensuring folder: ${key}...`, 'info');
+          const res = await ensureSubfolderInEgain(parentObj, part);
+          folderCache.set(key, res.folderObj);
+          parentObj = res.folderObj;
+          c.folders++;
+          updateImportStatsUI();
+          addImportLog(res.created ? '📁' : '📂', `${res.created ? 'Created' : 'Found'} folder: ${key}`, res.created ? '#0369a1' : '#6b7280');
+        }
+        return parentObj;
+      };
+
+      for (let i = canResume ? importState.resumeIndex : 0; i < importState.items.length; i++) {
+        if (state.stopRequested) { importState.resumeIndex = i; break; }
+        await waitWhilePaused();
+        if (state.stopRequested) { importState.resumeIndex = i; break; }
+
+        const item = importState.items[i];
+        const itemKey = `${item.relFolderKey}/${item.fileName}`;
+        if (importState.doneKeys.has(itemKey)) continue;
+
+        const targetParts = includeRoot
+          ? item.relFolderParts
+          : item.relFolderParts.slice(1);
+        const treeEntry = treeEntries.find((t) => t.path === item.relFolderKey);
+        if (treeEntry) {
+          treeEntry.status = 'scanning';
+          treeEntry.currentArticle = item.fileName;
+          renderLiveTree(true);
+        }
+
+        try {
+          const targetFolderObj = await ensureFolderChain(targetParts);
+          await selectFolderAndWait(targetFolderObj);
+
+          const rawText = await item.file.text();
+          const { title, bodyHtml } = parseHtmFileContent(rawText, item.fileName, titleSrc);
+          setImportStatus(`Importing (${i + 1}/${importState.items.length}): ${title}`, 'info');
+
+          // Check if an article with the same title already exists in this folder
+          const existingTr = getArticleRows().find((tr) => cleanText(parseArticleRowMetadata(tr).title).toLowerCase() === cleanText(title).toLowerCase());
+          if (existingTr && skipExisting) {
+            c.skipped++;
+            importState.doneKeys.add(itemKey);
+            if (treeEntry) treeEntry.articleCount++;
+            addImportLog('⏭️', `Skipped (already exists): ${title}`, '#6b7280');
+          } else {
+            if (existingTr) {
+              const rowMeta = parseArticleRowMetadata(existingTr);
+              await openArticleForAction(rowMeta);
+              await ensureEditModeFor(postMode === 'publish' ? 'Publish' : 'Check-In');
+            } else {
+              const newArtBtn = findCreateArticleButton();
+              if (!newArtBtn) throw new Error('Create Article button not found in eGain toolbar');
+              const prevUrlId = parseArticleIdFromUrl();
+              newArtBtn.click();
+              await sleep(350);
+              // Handle optional Article Type / Template picker dialog
+              const typeModal = Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content')).find(isElVisible);
+              if (typeModal) {
+                const okBtn = findVisibleButton('Done', typeModal) || findVisibleButton('Next', typeModal) || findVisibleButton('Create', typeModal) || findVisibleButton('OK', typeModal);
+                if (okBtn) { okBtn.click(); await sleep(350); }
+              }
+              // Wait for new article editor to mount
+              await waitFor(() => {
+                const curId = parseArticleIdFromUrl();
+                const hasEditor = Boolean(document.querySelector('iframe.cke_wysiwyg_frame, textarea.cke_source'));
+                const hasSave = Boolean(findSaveButton() || findVisibleButton('Check-In') || findVisibleButton('Publish'));
+                return (curId !== prevUrlId || hasSave) && hasEditor;
+              }, 12000, 100);
+              await sleep(350);
+              await setArticleTitle(title);
+            }
+
+            await setEditorBodyHtml(bodyHtml);
+            await applyCustomAttributes(activeAttrs);
+            await performSave();
+
+            if (postMode === 'checkin') {
+              let res = await performCheckIn();
+              if (res === 'skipped') { await sleep(800); res = await performCheckIn(); }
+              if (res === 'done') {
+                c.created++;
+                if (treeEntry) treeEntry.articleCount++;
+                importState.doneKeys.add(itemKey);
+                addImportLog('✅', `${existingTr ? 'Updated' : 'Created'} & Checked In: ${title}`, '#0369a1');
+              } else {
+                c.errors++;
+                addImportLog('⚠️', `Saved, but Check-In failed: ${title}`, '#b91c1c');
+              }
+            } else if (postMode === 'publish') {
+              let res = await performPublish();
+              if (res === 'skipped') { await sleep(800); res = await performPublish(); }
+              if (res === 'done') {
+                c.created++;
+                if (treeEntry) treeEntry.articleCount++;
+                importState.doneKeys.add(itemKey);
+                addImportLog('✅', `${existingTr ? 'Updated' : 'Created'} & Published: ${title}`, '#047857');
+              } else {
+                c.errors++;
+                addImportLog('⚠️', `Saved, but Publish failed: ${title}`, '#b91c1c');
+              }
+            } else {
+              c.created++;
+              if (treeEntry) treeEntry.articleCount++;
+              importState.doneKeys.add(itemKey);
+              addImportLog('✅', `${existingTr ? 'Updated' : 'Created'} & Saved (Checked Out): ${title}`, '#0369a1');
+            }
+          }
+        } catch (err) {
+          c.errors++;
+          addImportLog('⚠️', `Error on ${item.fileName}: ${err.message || err}`, '#b91c1c');
+        }
+
+        if (treeEntry && treeEntry.articleCount >= treeEntry.articleTotal) {
+          treeEntry.status = 'done';
+          treeEntry.currentArticle = '';
+          state.stats.foldersDone = treeEntries.filter((t) => t.status === 'done').length;
+        }
+        importState.resumeIndex = i + 1;
+        updateImportStatsUI();
+        setTabProgress('import', Math.min(99, Math.round(((i + 1) / Math.max(1, importState.items.length)) * 100)));
+        renderLiveTree(false);
+      }
+
+      const elapsed = formatDuration(Date.now() - (importState.startedAt || Date.now()));
+      if (state.stopRequested && importState.resumeIndex < importState.items.length) {
+        importState.stoppedMidRun = true;
+        setImportStatus(
+          `⏸ Stopped at ${importState.resumeIndex}/${importState.items.length} · Folders: ${c.folders} · Created: ${c.created} · Skipped: ${c.skipped} · Errors: ${c.errors}`,
+          'warn'
+        );
+      } else {
+        importState.stoppedMidRun = false;
+        setTabProgress('import', 100);
+        const hasIssues = c.errors > 0;
+        setImportStatus(
+          `${hasIssues ? '⚠️' : '✅'} Done in ${elapsed}! Folders: ${c.folders} · Created: ${c.created} · Skipped: ${c.skipped} · Errors: ${c.errors}`,
+          hasIssues ? 'warn' : 'done'
+        );
+      }
+    } catch (err) {
+      setImportStatus(`⚠️ Error: ${err.message || err}`, 'error');
+    } finally {
+      state.running = false;
+      state.paused = false;
+      activeRunTab = '';
+      renderTabRunIndicators();
+      updateHeaderProgress();
+      updateButtons();
+      updateActionButtons();
+      updateUploadButtons();
+      updateImportButtons();
+    }
+  }
+
+  ui.tabImport.addEventListener('click', () => switchTab('import'));
+  ui.impPick.addEventListener('click', () => ui.impDir.click());
+  ui.impAddAttr.addEventListener('click', () => {
+    importState.customAttrs.push({ name: '', value: '' });
+    renderImportAttrsUI();
+  });
+  ui.impDetectAttrs.addEventListener('click', () => {
+    const titles = Array.from(document.querySelectorAll('[data-testid="label-article-custom-attribute-title"]'));
+    const vals = Array.from(document.querySelectorAll('[data-testid="label-article-custom-attribute-value"]'));
+    if (!titles.length) {
+      showPanelToast('Open any eGain article first to detect its Custom Attributes.', 'warn');
+      return;
+    }
+    const detected = [];
+    for (let i = 0; i < titles.length; i++) {
+      const k = cleanText(titles[i].textContent).replace(/:$/, '');
+      const v = cleanText(vals[i] ? vals[i].textContent : '');
+      if (k) detected.push({ name: k, value: v });
+    }
+    if (detected.length) {
+      importState.customAttrs = detected;
+      renderImportAttrsUI();
+      showPanelToast(`✅ Detected ${detected.length} Custom Attribute(s) from open article!`, 'ok');
+    }
+  });
+  ui.impDir.addEventListener('change', (e) => {
+    const files = Array.from(e.target.files || []).filter((f) => /\.(html?|xhtml)$/i.test(f.name) && !f.name.startsWith('.'));
+    if (!files.length) {
+      importState.items = [];
+      ui.impInfo.style.display = 'none';
+      setImportStatus('No .htm or .html files found in the selected folder.', 'error');
+      updateImportButtons();
+      e.target.value = '';
+      return;
+    }
+    const folderSet = new Set();
+    const items = [];
+    for (const f of files) {
+      const rel = (f.webkitRelativePath || f.name).replace(/\\/g, '/');
+      const segs = rel.split('/').filter(Boolean);
+      const fileName = segs.pop();
+      const relFolderParts = segs;
+      const relFolderKey = relFolderParts.join('/');
+      items.push({ relFolderParts, relFolderKey, fileName, file: f });
+      let acc = [];
+      for (const p of relFolderParts) {
+        acc.push(p);
+        folderSet.add(acc.join('/'));
+      }
+    }
+    items.sort((a, b) => `${a.relFolderKey}/${a.fileName}`.localeCompare(`${b.relFolderKey}/${b.fileName}`, undefined, { numeric: true }));
+    importState.rootFolderName = items[0].relFolderParts[0] || 'Selected Folder';
+    importState.items = items;
+    importState.folderOrder = Array.from(folderSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    importState.stoppedMidRun = false;
+    importState.resumeIndex = 0;
+    importState.doneKeys = new Set();
+
+    ui.impInfo.style.display = 'block';
+    ui.impInfo.innerHTML = `<div style="font-weight:700;">&#9989; ${escapeHtml(importState.rootFolderName)}</div><div style="font-size:11px;margin-top:2px;opacity:0.9;">Found ${importState.folderOrder.length} folder(s) &amp; ${items.length} .htm/.html file(s) ready to import</div>`;
+    setImportStatus(`Customize attributes above, select your eGain target folder, and click Import.`, 'info');
+    updateImportButtons();
+    e.target.value = '';
+  });
+  ui.impStart.addEventListener('click', () => runImportFolder(importState.stoppedMidRun));
+  ui.impExportLog.addEventListener('click', () => exportCsvLog(importState.logEntries, 'ePilot_Import_Log'));
+  ui.impReset.addEventListener('click', () => {
+    importState.stoppedMidRun = false;
+    importState.resumeIndex = 0;
+    importState.doneKeys = new Set();
+    importState.logEntries = [];
+    importState.counts = { folders: 0, created: 0, skipped: 0, errors: 0 };
+    updateImportStatsUI();
+    ui.impLog.innerHTML = '<div style="color:#64748b;text-align:center;padding:10px;">Import log will appear here.</div>';
+    setImportStatus('Progress cleared. Click Import to eGain to start fresh.', 'info');
+    setTabProgress('import', 0);
+    updateImportButtons();
+  });
+  ui.impPause.addEventListener('click', () => {
+    state.paused = !state.paused;
+    updateImportButtons();
+    setImportStatus(state.paused ? 'Paused. Click Resume to continue.' : 'Resuming import...', 'info');
+  });
+  ui.impStop.addEventListener('click', () => {
+    state.stopRequested = true;
+    state.paused = false;
+    setImportStatus('Stopping after current file...', 'info');
+  });
+
   // Expose API on window for debugging/testing if needed
-  window.__egainScanner = { state, uploadState, runScan, runUploadApply, parseXlsxBuffer, exportExcel, exportJSON, exportHTMLReport };
+  window.__egainScanner = { state, uploadState, importState, runScan, runUploadApply, runImportFolder, parseXlsxBuffer, exportExcel, exportJSON, exportHTMLReport };
 })();
