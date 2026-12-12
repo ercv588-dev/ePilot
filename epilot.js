@@ -11,8 +11,10 @@
 (function () {
   'use strict';
 
-  const VERSION = '3.1';
-  const LIVE_SCRIPT_URL = 'https://ercv588-dev.github.io/ePilot/epilot.js';
+  const VERSION = '3.2';
+  const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
+  const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
+  const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
   const PANEL_ID = 'egain-kb-scanner-panel';
 
   // Always replace any older panel version on click so upgrading bookmarklets takes effect immediately
@@ -1536,6 +1538,7 @@ render();
         <button id="egs-close" title="Close" style="background:none;border:none;color:#9ca3af;cursor:pointer;font-size:16px;line-height:1;">&times;</button>
       </div>
     </div>
+    <div id="egs-toast" style="display:none;padding:6px 12px;font-size:11.5px;font-weight:600;text-align:center;flex-shrink:0;"></div>
     <div id="egs-body" style="padding:10px 14px 12px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;flex:1;min-height:0;">
       <div style="display:flex;gap:3px;background:#f3f4f6;padding:3px;border-radius:8px;">
         <button id="egs-tab-overview" style="flex:1;border:none;border-radius:6px;padding:5px 4px;font-size:11px;font-weight:600;cursor:pointer;background:#fff;color:#111827;box-shadow:0 1px 2px rgba(0,0,0,0.08);">Scan</button>
@@ -1658,6 +1661,7 @@ render();
         <div id="egs-act-log" style="max-height:185px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px;padding:6px;background:#fafafa;font-size:11px;display:flex;flex-direction:column;gap:3px;">
           <div style="color:#9ca3af;text-align:center;padding:8px;">Action log will appear here.</div>
         </div>
+        <button id="egs-act-export-log" style="display:none;background:#374151;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-size:11.5px;font-weight:600;cursor:pointer;">&#128203; Download Action Log (.csv)</button>
       </div>
 
       <div id="egs-pane-upload" style="display:none;flex-direction:column;gap:8px;">
@@ -1679,6 +1683,10 @@ render();
             <input type="checkbox" id="egs-up-only-changed" checked />
             <span>Only update changed articles (skip unchanged)</span>
           </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="egs-up-update-title" />
+            <span>Also update Article Title if changed</span>
+          </label>
           <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;">
             <span>After edit:</span>
             <select id="egs-up-mode" style="font-size:11.5px;padding:3px 6px;border:1px solid #d1d5db;border-radius:5px;background:#fff;">
@@ -1690,6 +1698,7 @@ render();
         </div>
 
         <div style="display:flex;gap:6px;">
+          <button id="egs-up-preview" disabled style="background:#4f46e5;color:#fff;border:none;border-radius:7px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;opacity:0.5;" title="Dry run — check which articles would change without editing eGain">&#128269; Preview</button>
           <button id="egs-up-apply" disabled style="flex:1;background:#2563eb;color:#fff;border:none;border-radius:7px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;opacity:0.5;">&#128640; Apply Excel to eGain</button>
           <button id="egs-up-reset" style="display:none;background:#4b5563;color:#fff;border:none;border-radius:7px;padding:8px 9px;font-size:12px;font-weight:600;cursor:pointer;" title="Clear stopped progress">Reset</button>
         </div>
@@ -1702,6 +1711,7 @@ render();
         <div id="egs-up-log" style="max-height:140px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px;padding:6px;background:#fafafa;font-size:11px;display:flex;flex-direction:column;gap:3px;">
           <div style="color:#9ca3af;text-align:center;padding:8px;">Update log will appear here.</div>
         </div>
+        <button id="egs-up-export-log" style="display:none;background:#374151;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-size:11.5px;font-weight:600;cursor:pointer;">&#128203; Download Update Log (.csv)</button>
       </div>
     </div>
   `;
@@ -1710,6 +1720,7 @@ render();
 
   const ui = {
     header: panel.querySelector('#egs-header'),
+    toast: panel.querySelector('#egs-toast'),
     body: panel.querySelector('#egs-body'),
     selected: panel.querySelector('#egs-selected'),
     optBody: panel.querySelector('#egs-opt-body'),
@@ -1755,19 +1766,23 @@ render();
     actStop: panel.querySelector('#egs-act-stop'),
     actStatus: panel.querySelector('#egs-act-status'),
     actLog: panel.querySelector('#egs-act-log'),
+    actExportLog: panel.querySelector('#egs-act-export-log'),
     upSelected: panel.querySelector('#egs-up-selected'),
     upFile: panel.querySelector('#egs-up-file'),
     upPick: panel.querySelector('#egs-up-pick'),
     upFileInfo: panel.querySelector('#egs-up-file-info'),
     upSubfolders: panel.querySelector('#egs-up-subfolders'),
     upOnlyChanged: panel.querySelector('#egs-up-only-changed'),
+    upUpdateTitle: panel.querySelector('#egs-up-update-title'),
     upMode: panel.querySelector('#egs-up-mode'),
+    upPreview: panel.querySelector('#egs-up-preview'),
     upApply: panel.querySelector('#egs-up-apply'),
     upReset: panel.querySelector('#egs-up-reset'),
     upPause: panel.querySelector('#egs-up-pause'),
     upStop: panel.querySelector('#egs-up-stop'),
     upStatus: panel.querySelector('#egs-up-status'),
     upLog: panel.querySelector('#egs-up-log'),
+    upExportLog: panel.querySelector('#egs-up-export-log'),
   };
 
   function switchTab(name) {
@@ -1822,12 +1837,47 @@ render();
     el.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
+  let toastTimer = null;
+  function showPanelToast(msg, tone = 'ok') {
+    if (!ui.toast) return;
+    if (toastTimer) clearTimeout(toastTimer);
+    ui.toast.textContent = msg;
+    const styles = tone === 'warn'
+      ? 'background:#fef3c7;color:#92400e;border-bottom:1px solid #fcd34d;'
+      : tone === 'error'
+      ? 'background:#fee2e2;color:#991b1b;border-bottom:1px solid #fca5a5;'
+      : 'background:#d1fae5;color:#065f46;border-bottom:1px solid #6ee7b7;';
+    ui.toast.style.cssText = `display:block;padding:6px 12px;font-size:11.5px;font-weight:600;text-align:center;flex-shrink:0;${styles}`;
+    toastTimer = setTimeout(() => { ui.toast.style.display = 'none'; }, 3500);
+  }
+
+  if (window.__epilotJustUpdatedFrom) {
+    const prevV = window.__epilotJustUpdatedFrom;
+    delete window.__epilotJustUpdatedFrom;
+    showPanelToast(prevV === VERSION ? `✅ Reloaded ePilot v${VERSION}` : `✅ Updated ePilot v${prevV} → v${VERSION}!`, 'ok');
+  }
+
+  function exportCsvLog(entries, prefix) {
+    if (!entries || !entries.length) return;
+    const escCsv = (v) => {
+      const s = String(v ?? '');
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const lines = ['Timestamp,Status,Message'];
+    for (const e of entries) {
+      lines.push([e.time, e.status, e.text].map(escCsv).join(','));
+    }
+    triggerDownload('\uFEFF' + lines.join('\r\n'), `${prefix}_${timestampSlug()}.csv`, 'text/csv;charset=utf-8;');
+  }
+
   function addActionLog(icon, text, color = '#374151') {
     const row = document.createElement('div');
     row.style.cssText = `color:${color};line-height:1.3;word-break:break-word;`;
     row.textContent = `${icon} ${text}`;
     ui.actLog.appendChild(row);
     ui.actLog.scrollTop = ui.actLog.scrollHeight;
+    actionState.logEntries.push({ time: new Date().toISOString(), status: icon, text });
+    if (ui.actExportLog) ui.actExportLog.style.display = 'block';
   }
 
   const actionState = {
@@ -1837,6 +1887,7 @@ render();
     folders: [],
     resumeIndex: 0,
     doneKeys: new Set(),
+    logEntries: [],
     counts: { checkedIn: 0, published: 0, skipped: 0, errors: 0 },
   };
 
@@ -1973,8 +2024,10 @@ render();
       actionState.folders = [];
       actionState.resumeIndex = 0;
       actionState.doneKeys = new Set();
+      actionState.logEntries = [];
       actionState.counts = { checkedIn: 0, published: 0, skipped: 0, errors: 0 };
       ui.actLog.innerHTML = '';
+      if (ui.actExportLog) ui.actExportLog.style.display = 'none';
       setActionStatus(`Preparing ${modeLabel}...`, 'info');
     } else {
       actionState.stoppedMidRun = false;
@@ -2169,6 +2222,7 @@ render();
     folders: [],
     resumeIndex: 0,
     doneKeys: new Set(),
+    logEntries: [],
     counts: { updated: 0, unchanged: 0, notInExcel: 0, errors: 0 },
   };
 
@@ -2341,6 +2395,39 @@ render();
   function normalizeHtmlForCompare(htmlStr) {
     const tmp = document.createElement('div');
     tmp.innerHTML = String(htmlStr || '');
+    const dropAttrs = new Set(['contenteditable', 'spellcheck', 'tabindex', 'draggable']);
+    const walk = (el) => {
+      if (el.nodeType !== 1) return;
+      const attrs = Array.from(el.attributes);
+      const kept = [];
+      for (const a of attrs) {
+        const name = a.name.toLowerCase();
+        el.removeAttribute(a.name);
+        if (name.startsWith('data-cke-') || dropAttrs.has(name)) continue;
+        let val = a.value;
+        if (name === 'style') {
+          val = val
+            .split(';')
+            .map((p) => p.trim())
+            .filter(Boolean)
+            .map((p) => {
+              const i = p.indexOf(':');
+              return i === -1 ? p.toLowerCase() : `${p.slice(0, i).trim().toLowerCase()}:${p.slice(i + 1).trim().replace(/\s+/g, ' ')}`;
+            })
+            .sort()
+            .join(';');
+          if (!val) continue;
+        } else if (name === 'class') {
+          val = val.trim().split(/\s+/).filter(Boolean).sort().join(' ');
+          if (!val) continue;
+        }
+        kept.push([name, val]);
+      }
+      kept.sort((a, b) => a[0].localeCompare(b[0]));
+      for (const [k, v] of kept) el.setAttribute(k, v);
+      for (const ch of el.children) walk(ch);
+    };
+    for (const ch of tmp.children) walk(ch);
     return (tmp.innerHTML || '')
       .replace(/\r\n/g, '\n')
       .replace(/\u00a0/g, '&nbsp;')
@@ -2349,12 +2436,39 @@ render();
       .trim();
   }
 
+  async function setArticleTitle(newTitle) {
+    const want = cleanText(newTitle);
+    if (!want) return false;
+    let input = document.querySelector(
+      'input[data-testid*="article-name" i], input[data-testid*="article-title" i], .article-name-component input, input.article-name-input'
+    );
+    if (!isElVisible(input)) {
+      const span = document.querySelector('.article-name-component_input-span');
+      if (span) {
+        span.click();
+        await sleep(200);
+        input = document.querySelector(
+          'input[data-testid*="article-name" i], input[data-testid*="article-title" i], .article-name-component input, input.article-name-input'
+        );
+      }
+    }
+    if (isElVisible(input)) {
+      setReactInputValue(input, want);
+      input.dispatchEvent(new Event('blur', { bubbles: true }));
+      await sleep(180);
+      return true;
+    }
+    return false;
+  }
+
   function addUploadLog(icon, text, color = '#374151') {
     const row = document.createElement('div');
     row.style.cssText = `color:${color};line-height:1.3;word-break:break-word;`;
     row.textContent = `${icon} ${text}`;
     ui.upLog.appendChild(row);
     ui.upLog.scrollTop = ui.upLog.scrollHeight;
+    uploadState.logEntries.push({ time: new Date().toISOString(), status: icon, text });
+    if (ui.upExportLog) ui.upExportLog.style.display = 'block';
   }
 
   function setUploadStatus(msg, tone = 'info') {
@@ -2376,6 +2490,8 @@ render();
     const canResume = !busy && uploadState.stoppedMidRun && uploadState.resumeIndex < uploadState.folders.length;
     ui.upPick.disabled = busy;
     ui.upPick.style.opacity = busy ? '0.5' : '1';
+    ui.upPreview.disabled = busy || !hasFile;
+    ui.upPreview.style.opacity = (busy || !hasFile) ? '0.5' : '1';
     ui.upApply.disabled = busy || !hasFile;
     ui.upApply.style.opacity = (busy || !hasFile) ? '0.5' : '1';
     ui.upApply.textContent = canResume ? 'Resume Update' : '🚀 Apply Excel to eGain';
@@ -2485,9 +2601,9 @@ render();
     return uploadState.byFolderTitle.get(key) || null;
   }
 
-  async function runUploadApply(resume = false) {
+  async function runUploadApply(resume = false, dryRun = false) {
     if (state.running || uploadState.rows.length === 0) return;
-    const canResume = resume && uploadState.stoppedMidRun && uploadState.folders.length > 0 && uploadState.resumeIndex < uploadState.folders.length;
+    const canResume = !dryRun && resume && uploadState.stoppedMidRun && uploadState.folders.length > 0 && uploadState.resumeIndex < uploadState.folders.length;
     const rootTr = getSelectedFolderRow();
     if (!canResume && !rootTr) {
       setUploadStatus('Please click a target folder in eGain first.', 'error');
@@ -2495,27 +2611,32 @@ render();
     }
     const includeSub = ui.upSubfolders.checked;
     const onlyChanged = ui.upOnlyChanged.checked;
+    const updateTitle = ui.upUpdateTitle && ui.upUpdateTitle.checked;
     const postMode = ui.upMode.value; // 'checkin' | 'publish' | 'save'
-    const postLabel = postMode === 'publish' ? 'Save & Publish' : postMode === 'save' ? 'Save Only (keep Checked Out)' : 'Save & Check-In';
+    const postLabel = dryRun ? 'Dry-Run Preview (read-only)' : (postMode === 'publish' ? 'Save & Publish' : postMode === 'save' ? 'Save Only (keep Checked Out)' : 'Save & Check-In');
     const rootPath = rootTr ? (computeFolderPath(rootTr) || getFolderInfo(rootTr).name) : '';
 
     if (!canResume) {
-      const warnLine = uploadState.mismatches.length > 0
-        ? `\n\n⚠️ Note: ${uploadState.mismatches.length} article(s) in Excel have Body Text ≠ Body HTML (ePilot applies Body HTML).`
-        : '';
-      if (!window.confirm(
-        `ePilot: Apply "${uploadState.fileName}" (${uploadState.rows.length} articles) to:\n\n${rootPath}${includeSub ? ' (and all subfolders)' : ' (this folder only)'}\n\nMode: ${postLabel}\nSkip unchanged: ${onlyChanged ? 'Yes' : 'No'}${warnLine}\n\nClick OK to proceed.`
-      )) {
-        return;
+      if (!dryRun) {
+        const warnLine = uploadState.mismatches.length > 0
+          ? `\n\n⚠️ Note: ${uploadState.mismatches.length} article(s) in Excel have Body Text ≠ Body HTML (ePilot applies Body HTML).`
+          : '';
+        if (!window.confirm(
+          `ePilot: Apply "${uploadState.fileName}" (${uploadState.rows.length} articles) to:\n\n${rootPath}${includeSub ? ' (and all subfolders)' : ' (this folder only)'}\n\nMode: ${postLabel}\nSkip unchanged: ${onlyChanged ? 'Yes' : 'No'}\nUpdate titles: ${updateTitle ? 'Yes' : 'No'}${warnLine}\n\nClick OK to proceed.`
+        )) {
+          return;
+        }
       }
       uploadState.stoppedMidRun = false;
       uploadState.startedAt = Date.now();
       uploadState.folders = [];
       uploadState.resumeIndex = 0;
       uploadState.doneKeys = new Set();
+      uploadState.logEntries = [];
       uploadState.counts = { updated: 0, unchanged: 0, notInExcel: 0, errors: 0 };
       ui.upLog.innerHTML = '';
-      setUploadStatus('Preparing folder tree...', 'info');
+      if (ui.upExportLog) ui.upExportLog.style.display = 'none';
+      setUploadStatus(dryRun ? 'Preparing dry-run preview...' : 'Preparing folder tree...', 'info');
     } else {
       uploadState.stoppedMidRun = false;
       setUploadStatus(`Resuming update from folder ${uploadState.resumeIndex + 1}/${uploadState.folders.length}...`, 'info');
@@ -2632,11 +2753,22 @@ render();
 
             try {
               const liveDetail = await openAndExtractArticle(rowMeta);
-              if (onlyChanged && normalizeHtmlForCompare(liveDetail.bodyHtml) === normalizeHtmlForCompare(excelRow.bodyHtml)) {
+              const bodyChanged = normalizeHtmlForCompare(liveDetail.bodyHtml) !== normalizeHtmlForCompare(excelRow.bodyHtml);
+              const titleChanged = Boolean(updateTitle && excelRow.title && cleanText(excelRow.title) !== cleanText(rowMeta.title));
+              if (onlyChanged && !bodyChanged && !titleChanged) {
                 c.unchanged++;
                 uploadState.doneKeys.add(artKey);
                 if (erroredKeys.delete(artKey)) c.errors = Math.max(0, c.errors - 1);
                 addUploadLog('⏭️', `Unchanged: ${label}`, '#6b7280');
+                return;
+              }
+
+              if (dryRun) {
+                c.updated++;
+                folder.articleCount++;
+                uploadState.doneKeys.add(artKey);
+                const what = bodyChanged && titleChanged ? 'Body + Title' : titleChanged ? 'Title' : 'Body';
+                addUploadLog('📝', `Would update (${what}): ${label}`, '#4f46e5');
                 return;
               }
 
@@ -2649,7 +2781,12 @@ render();
                 return;
               }
 
-              await setEditorBodyHtml(excelRow.bodyHtml);
+              if (titleChanged) {
+                await setArticleTitle(excelRow.title);
+              }
+              if (bodyChanged || !onlyChanged) {
+                await setEditorBodyHtml(excelRow.bodyHtml);
+              }
               await performSave();
 
               if (postMode === 'checkin') {
@@ -2798,8 +2935,9 @@ render();
         uploadState.stoppedMidRun = false;
         ui.bar.style.width = '100%';
         const hasIssues = c.errors > 0;
+        const doneLabel = dryRun ? `🔍 Preview done in ${elapsed}! Would update: ${c.updated}` : `${hasIssues ? '⚠️' : '✅'} Done in ${elapsed}! Updated: ${c.updated}`;
         setUploadStatus(
-          `${hasIssues ? '⚠️' : '✅'} Done in ${elapsed}! Updated: ${c.updated} · Unchanged: ${c.unchanged} · Not in Excel: ${c.notInExcel} · Errors: ${c.errors}`,
+          `${doneLabel} · Unchanged: ${c.unchanged} · Not in Excel: ${c.notInExcel} · Errors: ${c.errors}`,
           hasIssues ? 'warn' : 'done'
         );
       }
@@ -2980,17 +3118,32 @@ render();
     state.paused = false;
     setStatus('Stopping after current step...');
   });
-  ui.btnRefresh.addEventListener('click', () => {
-    if (state.running && !window.confirm('ePilot is currently running. Stop and pull the latest update?')) return;
-    state.stopRequested = true;
+  ui.btnRefresh.addEventListener('click', async () => {
+    if (state.running && !window.confirm('ePilot is currently running. Stop and check for updates?')) return;
     ui.btnRefresh.disabled = true;
     ui.btnRefresh.style.opacity = '0.4';
+    try {
+      const resp = await fetch(`${LIVE_VERSION_URL}?t=${Date.now()}`, { cache: 'no-store' });
+      if (resp.ok) {
+        const info = await resp.json();
+        if (info && info.version === VERSION) {
+          ui.btnRefresh.disabled = false;
+          ui.btnRefresh.style.opacity = '1';
+          showPanelToast(`✅ Already on latest (v${VERSION})`, 'ok');
+          return;
+        }
+        showPanelToast(`⏳ Pulling update v${VERSION} → v${info.version || 'latest'}...`, 'warn');
+      }
+    } catch (_) {}
+    state.stopRequested = true;
+    window.__epilotJustUpdatedFrom = VERSION;
     const sc = document.createElement('script');
     sc.src = `${LIVE_SCRIPT_URL}?t=${Date.now()}`;
     sc.onerror = () => {
+      delete window.__epilotJustUpdatedFrom;
       ui.btnRefresh.disabled = false;
       ui.btnRefresh.style.opacity = '1';
-      window.alert('Could not pull latest ePilot update from GitHub Pages (network/firewall blocked). You can still download the latest install-epilot.html from Google Drive.');
+      showPanelToast('⚠️ Could not reach GitHub Pages (network/firewall blocked)', 'error');
     };
     document.head.appendChild(sc);
   });
@@ -3065,7 +3218,10 @@ render();
     }
     e.target.value = '';
   });
-  ui.upApply.addEventListener('click', () => runUploadApply(uploadState.stoppedMidRun));
+  ui.upPreview.addEventListener('click', () => runUploadApply(false, true));
+  ui.upApply.addEventListener('click', () => runUploadApply(uploadState.stoppedMidRun, false));
+  ui.upExportLog.addEventListener('click', () => exportCsvLog(uploadState.logEntries, 'ePilot_Update_Log'));
+  ui.actExportLog.addEventListener('click', () => exportCsvLog(actionState.logEntries, 'ePilot_Actions_Log'));
   ui.upReset.addEventListener('click', () => {
     uploadState.stoppedMidRun = false;
     uploadState.folders = [];

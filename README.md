@@ -1,6 +1,6 @@
 # 🧭 ePilot (eGain Knowledge Hub Scanner & Suite)
 
-A zero-install, cross-browser bookmarklet suite (**v3.1**) for **eGain AI Knowledge Hub** (`vertiv.egain.cloud`). Includes **Auto-Updating Bookmarklet + 1-click `↻` Update button** (syncs automatically via Chrome Sync across Mac & Windows!), recursive folder & article scanning with **Live Tree** progress, **Resume after Stop**, **Scan Accuracy %**, **Excel (`.xlsx`) / HTML / JSON / Markdown** exports, **Bulk Actions** (**Check-In All** and **Publish All**), and **Update from Excel** (apply reviewer-updated `.xlsx` edits directly back to eGain).
+A zero-install, cross-browser bookmarklet suite (**v3.2**) for **eGain AI Knowledge Hub** (`vertiv.egain.cloud`). Includes **Auto-Updating Bookmarklet + 1-click `↻` Update Check with toast** (syncs automatically via Chrome Sync across Mac & Windows!), recursive folder & article scanning with **Live Tree** progress, **Resume after Stop**, **Scan Accuracy %**, **Excel (`.xlsx`) / HTML / JSON / Markdown** exports, **Bulk Actions** (**Check-In All** / **Publish All** + CSV Audit Log), and **Update from Excel** (Dry-Run Preview, CKEditor-aware diff, optional Article Title updates, and CSV Audit Log).
 
 Works on **Chrome, Edge, Firefox, and Safari** across both **macOS and Windows** (no Python, Node, or admin privileges required).
 
@@ -44,9 +44,10 @@ Works on **Chrome, Edge, Firefox, and Safari** across both **macOS and Windows**
 3. Click **📂 Choose Updated Excel (.xlsx)** — ePilot parses the workbook offline and automatically verifies whether **`Body HTML` and `Body Text` match** across all rows (flagging any mismatched Article IDs).
 4. Choose your options:
    - **Include subfolders** (ON by default)
-   - **Only update changed articles** (ON by default — skips articles whose live HTML already matches Excel)
+   - **Only update changed articles** (ON by default — strips CKEditor `data-cke-*` noise so unchanged articles are accurately skipped)
+   - **Also update Article Title if changed** (OFF by default)
    - **After edit:** `Save & Check-In` (default), `Save & Publish`, or `Save Only (keep Checked Out)`
-5. Click **🚀 Apply Excel to eGain** and confirm. Watch live progress in **Live Tree** or the Update log, with **Pause / Resume / Stop** anytime.
+5. Click **🔍 Preview** for a read-only dry run to see exactly which articles would change, or click **🚀 Apply Excel to eGain** to apply updates. When done, click **📋 Download Update Log (.csv)** to save a timestamped audit trail.
 
 ## Files
 
