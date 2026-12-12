@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '5.1.0';
+  const VERSION = '5.1.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6197,7 +6197,21 @@ renderList();
               const m = parseArticleRowMetadata(tr);
               return (target.articleId && m.articleId === target.articleId) || m.title === target.title;
             });
-            let liveTr = await waitFor(findTargetRow, 2500, 80);
+            let liveTr = await waitFor(() => {
+              if (typeof tryClickModifiedFormYesNow === 'function') tryClickModifiedFormYesNow();
+              return findTargetRow();
+            }, 2500, 80);
+            if (!liveTr) {
+              const listWrap = document.querySelector('div.article_list_css');
+              if (listWrap) {
+                for (const pos of [0, Math.floor(listWrap.scrollHeight / 2), listWrap.scrollHeight, 0]) {
+                  listWrap.scrollTop = pos;
+                  await sleep(180);
+                  liveTr = findTargetRow();
+                  if (liveTr) break;
+                }
+              }
+            }
             if (!liveTr) {
               const fRow = findLiveFolderRow(folder);
               if (fRow) {
