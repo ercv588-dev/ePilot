@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '4.2.1';
+  const VERSION = '4.2.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4546,7 +4546,17 @@ renderList();
     // Re-expand ancestor chain from root down to parentObj in case eGain collapsed the tree on returning from Edit Folder
     await ensureAncestorChainExpanded(parentObj && parentObj.path);
 
-    const createdHit = await waitFor(() => findDirectChildFolderRow(parentObj, childName), 10000, 100);
+    let createdHit = await waitFor(() => findDirectChildFolderRow(parentObj, childName), 5000, 100);
+    if (!createdHit) {
+      // Refresh Folders tree once and re-expand ancestor chain if newly created folder hasn't appeared yet
+      const refreshBtn = document.querySelector('[data-testid*="refresh-folder" i], [title="Refresh"], button[aria-label="Refresh"]');
+      if (isElVisible(refreshBtn) && !panel.contains(refreshBtn)) {
+        refreshBtn.click();
+        await sleep(700);
+      }
+      await ensureAncestorChainExpanded(parentObj && parentObj.path);
+      createdHit = await waitFor(() => findDirectChildFolderRow(parentObj, childName), 6000, 100);
+    }
     if (!createdHit) {
       throw new Error(`New folder "${childName}" did not appear in tree`);
     }
@@ -5026,16 +5036,34 @@ renderList();
                   const inps = Array.from(newArtModal.querySelectorAll('input[type="text"], input:not([type])'));
                   return inps.find((inp) => isElVisible(inp) && !inp.disabled && !inp.readOnly && inp.getAttribute('role') !== 'combobox');
                 }, 4000, 70);
-                if (titleInput) {
+                const fillTitle = async () => {
+                  if (!titleInput) return;
+                  titleInput.focus();
                   setReactInputValue(titleInput, title);
-                  await sleep(200);
-                }
-                // Wait for Done button to become enabled and click it
-                const doneBtn = await waitFor(() => {
+                  titleInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+                  titleInput.dispatchEvent(new KeyboardEvent('keyup', { key: 'a', bubbles: true }));
+                  titleInput.dispatchEvent(new Event('blur', { bubbles: true }));
+                  await sleep(220);
+                };
+                await fillTitle();
+                // Wait for Done button to become enabled (retry typing once if still disabled)
+                let doneBtn = await waitFor(() => {
                   const b = findVisibleButton('Done', newArtModal) || findVisibleButton('Create', newArtModal) || findVisibleButton('Next', newArtModal) || findVisibleButton('OK', newArtModal);
                   return (b && !b.disabled) ? b : null;
-                }, 4000, 70);
-                if (!doneBtn) throw new Error(`Done button stayed disabled in New Article modal for "${title}"`);
+                }, 2000, 70);
+                if (!doneBtn) {
+                  await fillTitle();
+                  doneBtn = await waitFor(() => {
+                    const b = findVisibleButton('Done', newArtModal) || findVisibleButton('Create', newArtModal) || findVisibleButton('Next', newArtModal) || findVisibleButton('OK', newArtModal);
+                    return (b && !b.disabled) ? b : null;
+                  }, 3000, 70);
+                }
+                if (!doneBtn) {
+                  const cancelBtn = findVisibleButton('Cancel', newArtModal);
+                  if (cancelBtn) cancelBtn.click();
+                  await sleep(250);
+                  throw new Error(`Done button stayed disabled in New Article modal for "${title}"`);
+                }
                 doneBtn.click();
                 await waitFor(() => !isElVisible(newArtModal), 8000, 80);
                 await sleep(350);
@@ -5097,6 +5125,12 @@ renderList();
           c.errors++;
           if (treeEntry) setTreeArticleStatus(treeEntry, itemKey, item.fileName.replace(/\.(html?|xhtml)$/i, ''), 'error');
           addImportLog('⚠️', `Error on ${item.fileName}: ${err.message || err}`, '#b91c1c');
+          // Close any lingering modal so one error never blocks the next article
+          const stuckModal = Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content')).find((m) => isElVisible(m) && !panel.contains(m));
+          if (stuckModal) {
+            const cancelBtn = findVisibleButton('Cancel', stuckModal) || findVisibleButton('Close', stuckModal);
+            if (cancelBtn) { cancelBtn.click(); await sleep(300); }
+          }
         }
 
         if (treeEntry && treeEntry.articleCount >= treeEntry.articleTotal) {
