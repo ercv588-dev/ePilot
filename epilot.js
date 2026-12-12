@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '4.3.3';
+  const VERSION = '4.3.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4367,7 +4367,7 @@ renderList();
       const el = document.querySelector(s);
       if (isElVisible(el) && !panel.contains(el)) return el;
     }
-    const named = findVisibleButton('New Article') || findVisibleButton('Create Article') || findVisibleButton('Add Article') || findVisibleButton('+ Article');
+    const named = findVisibleButton('New Article') || findVisibleButton('Create Article') || findVisibleButton('Add Article') || findVisibleButton('+ Article') || findVisibleButton('Article');
     if (named && !panel.contains(named)) return named;
 
     const folderTable = document.querySelector('table[data-testid="grid-folders"]');
@@ -4377,8 +4377,8 @@ renderList();
       if (folderTable && folderTable.contains(b)) return false;
       if (folderRect && b.getBoundingClientRect().left < folderRect.right - 12) return false;
       const t = cleanText(b.textContent);
-      const ti = cleanText(b.getAttribute('title') || b.getAttribute('aria-label') || b.getAttribute('data-testid') || '').toLowerCase();
-      return t === '+' || ti.includes('add') || ti.includes('new') || ti.includes('create') || Boolean(b.querySelector('[class*="plus" i], [class*="add" i]'));
+      const ti = cleanText(b.getAttribute('title') || b.getAttribute('aria-label') || '').toLowerCase();
+      return t === '+' || ti === 'article' || ti.includes('add') || ti.includes('new') || ti.includes('create') || Boolean(b.querySelector('[class*="plus" i], [class*="add" i]'));
     };
 
     // Anchor 1: Find the "Articles" pane heading (works even when the folder is completely empty!)
@@ -5105,7 +5105,10 @@ renderList();
                   return /New Article/i.test(txt) || (/Title/i.test(txt) && Boolean(findVisibleButton('Done', m) || findVisibleButton('Cancel', m)));
                 });
                 const newArtModal = await waitFor(findNewArtModal, 5000, 80);
-                if (!newArtModal) return { status: 'no_modal' };
+                if (!newArtModal) {
+                  const bInfo = `${newArtBtn.tagName} title="${newArtBtn.getAttribute('title') || ''}" aria="${newArtBtn.getAttribute('aria-label') || ''}" testid="${newArtBtn.getAttribute('data-testid') || ''}" txt="${cleanText(newArtBtn.textContent)}"`;
+                  return { status: 'no_modal', diag: bInfo };
+                }
                 await sleep(300);
 
                 // Find Title* input specifically (avoid comboboxes or readOnly Folder Path)
@@ -5180,7 +5183,7 @@ renderList();
                 }
                 modalRes = await openAndSubmitNewArticleModal();
                 if (modalRes.status === 'no_modal') {
-                  throw new Error(`New Article modal did not open for "${title}"`);
+                  throw new Error(`New Article modal did not open for "${title}" (${modalRes.diag || ''})`);
                 }
                 if (modalRes.status !== 'ok') {
                   throw new Error(`Done button stayed disabled in New Article modal for "${title}" (${modalRes.diag || ''})`);
