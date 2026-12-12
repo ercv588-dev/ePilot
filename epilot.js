@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '4.1';
+  const VERSION = '4.1.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4363,35 +4363,67 @@ renderList();
       throw new Error(`Create Folder button not found while creating "${childName}"`);
     }
     createBtn.click();
-    await sleep(300);
+    await sleep(350);
 
-    const modal = await waitFor(
-      () => Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i]')).find(isElVisible),
-      4000,
-      70
-    );
+    // eGain opens either a full-page "Create Folder / Edit Folder" view (hiding the tree) or a modal
+    const modal = Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i]')).find(isElVisible);
     const scope = modal || document;
     const nameInput = await waitFor(() => {
-      const inputs = Array.from(scope.querySelectorAll('input[type="text"], input:not([type]), input[data-testid*="folder" i]'));
-      return inputs.find((inp) => isElVisible(inp) && !panel.contains(inp));
-    }, 4000, 70);
+      const inputs = Array.from(scope.querySelectorAll('input[type="text"], input:not([type]), input[data-testid*="folder" i], input[name*="name" i]'));
+      return inputs.find((inp) => isElVisible(inp) && !panel.contains(inp) && !inp.disabled && !inp.readOnly);
+    }, 6000, 80);
     if (!nameInput) {
       throw new Error(`Folder name input not found for "${childName}"`);
     }
 
     setReactInputValue(nameInput, childName);
-    await sleep(150);
+    await sleep(200);
 
+    const tSave = performance.now();
     const confirmBtn =
+      findVisibleButton('Save', scope) ||
       findVisibleButton('Done', scope) ||
       findVisibleButton('Create', scope) ||
-      findVisibleButton('Save', scope) ||
       findVisibleButton('OK', scope) ||
       findVisibleButton('Add', scope);
     if (confirmBtn) {
       confirmBtn.click();
     } else {
       nameInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }));
+    }
+
+    // Wait for Save to complete (Save disables or URL becomes /folder/edit/<newId>)
+    await waitFor(() => {
+      const saveBtn = findVisibleButton('Save', scope);
+      const onEditUrl = /\/folder\/edit\/\d+/i.test(window.location.pathname);
+      return onEditUrl || !saveBtn || saveBtn.disabled;
+    }, 8000, 80);
+    await waitForApiSettle(tSave, [], 300, 3000);
+    await sleep(250);
+
+    // If eGain stayed on the full-page Edit Folder view (hiding the Folders tree), click Close to return to the tree!
+    if (getFolderRows().length === 0 || /\/folder\/(edit|create)/i.test(window.location.pathname)) {
+      const closeBtn = findVisibleButton('Close') || document.querySelector('[data-testid*="close" i], [title="Close"], a[aria-label*="Back" i]');
+      if (closeBtn && !panel.contains(closeBtn)) {
+        closeBtn.click();
+      }
+      await waitFor(() => getFolderRows().length > 0 && !/\/folder\/(edit|create)/i.test(window.location.pathname), 10000, 100);
+      await sleep(300);
+    }
+
+    // Re-expand parent if eGain collapsed it on returning from Edit Folder
+    const pRowAfter = findLiveFolderRow(parentObj);
+    if (pRowAfter) {
+      const pInfoAfter = getFolderInfo(pRowAfter);
+      if (pInfoAfter.expandBtn && pInfoAfter.expandState === 'Expand') {
+        pInfoAfter.expandBtn.click();
+        await waitFor(() => {
+          const cur = findLiveFolderRow(parentObj);
+          const b = cur && cur.querySelector('[role="button"].expand-icon');
+          return b && b.getAttribute('title') === 'Collapse';
+        }, 6000, 70);
+        await sleep(150);
+      }
     }
 
     const createdHit = await waitFor(() => findDirectChildFolderRow(parentObj, childName), 10000, 100);
