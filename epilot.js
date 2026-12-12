@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '3.5.6';
+  const VERSION = '3.5.7';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2670,6 +2670,23 @@ renderList();
     return 'done';
   }
 
+  function getOpenArticleHeaderLabels() {
+    const stageRoot = document.querySelector('[data-testid="button-article-stage"]');
+    const stageEl = document.querySelector('[data-testid="button-article-stage"] #article-workflow-stage .article_stage');
+    const availEl = document.querySelector('[data-testid="button-article-stage"] .availability-badge');
+    const stageTxt = cleanText((stageEl && (stageEl.getAttribute('title') || stageEl.textContent)) || '');
+    const availTxt = cleanText((availEl && (availEl.getAttribute('title') || availEl.textContent)) || '');
+    const fullTxt = cleanText((stageRoot && stageRoot.textContent) || `${stageTxt} ${availTxt}`);
+    const combined = `${stageTxt} ${availTxt} ${fullTxt}`;
+    return {
+      stageTxt,
+      availTxt,
+      fullTxt,
+      isDraft: /\bdraft\b/i.test(combined),
+      isPublishedOrLive: /\b(published|live)\b/i.test(combined),
+    };
+  }
+
   async function runBulkAction(mode, resume = false) {
     if (state.running) return;
     const canResume = resume && actionState.stoppedMidRun && actionState.folders.length > 0 && actionState.resumeIndex < actionState.folders.length;
@@ -2814,17 +2831,30 @@ renderList();
             ui.actStatus.textContent = `${modeLabel}: ${rowMeta.title} (${rIdx + 1}/${pageTargets.length})`;
             try {
               await openArticleForAction(rowMeta);
+              const hdr = getOpenArticleHeaderLabels();
               let didAny = false;
 
               if (activeMode === 'checkin') {
-                let res = await performCheckIn();
-                if (res === 'skipped') { await sleep(800); res = await performCheckIn(); }
-                if (res === 'done') { c.checkedIn++; folder.articleCount++; didAny = true; addActionLog('✅', `Checked In: ${label}`, '#0369a1'); }
+                if (hdr.isDraft) {
+                  c.skipped++;
+                  didAny = true;
+                  addActionLog('⏭️', `Skipped (DRAFT): ${label}`, '#6b7280');
+                } else {
+                  let res = await performCheckIn();
+                  if (res === 'skipped') { await sleep(800); res = await performCheckIn(); }
+                  if (res === 'done') { c.checkedIn++; folder.articleCount++; didAny = true; addActionLog('✅', `Checked In: ${label}`, '#0369a1'); }
+                }
               } else {
-                let res = await performPublish();
-                if (res === 'skipped') { await sleep(800); res = await performPublish(); }
-                if (res === 'done') { c.published++; folder.articleCount++; didAny = true; addActionLog('✅', `Published: ${label}`, '#047857'); }
-                else if (res === 'error') { c.errors++; didAny = true; addActionLog('⚠️', `Publish failed: ${label}`, '#b91c1c'); }
+                if (hdr.isPublishedOrLive) {
+                  c.skipped++;
+                  didAny = true;
+                  addActionLog('⏭️', `Skipped (${hdr.fullTxt || 'Published/LIVE'}): ${label}`, '#6b7280');
+                } else {
+                  let res = await performPublish();
+                  if (res === 'skipped') { await sleep(800); res = await performPublish(); }
+                  if (res === 'done') { c.published++; folder.articleCount++; didAny = true; addActionLog('✅', `Published: ${label}`, '#047857'); }
+                  else if (res === 'error') { c.errors++; didAny = true; addActionLog('⚠️', `Publish failed: ${label}`, '#b91c1c'); }
+                }
               }
 
               if (!didAny) {
