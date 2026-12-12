@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '4.0.2';
+  const VERSION = '4.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2258,15 +2258,10 @@ renderList();
         <button id="egs-imp-pick" class="egs-btn egs-btn-soft" style="width:100%;">${SVG.file}<span>Choose Local Folder (.htm files)</span></button>
         <div id="egs-imp-info" style="display:none;border-radius:9px;padding:7px 10px;font-size:11.5px;line-height:1.35;border:1px solid rgba(52,211,153,0.32);background:rgba(16,185,129,0.14);color:#6ee7b7;"></div>
 
-        <div class="egs-card" style="display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:#e2e8f0;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-            <span style="font-size:10px;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;font-weight:700;">Custom Attributes</span>
-            <div style="display:flex;gap:4px;">
-              <button id="egs-imp-detect-attrs" class="egs-btn egs-btn-soft" style="padding:3px 7px;font-size:10px;" title="Read Custom Attributes from the currently open eGain article">Detect</button>
-              <button id="egs-imp-add-attr" class="egs-btn egs-btn-soft" style="padding:3px 7px;font-size:10px;" title="Add Custom Attribute">+ Add</button>
-            </div>
-          </div>
-          <div id="egs-imp-attrs" style="display:flex;flex-direction:column;gap:4px;"></div>
+        <div id="egs-imp-tpl-box" class="egs-card" style="font-size:11px;color:#cbd5e1;line-height:1.4;">
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;font-weight:700;margin-bottom:3px;">Custom Attributes Template</div>
+          <div id="egs-imp-tpl-text">On Article #1, ePilot sets <b style="color:#a5b4fc;">JS Theme = fLoadTKOTheme</b> and opens eGain's Custom Attributes modal so you can pick attributes once — then copies them to every remaining article.</div>
+          <button id="egs-imp-continue" class="egs-btn egs-btn-emerald" style="display:none;width:100%;margin-top:7px;">${SVG.play}<span>Continue Import (Use These Attributes)</span></button>
         </div>
 
         <div class="egs-card" style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:#e2e8f0;">
@@ -2409,9 +2404,9 @@ renderList();
     impDir: panel.querySelector('#egs-imp-dir'),
     impPick: panel.querySelector('#egs-imp-pick'),
     impInfo: panel.querySelector('#egs-imp-info'),
-    impDetectAttrs: panel.querySelector('#egs-imp-detect-attrs'),
-    impAddAttr: panel.querySelector('#egs-imp-add-attr'),
-    impAttrs: panel.querySelector('#egs-imp-attrs'),
+    impTplBox: panel.querySelector('#egs-imp-tpl-box'),
+    impTplText: panel.querySelector('#egs-imp-tpl-text'),
+    impContinue: panel.querySelector('#egs-imp-continue'),
     impIncludeRoot: panel.querySelector('#egs-imp-include-root'),
     impSkipExisting: panel.querySelector('#egs-imp-skip-existing'),
     impTitleSrc: panel.querySelector('#egs-imp-title-src'),
@@ -4140,17 +4135,14 @@ renderList();
   });
 
   // ---------- Import Local Folder (.htm / .html) to eGain ----------
+  const FIXED_JS_THEME = 'fLoadTKOTheme';
   const importState = {
     rootFolderName: '',
     items: [], // { relFolderParts: string[], fileName: string, file: File }
     folderOrder: [], // unique relative folder paths in parent-first order
-    customAttrs: [
-      { name: 'Region', value: 'APAC' },
-      { name: 'Content Type', value: 'General' },
-      { name: 'Document Access', value: 'Everyone' },
-      { name: 'JS Theme', value: 'fLoadTKOTheme' },
-      { name: 'Notification', value: 'None' },
-    ],
+    capturedTemplate: null, // array of { name, value } captured from Article #1 after user fills Custom Attributes
+    waitingForTemplateConfirm: false,
+    continueResolver: null,
     stoppedMidRun: false,
     startedAt: 0,
     resumeIndex: 0,
@@ -4159,43 +4151,24 @@ renderList();
     counts: { folders: 0, created: 0, skipped: 0, errors: 0 },
   };
 
-  function renderImportAttrsUI() {
-    if (!ui.impAttrs) return;
-    ui.impAttrs.innerHTML = '';
-    importState.customAttrs.forEach((attr, idx) => {
-      const row = document.createElement('div');
-      row.style.cssText = 'display:grid;grid-template-columns:1fr 1fr auto;gap:4px;align-items:center;';
-      const kIn = document.createElement('input');
-      kIn.type = 'text';
-      kIn.placeholder = 'Attribute name';
-      kIn.value = attr.name || '';
-      kIn.style.cssText = 'width:100%;background:#171c28;color:#f1f5f9;border:1px solid rgba(148,163,184,0.24);border-radius:6px;padding:4px 6px;font-size:11px;outline:none;';
-      kIn.addEventListener('input', () => { importState.customAttrs[idx].name = kIn.value; });
-
-      const vIn = document.createElement('input');
-      vIn.type = 'text';
-      vIn.placeholder = 'Value (blank = skip)';
-      vIn.value = attr.value || '';
-      vIn.style.cssText = 'width:100%;background:#171c28;color:#f1f5f9;border:1px solid rgba(148,163,184,0.24);border-radius:6px;padding:4px 6px;font-size:11px;outline:none;';
-      vIn.addEventListener('input', () => { importState.customAttrs[idx].value = vIn.value; });
-
-      const del = document.createElement('button');
-      del.className = 'egs-icon-btn';
-      del.title = 'Remove attribute';
-      del.style.cssText = 'width:22px;height:22px;font-size:13px;color:#94a3b8;';
-      del.innerHTML = '&times;';
-      del.addEventListener('click', () => {
-        importState.customAttrs.splice(idx, 1);
-        renderImportAttrsUI();
-      });
-
-      row.appendChild(kIn);
-      row.appendChild(vIn);
-      row.appendChild(del);
-      ui.impAttrs.appendChild(row);
-    });
+  function setImportTemplateBanner(html, tone = 'info', showContinueBtn = false) {
+    if (!ui.impTplBox || !ui.impTplText) return;
+    ui.impTplText.innerHTML = html;
+    if (ui.impContinue) ui.impContinue.style.display = showContinueBtn ? 'inline-flex' : 'none';
+    if (tone === 'wait') {
+      ui.impTplBox.style.background = 'rgba(245,158,11,0.14)';
+      ui.impTplBox.style.borderColor = 'rgba(251,191,36,0.45)';
+      ui.impTplBox.style.color = '#fde68a';
+    } else if (tone === 'done') {
+      ui.impTplBox.style.background = 'rgba(16,185,129,0.14)';
+      ui.impTplBox.style.borderColor = 'rgba(52,211,153,0.35)';
+      ui.impTplBox.style.color = '#6ee7b7';
+    } else {
+      ui.impTplBox.style.background = '#262e40';
+      ui.impTplBox.style.borderColor = 'rgba(148,163,184,0.16)';
+      ui.impTplBox.style.color = '#cbd5e1';
+    }
   }
-  renderImportAttrsUI();
 
   function addImportLog(icon, text, color = '#cbd5e1') {
     const darkMap = { '#0369a1': '#7dd3fc', '#047857': '#6ee7b7', '#b91c1c': '#fda4af', '#6b7280': '#94a3b8', '#4f46e5': '#a5b4fc', '#374151': '#cbd5e1' };
@@ -4462,7 +4435,113 @@ renderList();
     return modal || null;
   }
 
-  async function applyCustomAttributes(attrs) {
+  function readAllAttributesFromModal(modal) {
+    if (!modal) return [];
+    const results = [];
+    const seen = new Set();
+    const knownNames = ['Certification', 'Region', 'Content Type', 'Document Access', 'A', 'kVA', 'kW', 'V', 'JS Theme', 'Notification'];
+    const skipPlaceholders = new Set(['', 'name', 'select an option', 'select', 'none selected', '+']);
+
+    // Find every attribute row inside the Custom Attributes modal
+    const allLeafLabels = Array.from(modal.querySelectorAll('label, span, div, td, th')).filter((el) => {
+      if (!isElVisible(el) || panel.contains(el) || el.children.length > 0) return false;
+      const t = cleanText(el.textContent).replace(/:$/, '');
+      if (!t || t.length > 40) return false;
+      if (/^(Custom Attributes|Done|Cancel|Name|Select an Option|TKO Revised|TKO Filename|TKO Author)$/i.test(t)) return false;
+      return knownNames.some((k) => k.toLowerCase() === t.toLowerCase()) || el.tagName === 'LABEL';
+    });
+
+    for (const labelEl of allLeafLabels) {
+      const name = cleanText(labelEl.textContent).replace(/:$/, '');
+      const key = name.toLowerCase();
+      if (seen.has(key)) continue;
+
+      let rowEl = labelEl.parentElement;
+      for (let d = 0; d < 5 && rowEl && rowEl !== modal; d++) {
+        if (rowEl.querySelector('select, input, textarea, [role="combobox"], button, [role="button"]')) break;
+        rowEl = rowEl.parentElement;
+      }
+      if (!rowEl) continue;
+
+      let val = '';
+      // 1. Native <select>
+      const sel = rowEl.querySelector('select');
+      if (isElVisible(sel)) {
+        const opt = sel.options[sel.selectedIndex];
+        val = cleanText(opt ? opt.textContent : sel.value);
+      } else {
+        // 2. Editable <input> / <textarea>
+        const inp = rowEl.querySelector('input[type="text"], input:not([type]), textarea');
+        if (isElVisible(inp) && !inp.readOnly && !inp.disabled && inp.getAttribute('role') !== 'combobox') {
+          val = cleanText(inp.value);
+        } else if ((rowEl.textContent || '').toLowerCase().includes('name')) {
+          // 3. Multi-select table (Region, Certification, A, kVA, kW, V)
+          const cells = Array.from(rowEl.querySelectorAll('td, span, div'))
+            .filter((el) => el !== labelEl && el.children.length === 0 && isElVisible(el))
+            .map((el) => cleanText(el.textContent))
+            .filter((t) => t && t.toLowerCase() !== key && !skipPlaceholders.has(t.toLowerCase()));
+          const uniq = Array.from(new Set(cells));
+          val = uniq.join(', ');
+        } else {
+          // 4. Custom dropdown button
+          const dd = rowEl.querySelector('[role="combobox"], [aria-haspopup="listbox"], button, [role="button"]');
+          if (isElVisible(dd)) val = cleanText(dd.textContent);
+        }
+      }
+
+      if (val && !skipPlaceholders.has(val.toLowerCase())) {
+        seen.add(key);
+        results.push({ name, value: val });
+      }
+    }
+
+    // Always guarantee JS Theme = fLoadTKOTheme
+    const jsIdx = results.findIndex((r) => r.name.toLowerCase() === 'js theme');
+    if (jsIdx >= 0) results[jsIdx].value = FIXED_JS_THEME;
+    else results.push({ name: 'JS Theme', value: FIXED_JS_THEME });
+    return results;
+  }
+
+  async function pauseForUserTemplateAttributes() {
+    // Open Custom Attributes modal and pre-fill fixed JS Theme = fLoadTKOTheme
+    const modal = await openCustomAttributesModal();
+    if (modal) {
+      await applyCustomAttributes([{ name: 'JS Theme', value: FIXED_JS_THEME }], false);
+    }
+
+    setImportStatus('Waiting for you to fill Custom Attributes on Article #1...', 'warn');
+    setImportTemplateBanner(
+      `<b>Step 1 of 2:</b> Fill out Custom Attributes in eGain (<b style="color:#a5b4fc;">JS Theme = ${FIXED_JS_THEME}</b> is already set), then click <b>Continue Import</b> below (you can click Done in eGain first, or let ePilot click Done for you).`,
+      'wait',
+      true
+    );
+
+    importState.waitingForTemplateConfirm = true;
+    await new Promise((resolve) => { importState.continueResolver = resolve; });
+    importState.waitingForTemplateConfirm = false;
+    importState.continueResolver = null;
+    if (state.stopRequested) return null;
+
+    // Capture every attribute the user configured (if modal is still open, read directly & click Done; otherwise reopen briefly to read all fields)
+    let capModal = await openCustomAttributesModal();
+    let captured = [{ name: 'JS Theme', value: FIXED_JS_THEME }];
+    if (capModal) {
+      captured = readAllAttributesFromModal(capModal);
+      const doneBtn = findVisibleButton('Done', capModal) || findVisibleButton('Save', capModal) || findVisibleButton('OK', capModal);
+      if (doneBtn) {
+        doneBtn.click();
+        await waitFor(() => !isElVisible(capModal), 5000, 80);
+        await sleep(250);
+      }
+    }
+    importState.capturedTemplate = captured;
+    const summary = captured.map((a) => `${a.name}: ${a.value}`).join(' · ');
+    setImportTemplateBanner(`<b>&#9989; Template captured (${captured.length}):</b> ${escapeHtml(summary)}`, 'done', false);
+    addImportLog('📋', `Captured template attributes: ${summary}`, '#0369a1');
+    return captured;
+  }
+
+  async function applyCustomAttributes(attrs, closeModal = true) {
     const active = (attrs || []).filter((a) => cleanText(a.name) && cleanText(a.value));
     if (!active.length) return;
 
@@ -4568,7 +4647,7 @@ renderList();
     }
 
     // Click the yellow "Done" button at the bottom of the Custom Attributes modal to apply & close
-    if (modal) {
+    if (modal && closeModal) {
       const doneBtn = findVisibleButton('Done', modal) || findVisibleButton('Save', modal) || findVisibleButton('OK', modal);
       if (doneBtn) {
         doneBtn.click();
@@ -4593,12 +4672,10 @@ renderList();
     const postMode = ui.impMode.value;
     const postLabel = postMode === 'publish' ? 'Save & Publish' : postMode === 'save' ? 'Save Only (Checked Out)' : 'Save & Check-In';
     const destPath = destTr ? (computeFolderPath(destTr) || getFolderInfo(destTr).name) : '';
-    const activeAttrs = importState.customAttrs.filter((a) => cleanText(a.name) && cleanText(a.value));
-    const attrSummary = activeAttrs.length ? activeAttrs.map((a) => `${a.name}: ${a.value}`).join(', ') : '(none)';
 
     if (!canResume) {
       if (!window.confirm(
-        `ePilot: Import "${importState.rootFolderName}" (${importState.folderOrder.length} folders, ${importState.items.length} .htm files) into:\n\n${destPath}\n\nCustom Attributes: ${attrSummary}\nMode: ${postLabel}\nSkip existing: ${skipExisting ? 'Yes' : 'No'}\n\nClick OK to proceed.`
+        `ePilot: Import "${importState.rootFolderName}" (${importState.folderOrder.length} folders, ${importState.items.length} .htm files) into:\n\n${destPath}\n\nCustom Attributes: ePilot will pre-fill JS Theme = ${FIXED_JS_THEME} and pause on Article #1 so you can fill the rest in eGain, then copy them to all remaining articles.\nMode: ${postLabel}\nSkip existing: ${skipExisting ? 'Yes' : 'No'}\n\nClick OK to proceed.`
       )) {
         return;
       }
@@ -4606,6 +4683,7 @@ renderList();
       importState.startedAt = Date.now();
       importState.resumeIndex = 0;
       importState.doneKeys = new Set();
+      importState.capturedTemplate = null;
       importState.logEntries = [];
       importState.counts = { folders: 0, created: 0, skipped: 0, errors: 0 };
       updateImportStatsUI();
@@ -4746,7 +4824,12 @@ renderList();
             }
 
             await setEditorBodyHtml(bodyHtml);
-            await applyCustomAttributes(activeAttrs);
+            if (!importState.capturedTemplate) {
+              await pauseForUserTemplateAttributes();
+              if (state.stopRequested) break;
+            } else {
+              await applyCustomAttributes(importState.capturedTemplate, true);
+            }
             await performSave();
 
             if (postMode === 'checkin') {
@@ -4829,34 +4912,8 @@ renderList();
 
   ui.tabImport.addEventListener('click', () => switchTab('import'));
   ui.impPick.addEventListener('click', () => ui.impDir.click());
-  ui.impAddAttr.addEventListener('click', () => {
-    importState.customAttrs.push({ name: '', value: '' });
-    renderImportAttrsUI();
-  });
-  ui.impDetectAttrs.addEventListener('click', async () => {
-    const titles = Array.from(document.querySelectorAll('[data-testid="label-article-custom-attribute-title"]'));
-    const vals = Array.from(document.querySelectorAll('[data-testid="label-article-custom-attribute-value"]'));
-    if (!titles.length) {
-      showPanelToast('Open any eGain article first to detect its Custom Attributes.', 'warn');
-      return;
-    }
-    const detected = [];
-    for (let i = 0; i < titles.length; i++) {
-      const k = cleanText(titles[i].textContent).replace(/:$/, '');
-      const v = cleanText(vals[i] ? vals[i].textContent : '');
-      if (k) detected.push({ name: k, value: v });
-    }
-    // Also preserve Region & JS Theme if not in the collapsed 3-item preview
-    for (const def of [{ name: 'Region', value: 'APAC' }, { name: 'JS Theme', value: 'fLoadTKOTheme' }]) {
-      if (!detected.some((d) => d.name.toLowerCase() === def.name.toLowerCase())) {
-        detected.push(def);
-      }
-    }
-    if (detected.length) {
-      importState.customAttrs = detected;
-      renderImportAttrsUI();
-      showPanelToast(`✅ Loaded ${detected.length} Custom Attribute(s)!`, 'ok');
-    }
+  ui.impContinue.addEventListener('click', () => {
+    if (importState.continueResolver) importState.continueResolver();
   });
   ui.impDir.addEventListener('change', (e) => {
     const files = Array.from(e.target.files || []).filter((f) => /\.(html?|xhtml)$/i.test(f.name) && !f.name.startsWith('.'));
@@ -4919,6 +4976,7 @@ renderList();
   ui.impStop.addEventListener('click', () => {
     state.stopRequested = true;
     state.paused = false;
+    if (importState.continueResolver) importState.continueResolver();
     setImportStatus('Stopping after current file...', 'info');
   });
 
