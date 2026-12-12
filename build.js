@@ -151,32 +151,33 @@ const installerHtml = `<!DOCTYPE html>
   * { box-sizing: border-box; }
   body {
     margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: #f3f4f6;
-    color: #111827;
-    line-height: 1.5;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    background: #141925;
+    color: #e2e8f0;
+    line-height: 1.55;
     padding: 32px 16px;
   }
   .wrap {
     max-width: 780px;
     margin: 0 auto;
-    background: #ffffff;
-    border: 1px solid #e5e7eb;
+    background: #1e2433;
+    border: 1px solid rgba(148,163,184,0.2);
     border-radius: 16px;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.06);
+    box-shadow: 0 20px 50px rgba(0,0,0,0.45);
     overflow: hidden;
   }
   .hero {
-    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
-    color: #fff;
+    background: linear-gradient(135deg, #171c28 0%, #262f47 100%);
+    color: #f8fafc;
     padding: 28px 32px;
+    border-bottom: 1px solid rgba(148,163,184,0.16);
   }
   .hero h1 { margin: 0 0 6px; font-size: 22px; }
-  .hero p { margin: 0; color: #cbd5e1; font-size: 14px; }
+  .hero p { margin: 0; color: #94a3b8; font-size: 14px; }
   .content { padding: 28px 32px; }
   .drag-box {
-    border: 2px dashed #93c5fd;
-    background: #eff6ff;
+    border: 1.5px dashed rgba(129,140,248,0.45);
+    background: rgba(99,102,241,0.1);
     border-radius: 12px;
     padding: 24px;
     text-align: center;
@@ -184,24 +185,24 @@ const installerHtml = `<!DOCTYPE html>
   }
   .bookmarklet-btn {
     display: inline-block;
-    background: #2563eb;
+    background: linear-gradient(180deg, #6366f1 0%, #4f46e5 100%);
     color: #ffffff;
     text-decoration: none;
     font-weight: 700;
     font-size: 15px;
-    padding: 12px 24px;
+    padding: 12px 26px;
     border-radius: 999px;
-    box-shadow: 0 4px 12px rgba(37,99,235,0.35);
+    box-shadow: 0 6px 20px rgba(99,102,241,0.42);
     cursor: grab;
   }
-  .bookmarklet-btn:hover { background: #1d4ed8; }
-  .hint { font-size: 13px; color: #475569; margin-top: 12px; }
-  h2 { font-size: 16px; margin: 22px 0 8px; }
-  ol, ul { padding-left: 20px; margin: 6px 0 14px; font-size: 14px; color: #374151; }
+  .bookmarklet-btn:hover { filter: brightness(1.1); }
+  .hint { font-size: 13px; color: #cbd5e1; margin-top: 12px; }
+  h2 { font-size: 16px; margin: 22px 0 8px; color: #f8fafc; }
+  ol, ul { padding-left: 20px; margin: 6px 0 14px; font-size: 14px; color: #cbd5e1; }
   li { margin-bottom: 6px; }
   .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
   button.copy-btn {
-    background: #111827;
+    background: linear-gradient(180deg, #6366f1 0%, #4f46e5 100%);
     color: #fff;
     border: none;
     border-radius: 8px;
@@ -210,13 +211,13 @@ const installerHtml = `<!DOCTYPE html>
     font-weight: 600;
     cursor: pointer;
   }
-  button.copy-btn.secondary { background: #4b5563; }
-  button.copy-btn:hover { opacity: 0.9; }
+  button.copy-btn.secondary { background: #2f3950; color: #e2e8f0; border: 1px solid rgba(148,163,184,0.25); }
+  button.copy-btn:hover { filter: brightness(1.12); }
   .toast {
     display: inline-block;
     margin-left: 10px;
     font-size: 13px;
-    color: #059669;
+    color: #6ee7b7;
     font-weight: 600;
   }
   .grid {
@@ -226,14 +227,15 @@ const installerHtml = `<!DOCTYPE html>
     margin-top: 12px;
   }
   .card {
-    background: #f9fafb;
-    border: 1px solid #e5e7eb;
+    background: #262e40;
+    border: 1px solid rgba(148,163,184,0.16);
     border-radius: 10px;
     padding: 12px 14px;
     font-size: 13px;
+    color: #cbd5e1;
   }
-  .card b { display: block; margin-bottom: 4px; color: #111827; }
-  code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+  .card b { display: block; margin-bottom: 4px; color: #f8fafc; }
+  code { background: #171c28; color: #c7d2fe; padding: 2px 6px; border-radius: 5px; font-size: 12.5px; }
 </style>
 </head>
 <body>

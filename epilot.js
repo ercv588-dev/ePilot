@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '3.2.1';
+  const VERSION = '3.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1503,23 +1503,36 @@ render();
     }
   }
 
-  // ---------- Floating UI ----------
+  // ---------- Floating UI (Soft-Slate Dark Theme) ----------
+  const SVG = {
+    compass: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill="rgba(129,140,248,0.22)"/></svg>',
+    refresh: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>',
+    min: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+    close: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+    play: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
+    file: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>',
+    download: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',
+    checkin: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+    publish: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><polyline points="5 12 12 5 19 12"/></svg>',
+    apply: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+  };
+
   const panel = document.createElement('div');
   panel.id = PANEL_ID;
   panel.style.cssText = [
     'position:fixed',
     'top:16px',
     'right:16px',
-    'width:360px',
+    'width:368px',
     'max-width:calc(100vw - 32px)',
-    'background:#ffffff',
-    'color:#111827',
-    'border:1px solid #d1d5db',
-    'border-radius:12px',
-    'box-shadow:0 12px 32px rgba(0,0,0,0.18)',
+    'background:#1e2433',
+    'color:#f1f5f9',
+    'border:1px solid rgba(148,163,184,0.2)',
+    'border-radius:14px',
+    'box-shadow:0 18px 44px rgba(0,0,0,0.45),0 0 0 1px rgba(255,255,255,0.04) inset',
     'z-index:2147483647',
-    'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif',
-    'font-size:13px',
+    'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif',
+    'font-size:12.5px',
     'display:flex',
     'flex-direction:column',
     'max-height:calc(100vh - 28px)',
@@ -1527,52 +1540,79 @@ render();
   ].join(';');
 
   panel.innerHTML = `
-    <div id="egs-header" style="background:#111827;color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none;flex-shrink:0;">
-      <div style="font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px;">
-        <span>&#129517; ePilot</span>
-        <span style="font-size:10px;background:#374151;color:#e5e7eb;padding:2px 6px;border-radius:999px;">v${VERSION}</span>
+    <style>
+      #${PANEL_ID} *{box-sizing:border-box;}
+      #${PANEL_ID} button{transition:background 0.15s,border-color 0.15s,opacity 0.15s,transform 0.08s;font-family:inherit;}
+      #${PANEL_ID} button:not(:disabled):hover{filter:brightness(1.12);}
+      #${PANEL_ID} button:not(:disabled):active{transform:translateY(0.5px);}
+      #${PANEL_ID} .egs-icon-btn{width:26px;height:26px;border-radius:7px;background:transparent;border:none;color:#94a3b8;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}
+      #${PANEL_ID} .egs-icon-btn:hover{background:rgba(148,163,184,0.14);color:#f8fafc;}
+      #${PANEL_ID} .egs-card{background:#262e40;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:9px 11px;}
+      #${PANEL_ID} .egs-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid transparent;line-height:1.1;}
+      #${PANEL_ID} .egs-btn-primary{background:linear-gradient(180deg,#6366f1 0%,#4f46e5 100%);color:#fff;box-shadow:0 2px 10px rgba(99,102,241,0.32);}
+      #${PANEL_ID} .egs-btn-sky{background:linear-gradient(180deg,#0ea5e9 0%,#0284c7 100%);color:#fff;box-shadow:0 2px 8px rgba(14,165,233,0.28);}
+      #${PANEL_ID} .egs-btn-emerald{background:linear-gradient(180deg,#10b981 0%,#059669 100%);color:#fff;box-shadow:0 2px 8px rgba(16,185,129,0.28);}
+      #${PANEL_ID} .egs-btn-soft{background:#2f3950;color:#e2e8f0;border-color:rgba(148,163,184,0.22);}
+      #${PANEL_ID} .egs-btn-warn{background:rgba(245,158,11,0.15);color:#fbbf24;border-color:rgba(245,158,11,0.34);}
+      #${PANEL_ID} .egs-btn-danger{background:rgba(244,63,94,0.15);color:#fda4af;border-color:rgba(244,63,94,0.34);}
+      #${PANEL_ID} input[type="checkbox"]{accent-color:#6366f1;width:14px;height:14px;cursor:pointer;margin:0;}
+      #${PANEL_ID} select{background:#171c28;color:#f1f5f9;border:1px solid rgba(148,163,184,0.26);border-radius:7px;padding:4px 8px;font-size:11.5px;outline:none;}
+      #${PANEL_ID} select:focus{border-color:#818cf8;}
+      #${PANEL_ID} ::-webkit-scrollbar{width:6px;height:6px;}
+      #${PANEL_ID} ::-webkit-scrollbar-track{background:transparent;}
+      #${PANEL_ID} ::-webkit-scrollbar-thumb{background:rgba(148,163,184,0.28);border-radius:999px;}
+      #${PANEL_ID} ::-webkit-scrollbar-thumb:hover{background:rgba(148,163,184,0.45);}
+      @keyframes egs-pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:0.45;transform:scale(0.85);}}
+      #${PANEL_ID} #egs-live-dot{display:none;width:7px;height:7px;border-radius:999px;background:#34d399;box-shadow:0 0 8px #34d399;animation:egs-pulse 1.3s ease-in-out infinite;}
+    </style>
+    <div id="egs-header" style="background:linear-gradient(135deg,#171c28 0%,#232b3e 100%);color:#f8fafc;padding:10px 12px 10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none;flex-shrink:0;border-bottom:1px solid rgba(148,163,184,0.14);">
+      <div style="font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:7px;letter-spacing:-0.01em;">
+        ${SVG.compass}
+        <span>ePilot</span>
+        <span style="font-size:10px;font-weight:600;background:rgba(99,102,241,0.2);color:#c7d2fe;border:1px solid rgba(129,140,248,0.3);padding:1.5px 7px;border-radius:999px;">v${VERSION}</span>
+        <span id="egs-live-dot" title="Running"></span>
       </div>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <button id="egs-refresh" title="Pull latest ePilot update" style="background:none;border:none;color:#93c5fd;cursor:pointer;font-size:14px;line-height:1;padding:0 2px;">&#8635;</button>
-        <button id="egs-min" title="Minimize" style="background:none;border:none;color:#9ca3af;cursor:pointer;font-size:15px;line-height:1;">&#8211;</button>
-        <button id="egs-close" title="Close" style="background:none;border:none;color:#9ca3af;cursor:pointer;font-size:16px;line-height:1;">&times;</button>
+      <div style="display:flex;gap:2px;align-items:center;">
+        <button id="egs-refresh" class="egs-icon-btn" title="Check &amp; pull latest ePilot update" style="color:#a5b4fc;">${SVG.refresh}</button>
+        <button id="egs-min" class="egs-icon-btn" title="Minimize">${SVG.min}</button>
+        <button id="egs-close" class="egs-icon-btn" title="Close">${SVG.close}</button>
       </div>
     </div>
     <div id="egs-toast" style="display:none;padding:6px 12px;font-size:11.5px;font-weight:600;text-align:center;flex-shrink:0;"></div>
-    <div id="egs-body" style="padding:10px 14px 12px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;flex:1;min-height:0;">
-      <div style="display:flex;gap:3px;background:#f3f4f6;padding:3px;border-radius:8px;">
-        <button id="egs-tab-overview" style="flex:1;border:none;border-radius:6px;padding:5px 4px;font-size:11px;font-weight:600;cursor:pointer;background:#fff;color:#111827;box-shadow:0 1px 2px rgba(0,0,0,0.08);">Scan</button>
-        <button id="egs-tab-tree" style="flex:1;border:none;border-radius:6px;padding:5px 4px;font-size:11px;font-weight:600;cursor:pointer;background:transparent;color:#6b7280;">Live Tree</button>
-        <button id="egs-tab-actions" style="flex:1;border:none;border-radius:6px;padding:5px 4px;font-size:11px;font-weight:600;cursor:pointer;background:transparent;color:#6b7280;">Actions</button>
-        <button id="egs-tab-upload" style="flex:1;border:none;border-radius:6px;padding:5px 4px;font-size:11px;font-weight:600;cursor:pointer;background:transparent;color:#6b7280;">Update</button>
+    <div id="egs-body" style="padding:10px 13px 12px;display:flex;flex-direction:column;gap:9px;overflow-y:auto;flex:1;min-height:0;">
+      <div style="display:flex;gap:3px;background:#171c28;padding:3px;border-radius:9px;border:1px solid rgba(148,163,184,0.12);">
+        <button id="egs-tab-overview" style="flex:1;border:none;border-radius:7px;padding:6px 4px;font-size:11.5px;font-weight:600;cursor:pointer;background:#2f3950;color:#f8fafc;box-shadow:0 1px 3px rgba(0,0,0,0.3);">Scan</button>
+        <button id="egs-tab-tree" style="flex:1;border:none;border-radius:7px;padding:6px 4px;font-size:11.5px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Live Tree</button>
+        <button id="egs-tab-actions" style="flex:1;border:none;border-radius:7px;padding:6px 4px;font-size:11.5px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Actions</button>
+        <button id="egs-tab-upload" style="flex:1;border:none;border-radius:7px;padding:6px 4px;font-size:11.5px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Update</button>
       </div>
 
-      <div style="background:#e5e7eb;height:5px;border-radius:999px;overflow:hidden;">
-        <div id="egs-bar" style="height:100%;width:0%;background:#2563eb;transition:width 0.2s;"></div>
+      <div style="background:#171c28;height:4px;border-radius:999px;overflow:hidden;">
+        <div id="egs-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#6366f1,#38bdf8);transition:width 0.25s ease;"></div>
       </div>
 
       <div id="egs-pane-overview" style="display:flex;flex-direction:column;gap:9px;">
-      <div style="background:#f3f4f6;border-radius:8px;padding:8px 10px;">
-        <div style="font-size:11px;color:#6b7280;margin-bottom:2px;">Selected Folder to Scan</div>
-        <div id="egs-selected" style="font-weight:600;color:#111827;word-break:break-word;">(Click a folder in eGain)</div>
+      <div class="egs-card">
+        <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;margin-bottom:3px;">Selected Folder</div>
+        <div id="egs-selected" style="font-weight:600;color:#f1f5f9;word-break:break-word;line-height:1.35;">(Click a folder in eGain)</div>
       </div>
 
-      <div style="display:flex;flex-direction:column;gap:5px;font-size:12px;">
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+      <div class="egs-card" style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:#e2e8f0;">
+        <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
           <input type="checkbox" id="egs-opt-body" checked />
-          <span>Include Article Body &amp; Properties (slower, full detail)</span>
+          <span>Include Article Body &amp; Properties</span>
         </label>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+        <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
           <input type="checkbox" id="egs-opt-html" checked />
           <span>Include Raw HTML column in Excel</span>
         </label>
-        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+        <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
           <input type="checkbox" id="egs-opt-empty-folders" />
-          <span>Include empty folders as rows in Excel</span>
+          <span>Include empty folders as rows</span>
         </label>
-        <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;">
-          <span>Scan Speed:</span>
-          <select id="egs-opt-speed" style="font-size:12px;padding:3px 6px;border:1px solid #d1d5db;border-radius:5px;background:#fff;">
+        <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;padding-top:6px;border-top:1px solid rgba(148,163,184,0.12);">
+          <span style="color:#94a3b8;">Scan Speed</span>
+          <select id="egs-opt-speed">
             <option value="fast">Fast (fast network)</option>
             <option value="balanced" selected>Balanced (recommended)</option>
             <option value="thorough">Thorough (slow network)</option>
@@ -1581,134 +1621,134 @@ render();
       </div>
 
       <div style="display:flex;gap:6px;">
-        <button id="egs-start" style="flex:1;background:#2563eb;color:#fff;border:none;border-radius:7px;padding:8px 10px;font-weight:600;cursor:pointer;">Start Scan</button>
-        <button id="egs-reset" style="display:none;background:#4b5563;color:#fff;border:none;border-radius:7px;padding:8px 9px;font-weight:600;cursor:pointer;" title="Clear progress and start fresh">Reset</button>
-        <button id="egs-pause" disabled style="background:#f59e0b;color:#fff;border:none;border-radius:7px;padding:8px 10px;font-weight:600;cursor:pointer;opacity:0.5;">Pause</button>
-        <button id="egs-stop" disabled style="background:#dc2626;color:#fff;border:none;border-radius:7px;padding:8px 10px;font-weight:600;cursor:pointer;opacity:0.5;">Stop</button>
+        <button id="egs-start" class="egs-btn egs-btn-primary" style="flex:1;">${SVG.play}<span>Start Scan</span></button>
+        <button id="egs-reset" class="egs-btn egs-btn-soft" style="display:none;" title="Clear progress and start fresh">Reset</button>
+        <button id="egs-pause" disabled class="egs-btn egs-btn-warn" style="opacity:0.45;">Pause</button>
+        <button id="egs-stop" disabled class="egs-btn egs-btn-danger" style="opacity:0.45;">Stop</button>
       </div>
 
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;">
-        <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:5px 4px;">
-          <div id="egs-s-folders" style="font-weight:700;font-size:13px;">0/0</div>
-          <div style="font-size:10px;color:#6b7280;">Folders</div>
+        <div class="egs-card" style="padding:7px 4px;">
+          <div id="egs-s-folders" style="font-weight:700;font-size:13.5px;color:#f8fafc;">0/0</div>
+          <div style="font-size:10px;color:#94a3b8;margin-top:1px;">Folders</div>
         </div>
-        <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:5px 4px;">
-          <div id="egs-s-articles" style="font-weight:700;font-size:13px;">0</div>
-          <div style="font-size:10px;color:#6b7280;">Articles</div>
+        <div class="egs-card" style="padding:7px 4px;">
+          <div id="egs-s-articles" style="font-weight:700;font-size:13.5px;color:#a5b4fc;">0</div>
+          <div style="font-size:10px;color:#94a3b8;margin-top:1px;">Articles</div>
         </div>
-        <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:5px 4px;">
-          <div id="egs-s-locked" style="font-weight:700;font-size:13px;color:#b45309;">0</div>
-          <div style="font-size:10px;color:#6b7280;">Locked</div>
+        <div class="egs-card" style="padding:7px 4px;">
+          <div id="egs-s-locked" style="font-weight:700;font-size:13.5px;color:#fbbf24;">0</div>
+          <div style="font-size:10px;color:#94a3b8;margin-top:1px;">Locked</div>
         </div>
-        <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:5px 4px;">
-          <div id="egs-s-empty" style="font-weight:700;font-size:13px;color:#b91c1c;">0</div>
-          <div style="font-size:10px;color:#6b7280;">Empty</div>
+        <div class="egs-card" style="padding:7px 4px;">
+          <div id="egs-s-empty" style="font-weight:700;font-size:13.5px;color:#fda4af;">0</div>
+          <div style="font-size:10px;color:#94a3b8;margin-top:1px;">Empty</div>
         </div>
       </div>
 
-      <div id="egs-accuracy" style="display:none;border-radius:7px;padding:7px 10px;font-size:12px;border:1px solid #d1fae5;background:#ecfdf5;color:#065f46;"></div>
+      <div id="egs-accuracy" style="display:none;border-radius:9px;padding:8px 10px;font-size:12px;border:1px solid rgba(52,211,153,0.32);background:rgba(16,185,129,0.14);color:#6ee7b7;"></div>
 
-      <div id="egs-status" style="font-size:11.5px;color:#374151;min-height:28px;line-height:1.35;word-break:break-word;">
-        Select any folder in eGain and click <b>Start Scan</b>.
+      <div id="egs-status" style="font-size:11.5px;color:#cbd5e1;min-height:24px;line-height:1.4;word-break:break-word;">
+        Select any folder in eGain and click <b style="color:#f8fafc;">Start Scan</b>.
       </div>
 
-      <div id="egs-exports" style="display:none;flex-direction:column;gap:6px;border-top:1px solid #e5e7eb;padding-top:10px;">
-        <div style="font-size:11px;font-weight:600;color:#6b7280;">Export Results</div>
+      <div id="egs-exports" style="display:none;flex-direction:column;gap:6px;border-top:1px solid rgba(148,163,184,0.14);padding-top:9px;">
+        <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.04em;font-weight:600;color:#94a3b8;">Export Results</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-          <button id="egs-exp-xlsx" style="background:#059669;color:#fff;border:none;border-radius:6px;padding:7px 8px;font-size:12px;font-weight:600;cursor:pointer;">&#128202; Download Excel</button>
-          <button id="egs-exp-html" style="background:#7c3aed;color:#fff;border:none;border-radius:6px;padding:7px 8px;font-size:12px;font-weight:600;cursor:pointer;">&#127760; HTML Report</button>
-          <button id="egs-exp-json" style="background:#374151;color:#fff;border:none;border-radius:6px;padding:7px 8px;font-size:12px;font-weight:600;cursor:pointer;">&#123;&#125; Full JSON</button>
-          <button id="egs-exp-md" style="background:#0284c7;color:#fff;border:none;border-radius:6px;padding:7px 8px;font-size:12px;font-weight:600;cursor:pointer;">&#128203; Copy Markdown</button>
+          <button id="egs-exp-xlsx" class="egs-btn egs-btn-emerald">${SVG.download}<span>Excel (.xlsx)</span></button>
+          <button id="egs-exp-html" class="egs-btn egs-btn-soft">HTML Report</button>
+          <button id="egs-exp-json" class="egs-btn egs-btn-soft">Full JSON</button>
+          <button id="egs-exp-md" class="egs-btn egs-btn-soft">Copy Markdown</button>
         </div>
       </div>
       </div>
 
       <div id="egs-pane-tree" style="display:none;flex-direction:column;gap:6px;">
-        <div id="egs-tree-summary" style="font-size:11px;color:#4b5563;display:flex;justify-content:space-between;">
+        <div id="egs-tree-summary" style="font-size:11px;color:#94a3b8;display:flex;justify-content:space-between;padding:0 2px;">
           <span>Folder Progress</span>
-          <span id="egs-tree-count">0/0</span>
+          <span id="egs-tree-count" style="color:#e2e8f0;font-weight:600;">0/0</span>
         </div>
-        <div id="egs-tree-list" style="max-height:330px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px;padding:6px;background:#fafafa;font-size:11.5px;display:flex;flex-direction:column;gap:2px;">
-          <div style="color:#6b7280;padding:12px;text-align:center;">Start a scan to watch live folder progress.</div>
+        <div id="egs-tree-list" style="max-height:340px;overflow-y:auto;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:6px;background:#171c28;font-size:11.5px;display:flex;flex-direction:column;gap:2px;">
+          <div style="color:#64748b;padding:14px;text-align:center;">Start a scan, action, or update to watch live folder progress.</div>
         </div>
       </div>
 
       <div id="egs-pane-actions" style="display:none;flex-direction:column;gap:8px;">
-        <div style="background:#f3f4f6;border-radius:8px;padding:8px 10px;">
-          <div style="font-size:11px;color:#6b7280;margin-bottom:2px;">Target Folder</div>
-          <div id="egs-act-selected" style="font-weight:600;color:#111827;word-break:break-word;">(Click a folder in eGain)</div>
+        <div class="egs-card">
+          <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;margin-bottom:3px;">Target Folder</div>
+          <div id="egs-act-selected" style="font-weight:600;color:#f1f5f9;word-break:break-word;line-height:1.35;">(Click a folder in eGain)</div>
         </div>
 
-        <div style="display:flex;flex-direction:column;gap:5px;font-size:12px;">
-          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+        <div class="egs-card" style="font-size:12px;color:#e2e8f0;">
+          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
             <input type="checkbox" id="egs-act-subfolders" />
             <span>Include subfolders (otherwise current folder only)</span>
           </label>
         </div>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-          <button id="egs-act-checkin" style="background:#0284c7;color:#fff;border:none;border-radius:7px;padding:8px 8px;font-size:12px;font-weight:600;cursor:pointer;">&#128229; Check-In All</button>
-          <button id="egs-act-publish" style="background:#059669;color:#fff;border:none;border-radius:7px;padding:8px 8px;font-size:12px;font-weight:600;cursor:pointer;">&#128640; Publish All</button>
+          <button id="egs-act-checkin" class="egs-btn egs-btn-sky">${SVG.checkin}<span>Check-In All</span></button>
+          <button id="egs-act-publish" class="egs-btn egs-btn-emerald">${SVG.publish}<span>Publish All</span></button>
         </div>
         <div style="display:flex;gap:6px;">
-          <button id="egs-act-resume" style="display:none;flex:1;background:#059669;color:#fff;border:none;border-radius:7px;padding:7px 8px;font-size:12px;font-weight:600;cursor:pointer;">Resume Action</button>
-          <button id="egs-act-reset" style="display:none;background:#4b5563;color:#fff;border:none;border-radius:7px;padding:7px 9px;font-size:12px;font-weight:600;cursor:pointer;" title="Clear stopped progress">Reset</button>
-          <button id="egs-act-pause" disabled style="flex:1;background:#f59e0b;color:#fff;border:none;border-radius:7px;padding:7px 8px;font-size:12px;font-weight:600;cursor:pointer;opacity:0.5;">Pause</button>
-          <button id="egs-act-stop" disabled style="flex:1;background:#dc2626;color:#fff;border:none;border-radius:7px;padding:7px 8px;font-size:12px;font-weight:600;cursor:pointer;opacity:0.5;">Stop</button>
+          <button id="egs-act-resume" class="egs-btn egs-btn-emerald" style="display:none;flex:1;">Resume Action</button>
+          <button id="egs-act-reset" class="egs-btn egs-btn-soft" style="display:none;" title="Clear stopped progress">Reset</button>
+          <button id="egs-act-pause" disabled class="egs-btn egs-btn-warn" style="flex:1;opacity:0.45;">Pause</button>
+          <button id="egs-act-stop" disabled class="egs-btn egs-btn-danger" style="flex:1;opacity:0.45;">Stop</button>
         </div>
 
-        <div id="egs-act-status" style="font-size:11.5px;color:#374151;line-height:1.35;">Select a folder and choose an action above.</div>
-        <div id="egs-act-log" style="max-height:185px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px;padding:6px;background:#fafafa;font-size:11px;display:flex;flex-direction:column;gap:3px;">
-          <div style="color:#9ca3af;text-align:center;padding:8px;">Action log will appear here.</div>
+        <div id="egs-act-status" style="font-size:11.5px;color:#cbd5e1;line-height:1.4;">Select a folder and choose an action above.</div>
+        <div id="egs-act-log" style="max-height:185px;overflow-y:auto;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:7px;background:#171c28;font-size:11px;display:flex;flex-direction:column;gap:4px;">
+          <div style="color:#64748b;text-align:center;padding:10px;">Action log will appear here.</div>
         </div>
-        <button id="egs-act-export-log" style="display:none;background:#374151;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-size:11.5px;font-weight:600;cursor:pointer;">&#128203; Download Action Log (.csv)</button>
+        <button id="egs-act-export-log" class="egs-btn egs-btn-soft" style="display:none;padding:6px 10px;font-size:11.5px;">${SVG.download}<span>Download Action Log (.csv)</span></button>
       </div>
 
       <div id="egs-pane-upload" style="display:none;flex-direction:column;gap:8px;">
-        <div style="background:#f3f4f6;border-radius:8px;padding:8px 10px;">
-          <div style="font-size:11px;color:#6b7280;margin-bottom:2px;">Target Folder in eGain</div>
-          <div id="egs-up-selected" style="font-weight:600;color:#111827;word-break:break-word;">(Click a folder in eGain)</div>
+        <div class="egs-card">
+          <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;margin-bottom:3px;">Target Folder</div>
+          <div id="egs-up-selected" style="font-weight:600;color:#f1f5f9;word-break:break-word;line-height:1.35;">(Click a folder in eGain)</div>
         </div>
 
         <input type="file" id="egs-up-file" accept=".xlsx" style="display:none;" />
-        <button id="egs-up-pick" style="background:#1e293b;color:#fff;border:none;border-radius:7px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;">&#128194; Choose Updated Excel (.xlsx)</button>
-        <div id="egs-up-file-info" style="display:none;border-radius:7px;padding:7px 9px;font-size:11.5px;line-height:1.35;border:1px solid #d1fae5;background:#ecfdf5;color:#065f46;"></div>
+        <button id="egs-up-pick" class="egs-btn egs-btn-soft" style="width:100%;">${SVG.file}<span>Choose Updated Excel (.xlsx)</span></button>
+        <div id="egs-up-file-info" style="display:none;border-radius:9px;padding:8px 10px;font-size:11.5px;line-height:1.35;border:1px solid rgba(52,211,153,0.32);background:rgba(16,185,129,0.14);color:#6ee7b7;"></div>
 
-        <div style="display:flex;flex-direction:column;gap:5px;font-size:12px;">
-          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+        <div class="egs-card" style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:#e2e8f0;">
+          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
             <input type="checkbox" id="egs-up-subfolders" checked />
-            <span>Include subfolders (otherwise current folder only)</span>
+            <span>Include subfolders</span>
           </label>
-          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
             <input type="checkbox" id="egs-up-only-changed" checked />
-            <span>Only update changed articles (skip unchanged)</span>
+            <span>Only update changed articles</span>
           </label>
-          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
             <input type="checkbox" id="egs-up-update-title" />
             <span>Also update Article Title if changed</span>
           </label>
-          <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;">
-            <span>After edit:</span>
-            <select id="egs-up-mode" style="font-size:11.5px;padding:3px 6px;border:1px solid #d1d5db;border-radius:5px;background:#fff;">
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;padding-top:6px;border-top:1px solid rgba(148,163,184,0.12);">
+            <span style="color:#94a3b8;">After edit</span>
+            <select id="egs-up-mode">
               <option value="checkin" selected>Save &amp; Check-In</option>
               <option value="publish">Save &amp; Publish</option>
-              <option value="save">Save Only (keep Checked Out)</option>
+              <option value="save">Save Only (Checked Out)</option>
             </select>
           </label>
         </div>
 
         <div style="display:flex;gap:6px;">
-          <button id="egs-up-apply" disabled style="flex:1;background:#2563eb;color:#fff;border:none;border-radius:7px;padding:8px 8px;font-size:12px;font-weight:600;cursor:pointer;opacity:0.5;">&#128640; Apply Excel</button>
-          <button id="egs-up-reset" style="display:none;background:#4b5563;color:#fff;border:none;border-radius:7px;padding:8px 8px;font-size:12px;font-weight:600;cursor:pointer;" title="Clear stopped progress">Reset</button>
-          <button id="egs-up-pause" disabled style="background:#f59e0b;color:#fff;border:none;border-radius:7px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;opacity:0.5;">Pause</button>
-          <button id="egs-up-stop" disabled style="background:#dc2626;color:#fff;border:none;border-radius:7px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;opacity:0.5;">Stop</button>
+          <button id="egs-up-apply" disabled class="egs-btn egs-btn-primary" style="flex:1;opacity:0.45;">${SVG.apply}<span>Apply Excel</span></button>
+          <button id="egs-up-reset" class="egs-btn egs-btn-soft" style="display:none;" title="Clear stopped progress">Reset</button>
+          <button id="egs-up-pause" disabled class="egs-btn egs-btn-warn" style="opacity:0.45;">Pause</button>
+          <button id="egs-up-stop" disabled class="egs-btn egs-btn-danger" style="opacity:0.45;">Stop</button>
         </div>
 
-        <div id="egs-up-status" style="font-size:11.5px;color:#374151;line-height:1.35;">Choose an updated ePilot Excel (.xlsx) to apply edits back to eGain.</div>
-        <div id="egs-up-log" style="max-height:185px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px;padding:6px;background:#fafafa;font-size:11px;display:flex;flex-direction:column;gap:3px;">
-          <div style="color:#9ca3af;text-align:center;padding:8px;">Update log will appear here.</div>
+        <div id="egs-up-status" style="font-size:11.5px;color:#cbd5e1;line-height:1.4;">Choose an updated ePilot Excel (.xlsx) to apply edits back to eGain.</div>
+        <div id="egs-up-log" style="max-height:185px;overflow-y:auto;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:7px;background:#171c28;font-size:11px;display:flex;flex-direction:column;gap:4px;">
+          <div style="color:#64748b;text-align:center;padding:10px;">Update log will appear here.</div>
         </div>
-        <button id="egs-up-export-log" style="display:none;background:#374151;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-size:11.5px;font-weight:600;cursor:pointer;">&#128203; Download Update Log (.csv)</button>
+        <button id="egs-up-export-log" class="egs-btn egs-btn-soft" style="display:none;padding:6px 10px;font-size:11.5px;">${SVG.download}<span>Download Update Log (.csv)</span></button>
       </div>
     </div>
   `;
@@ -1717,6 +1757,7 @@ render();
 
   const ui = {
     header: panel.querySelector('#egs-header'),
+    liveDot: panel.querySelector('#egs-live-dot'),
     toast: panel.querySelector('#egs-toast'),
     body: panel.querySelector('#egs-body'),
     selected: panel.querySelector('#egs-selected'),
@@ -1791,9 +1832,9 @@ render();
     for (const [key, btn, pane] of tabs) {
       const active = key === name;
       pane.style.display = active ? 'flex' : 'none';
-      btn.style.background = active ? '#fff' : 'transparent';
-      btn.style.color = active ? '#111827' : '#6b7280';
-      btn.style.boxShadow = active ? '0 1px 2px rgba(0,0,0,0.08)' : 'none';
+      btn.style.background = active ? '#2f3950' : 'transparent';
+      btn.style.color = active ? '#f8fafc' : '#94a3b8';
+      btn.style.boxShadow = active ? '0 1px 3px rgba(0,0,0,0.3)' : 'none';
     }
     if (name === 'tree') renderLiveTree(true);
   }
@@ -1839,10 +1880,10 @@ render();
     if (toastTimer) clearTimeout(toastTimer);
     ui.toast.textContent = msg;
     const styles = tone === 'warn'
-      ? 'background:#fef3c7;color:#92400e;border-bottom:1px solid #fcd34d;'
+      ? 'background:rgba(245,158,11,0.18);color:#fcd34d;border-bottom:1px solid rgba(251,191,36,0.35);'
       : tone === 'error'
-      ? 'background:#fee2e2;color:#991b1b;border-bottom:1px solid #fca5a5;'
-      : 'background:#d1fae5;color:#065f46;border-bottom:1px solid #6ee7b7;';
+      ? 'background:rgba(244,63,94,0.18);color:#fda4af;border-bottom:1px solid rgba(251,113,133,0.35);'
+      : 'background:rgba(16,185,129,0.18);color:#6ee7b7;border-bottom:1px solid rgba(52,211,153,0.35);';
     ui.toast.style.cssText = `display:block;padding:6px 12px;font-size:11.5px;font-weight:600;text-align:center;flex-shrink:0;${styles}`;
     toastTimer = setTimeout(() => { ui.toast.style.display = 'none'; }, 3500);
   }
@@ -1866,14 +1907,15 @@ render();
     triggerDownload('\uFEFF' + lines.join('\r\n'), `${prefix}_${timestampSlug()}.csv`, 'text/csv;charset=utf-8;');
   }
 
-  function addActionLog(icon, text, color = '#374151') {
+  function addActionLog(icon, text, color = '#cbd5e1') {
+    const darkMap = { '#0369a1': '#7dd3fc', '#047857': '#6ee7b7', '#b91c1c': '#fda4af', '#6b7280': '#94a3b8', '#374151': '#cbd5e1' };
     const row = document.createElement('div');
-    row.style.cssText = `color:${color};line-height:1.3;word-break:break-word;`;
+    row.style.cssText = `color:${darkMap[color] || color};line-height:1.35;word-break:break-word;`;
     row.textContent = `${icon} ${text}`;
     ui.actLog.appendChild(row);
     ui.actLog.scrollTop = ui.actLog.scrollHeight;
     actionState.logEntries.push({ time: new Date().toISOString(), status: icon, text });
-    if (ui.actExportLog) ui.actExportLog.style.display = 'block';
+    if (ui.actExportLog) ui.actExportLog.style.display = 'inline-flex';
   }
 
   const actionState = {
@@ -1890,31 +1932,32 @@ render();
   function setActionStatus(msg, tone = 'info') {
     ui.actStatus.textContent = msg;
     if (tone === 'done') {
-      ui.actStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.35;padding:8px 10px;border-radius:8px;background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46;';
+      ui.actStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(16,185,129,0.15);border:1px solid rgba(52,211,153,0.35);color:#6ee7b7;';
     } else if (tone === 'warn') {
-      ui.actStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.35;padding:8px 10px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;';
+      ui.actStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(245,158,11,0.15);border:1px solid rgba(251,191,36,0.35);color:#fcd34d;';
     } else if (tone === 'error') {
-      ui.actStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.35;padding:8px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;';
+      ui.actStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(244,63,94,0.15);border:1px solid rgba(251,113,133,0.35);color:#fda4af;';
     } else {
-      ui.actStatus.style.cssText = 'font-size:11.5px;font-weight:400;line-height:1.35;padding:0;border:none;background:transparent;color:#374151;';
+      ui.actStatus.style.cssText = 'font-size:11.5px;font-weight:400;line-height:1.4;padding:0;border:none;background:transparent;color:#cbd5e1;';
     }
   }
 
   function updateActionButtons() {
     const busy = state.running;
     const canResume = !busy && actionState.stoppedMidRun && actionState.resumeIndex < actionState.folders.length;
+    if (ui.liveDot) ui.liveDot.style.display = busy ? 'inline-block' : 'none';
     for (const b of [ui.actCheckIn, ui.actPublish]) {
       b.disabled = busy;
-      b.style.opacity = busy ? '0.5' : '1';
+      b.style.opacity = busy ? '0.45' : '1';
     }
-    ui.actResume.style.display = canResume ? 'inline-block' : 'none';
+    ui.actResume.style.display = canResume ? 'inline-flex' : 'none';
     ui.actResume.textContent = canResume ? `Resume ${actionState.mode === 'checkin' ? 'Check-In' : 'Publish'}` : 'Resume';
-    ui.actReset.style.display = canResume ? 'inline-block' : 'none';
+    ui.actReset.style.display = canResume ? 'inline-flex' : 'none';
     ui.actPause.disabled = !busy;
-    ui.actPause.style.opacity = busy ? '1' : '0.5';
+    ui.actPause.style.opacity = busy ? '1' : '0.45';
     ui.actPause.textContent = state.paused ? 'Resume' : 'Pause';
     ui.actStop.disabled = !busy;
-    ui.actStop.style.opacity = busy ? '1' : '0.5';
+    ui.actStop.style.opacity = busy ? '1' : '0.45';
   }
 
   async function openArticleForAction(rowMeta) {
@@ -2457,26 +2500,27 @@ render();
     return false;
   }
 
-  function addUploadLog(icon, text, color = '#374151') {
+  function addUploadLog(icon, text, color = '#cbd5e1') {
+    const darkMap = { '#0369a1': '#7dd3fc', '#047857': '#6ee7b7', '#b91c1c': '#fda4af', '#6b7280': '#94a3b8', '#4f46e5': '#a5b4fc', '#374151': '#cbd5e1' };
     const row = document.createElement('div');
-    row.style.cssText = `color:${color};line-height:1.3;word-break:break-word;`;
+    row.style.cssText = `color:${darkMap[color] || color};line-height:1.35;word-break:break-word;`;
     row.textContent = `${icon} ${text}`;
     ui.upLog.appendChild(row);
     ui.upLog.scrollTop = ui.upLog.scrollHeight;
     uploadState.logEntries.push({ time: new Date().toISOString(), status: icon, text });
-    if (ui.upExportLog) ui.upExportLog.style.display = 'block';
+    if (ui.upExportLog) ui.upExportLog.style.display = 'inline-flex';
   }
 
   function setUploadStatus(msg, tone = 'info') {
     ui.upStatus.textContent = msg;
     if (tone === 'done') {
-      ui.upStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.35;padding:8px 10px;border-radius:8px;background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46;';
+      ui.upStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(16,185,129,0.15);border:1px solid rgba(52,211,153,0.35);color:#6ee7b7;';
     } else if (tone === 'warn') {
-      ui.upStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.35;padding:8px 10px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;';
+      ui.upStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(245,158,11,0.15);border:1px solid rgba(251,191,36,0.35);color:#fcd34d;';
     } else if (tone === 'error') {
-      ui.upStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.35;padding:8px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;';
+      ui.upStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(244,63,94,0.15);border:1px solid rgba(251,113,133,0.35);color:#fda4af;';
     } else {
-      ui.upStatus.style.cssText = 'font-size:11.5px;font-weight:400;line-height:1.35;padding:0;border:none;background:transparent;color:#374151;';
+      ui.upStatus.style.cssText = 'font-size:11.5px;font-weight:400;line-height:1.4;padding:0;border:none;background:transparent;color:#cbd5e1;';
     }
   }
 
@@ -2484,18 +2528,19 @@ render();
     const busy = state.running;
     const hasFile = uploadState.rows.length > 0;
     const canResume = !busy && uploadState.stoppedMidRun && uploadState.resumeIndex < uploadState.folders.length;
+    if (ui.liveDot) ui.liveDot.style.display = busy ? 'inline-block' : 'none';
     ui.upPick.disabled = busy;
-    ui.upPick.style.opacity = busy ? '0.5' : '1';
+    ui.upPick.style.opacity = busy ? '0.45' : '1';
     ui.upApply.disabled = busy || !hasFile;
-    ui.upApply.style.opacity = (busy || !hasFile) ? '0.5' : '1';
-    ui.upApply.textContent = canResume ? 'Resume Update' : '🚀 Apply Excel';
-    ui.upApply.style.background = canResume ? '#059669' : '#2563eb';
-    ui.upReset.style.display = canResume ? 'inline-block' : 'none';
+    ui.upApply.style.opacity = (busy || !hasFile) ? '0.45' : '1';
+    ui.upApply.innerHTML = `${SVG.apply}<span>${canResume ? 'Resume Update' : 'Apply Excel'}</span>`;
+    ui.upApply.className = canResume ? 'egs-btn egs-btn-emerald' : 'egs-btn egs-btn-primary';
+    ui.upReset.style.display = canResume ? 'inline-flex' : 'none';
     ui.upPause.disabled = !busy;
-    ui.upPause.style.opacity = busy ? '1' : '0.5';
+    ui.upPause.style.opacity = busy ? '1' : '0.45';
     ui.upPause.textContent = state.paused ? 'Resume' : 'Pause';
     ui.upStop.disabled = !busy;
-    ui.upStop.style.opacity = busy ? '1' : '0.5';
+    ui.upStop.style.opacity = busy ? '1' : '0.45';
   }
 
   function findSaveButton() {
@@ -2950,23 +2995,23 @@ render();
     ui.treeCount.textContent = `${state.stats.foldersDone}/${state.stats.foldersTotal} folders · ${state.stats.articlesDone} articles`;
     ui.tabTree.textContent = state.stats.foldersTotal > 0 ? `Live Tree (${state.stats.foldersDone}/${state.stats.foldersTotal})` : 'Live Tree';
     if (!state.folders.length) {
-      ui.treeList.innerHTML = '<div style="color:#6b7280;padding:12px;text-align:center;">Start a scan to watch live folder progress.</div>';
+      ui.treeList.innerHTML = '<div style="color:#64748b;padding:14px;text-align:center;">Start a scan, action, or update to watch live folder progress.</div>';
       return;
     }
     ui.treeList.innerHTML = state.folders.map((f, i) => {
       const indent = Math.min(f.relativeDepth || 0, 6) * 12;
       const isActive = f.status === 'scanning';
       const icon = isActive ? '&#128309;' : f.status === 'done' ? '&#9989;' : f.status === 'error' ? '&#9888;&#65039;' : '&#11036;';
-      const bg = isActive ? '#eff6ff' : 'transparent';
-      const border = isActive ? '3px solid #2563eb' : '3px solid transparent';
-      const color = isActive ? '#1d4ed8' : f.status === 'done' ? '#111827' : f.status === 'error' ? '#b91c1c' : '#9ca3af';
+      const bg = isActive ? 'rgba(99,102,241,0.16)' : 'transparent';
+      const border = isActive ? '3px solid #818cf8' : '3px solid transparent';
+      const color = isActive ? '#c7d2fe' : f.status === 'done' ? '#e2e8f0' : f.status === 'error' ? '#fda4af' : '#64748b';
       const badge = f.status === 'done' || isActive
         ? (f.articleCount > 0
-          ? `<span style="font-size:10px;background:#dbeafe;color:#1e40af;padding:1px 6px;border-radius:999px;font-weight:600;flex-shrink:0;">${f.articleCount}</span>`
-          : (f.status === 'done' ? '<span style="font-size:10px;color:#9ca3af;flex-shrink:0;">empty</span>' : ''))
+          ? `<span style="font-size:10px;background:rgba(99,102,241,0.22);color:#a5b4fc;padding:1px 6px;border-radius:999px;font-weight:600;flex-shrink:0;">${f.articleCount}</span>`
+          : (f.status === 'done' ? '<span style="font-size:10px;color:#64748b;flex-shrink:0;">empty</span>' : ''))
         : '';
       const sub = isActive && f.currentArticle
-        ? `<div style="font-size:10.5px;color:#2563eb;margin-top:2px;padding-left:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">&#8627; ${escapeHtml(f.currentArticle)}</div>`
+        ? `<div style="font-size:10.5px;color:#a5b4fc;margin-top:2px;padding-left:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">&#8627; ${escapeHtml(f.currentArticle)}</div>`
         : '';
       return `<div id="egs-tr-${i}" style="padding:4px 6px 4px ${6 + indent}px;border-radius:5px;background:${bg};border-left:${border};color:${color};">` +
         `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">` +
@@ -3014,9 +3059,9 @@ render();
     const ok = acc.pct === 100;
     const warn = acc.pct >= 80 && acc.pct < 100;
     ui.accuracy.style.display = 'block';
-    ui.accuracy.style.background = ok ? '#ecfdf5' : warn ? '#fffbeb' : '#fef2f2';
-    ui.accuracy.style.borderColor = ok ? '#a7f3d0' : warn ? '#fde68a' : '#fecaca';
-    ui.accuracy.style.color = ok ? '#065f46' : warn ? '#92400e' : '#991b1b';
+    ui.accuracy.style.background = ok ? 'rgba(16,185,129,0.14)' : warn ? 'rgba(245,158,11,0.14)' : 'rgba(244,63,94,0.14)';
+    ui.accuracy.style.borderColor = ok ? 'rgba(52,211,153,0.35)' : warn ? 'rgba(251,191,36,0.35)' : 'rgba(251,113,133,0.35)';
+    ui.accuracy.style.color = ok ? '#6ee7b7' : warn ? '#fcd34d' : '#fda4af';
     const icon = ok ? '&#9989;' : '&#9888;&#65039;';
     const detail = ok
       ? `All ${state.stats.foldersDone} folders & ${state.stats.articlesDone} articles verified (0 errors, 0 mismatches)`
@@ -3025,7 +3070,7 @@ render();
   }
 
   function setStatus(msg, isError = false) {
-    ui.status.style.color = isError ? '#b91c1c' : '#374151';
+    ui.status.style.color = isError ? '#fda4af' : '#cbd5e1';
     ui.status.textContent = msg;
   }
 
@@ -3043,16 +3088,17 @@ render();
 
   function updateButtons() {
     const canResume = !state.running && state.stoppedMidScan && state.resumeIndex < state.folders.length;
+    if (ui.liveDot) ui.liveDot.style.display = state.running ? 'inline-block' : 'none';
     ui.btnStart.disabled = state.running;
-    ui.btnStart.style.opacity = state.running ? '0.5' : '1';
-    ui.btnStart.textContent = canResume ? 'Resume Scan' : 'Start Scan';
-    ui.btnStart.style.background = canResume ? '#059669' : '#2563eb';
-    ui.btnReset.style.display = canResume ? 'inline-block' : 'none';
+    ui.btnStart.style.opacity = state.running ? '0.45' : '1';
+    ui.btnStart.innerHTML = `${SVG.play}<span>${canResume ? 'Resume Scan' : 'Start Scan'}</span>`;
+    ui.btnStart.className = canResume ? 'egs-btn egs-btn-emerald' : 'egs-btn egs-btn-primary';
+    ui.btnReset.style.display = canResume ? 'inline-flex' : 'none';
     ui.btnPause.disabled = !state.running;
-    ui.btnPause.style.opacity = state.running ? '1' : '0.5';
+    ui.btnPause.style.opacity = state.running ? '1' : '0.45';
     ui.btnPause.textContent = state.paused ? 'Resume' : 'Pause';
     ui.btnStop.disabled = !state.running;
-    ui.btnStop.style.opacity = state.running ? '1' : '0.5';
+    ui.btnStop.style.opacity = state.running ? '1' : '0.45';
     if (state.articles.length > 0) {
       ui.exports.style.display = 'flex';
     }
@@ -3144,7 +3190,7 @@ render();
   ui.btnMin.addEventListener('click', () => {
     const collapsed = ui.body.style.display === 'none';
     ui.body.style.display = collapsed ? 'flex' : 'none';
-    ui.btnMin.innerHTML = collapsed ? '&#8211;' : '+';
+    ui.btnMin.innerHTML = collapsed ? SVG.min : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
   });
   ui.btnClose.addEventListener('click', () => {
     state.stopRequested = true;
@@ -3191,16 +3237,16 @@ render();
 
       ui.upFileInfo.style.display = 'block';
       if (uploadState.mismatches.length === 0) {
-        ui.upFileInfo.style.background = '#ecfdf5';
-        ui.upFileInfo.style.borderColor = '#a7f3d0';
-        ui.upFileInfo.style.color = '#065f46';
-        ui.upFileInfo.innerHTML = `<div style="font-weight:700;">&#9989; ${escapeHtml(file.name)}</div><div style="font-size:11px;margin-top:2px;">Loaded ${rows.length} articles · Body HTML &amp; Body Text 100% matched (${rows.length}/${rows.length})</div>`;
+        ui.upFileInfo.style.background = 'rgba(16,185,129,0.14)';
+        ui.upFileInfo.style.borderColor = 'rgba(52,211,153,0.35)';
+        ui.upFileInfo.style.color = '#6ee7b7';
+        ui.upFileInfo.innerHTML = `<div style="font-weight:700;">&#9989; ${escapeHtml(file.name)}</div><div style="font-size:11px;margin-top:2px;opacity:0.9;">Loaded ${rows.length} articles · Body HTML &amp; Body Text 100% matched (${rows.length}/${rows.length})</div>`;
       } else {
-        ui.upFileInfo.style.background = '#fffbeb';
-        ui.upFileInfo.style.borderColor = '#fcd34d';
-        ui.upFileInfo.style.color = '#92400e';
+        ui.upFileInfo.style.background = 'rgba(245,158,11,0.14)';
+        ui.upFileInfo.style.borderColor = 'rgba(251,191,36,0.35)';
+        ui.upFileInfo.style.color = '#fcd34d';
         const sample = uploadState.mismatches.slice(0, 5).join(', ') + (uploadState.mismatches.length > 5 ? ` +${uploadState.mismatches.length - 5} more` : '');
-        ui.upFileInfo.innerHTML = `<div style="font-weight:700;">&#9888;&#65039; ${escapeHtml(file.name)} (${rows.length} articles)</div><div style="font-size:11px;margin-top:2px;">${uploadState.mismatches.length} article(s) have Body HTML &ne; Body Text: ${escapeHtml(sample)}. ePilot applies Body HTML.</div>`;
+        ui.upFileInfo.innerHTML = `<div style="font-weight:700;">&#9888;&#65039; ${escapeHtml(file.name)} (${rows.length} articles)</div><div style="font-size:11px;margin-top:2px;opacity:0.9;">${uploadState.mismatches.length} article(s) have Body HTML &ne; Body Text: ${escapeHtml(sample)}. ePilot applies Body HTML.</div>`;
       }
       setUploadStatus(`Ready to apply ${rows.length} articles to the selected eGain folder.`, 'info');
       updateUploadButtons();
