@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '4.3.1';
+  const VERSION = '4.3.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -5046,7 +5046,7 @@ renderList();
           await ensureAncestorChainExpanded(targetFolderObj.path);
           await selectFolderAndWait(targetFolderObj);
 
-          const rawText = await item.file.text();
+          const rawText = item.rawText !== undefined ? item.rawText : await item.file.text();
           const { title, bodyHtml } = parseHtmFileContent(rawText, item.fileName, titleSrc);
           setImportStatus(`Importing (${i + 1}/${importState.items.length}): ${title}`, 'info');
 
@@ -5063,19 +5063,18 @@ renderList();
               await openArticleForAction(rowMeta);
               await ensureEditModeFor(postMode === 'publish' ? 'Publish' : 'Check-In');
             } else {
-              const newArtBtn = findCreateArticleButton();
-              if (!newArtBtn) throw new Error('Create Article button not found in eGain toolbar');
-              const prevUrlId = parseArticleIdFromUrl();
-              newArtBtn.click();
-              await sleep(350);
-              // Wait for eGain's "New Article" modal (Title*, Type, Template, Folder Path*, Done)
-              const newArtModal = await waitFor(
-                () => Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i]')).find((m) => isElVisible(m) && !panel.contains(m)),
-                4000,
-                70
-              );
-              if (newArtModal) {
-                // Fill required Title* input inside the New Article modal (enables Done button!)
+              const openAndSubmitNewArticleModal = async () => {
+                const newArtBtn = findCreateArticleButton();
+                if (!newArtBtn) throw new Error('Create Article button not found in eGain toolbar');
+                newArtBtn.click();
+                await sleep(450);
+                const newArtModal = await waitFor(
+                  () => Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i]')).find((m) => isElVisible(m) && !panel.contains(m)),
+                  5000,
+                  80
+                );
+                if (!newArtModal) return false;
+                await sleep(350);
                 const titleInput = await waitFor(() => {
                   const inps = Array.from(newArtModal.querySelectorAll('input[type="text"], input:not([type])'));
                   return inps.find((inp) => isElVisible(inp) && !inp.disabled && !inp.readOnly && inp.getAttribute('role') !== 'combobox');
@@ -5083,34 +5082,50 @@ renderList();
                 const fillTitle = async () => {
                   if (!titleInput) return;
                   titleInput.focus();
-                  setReactInputValue(titleInput, title);
-                  titleInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+                  titleInput.select();
+                  try { document.execCommand('insertText', false, title); } catch (_) {}
+                  if (titleInput.value !== title) setReactInputValue(titleInput, title);
+                  else {
+                    titleInput.dispatchEvent(new Event('input', { bubbles: true }));
+                    titleInput.dispatchEvent(new Event('change', { bubbles: true }));
+                  }
                   titleInput.dispatchEvent(new KeyboardEvent('keyup', { key: 'a', bubbles: true }));
-                  titleInput.dispatchEvent(new Event('blur', { bubbles: true }));
-                  await sleep(220);
+                  await sleep(250);
                 };
                 await fillTitle();
-                // Wait for Done button to become enabled (retry typing once if still disabled)
                 let doneBtn = await waitFor(() => {
                   const b = findVisibleButton('Done', newArtModal) || findVisibleButton('Create', newArtModal) || findVisibleButton('Next', newArtModal) || findVisibleButton('OK', newArtModal);
                   return (b && !b.disabled) ? b : null;
-                }, 2000, 70);
+                }, 2500, 80);
                 if (!doneBtn) {
                   await fillTitle();
                   doneBtn = await waitFor(() => {
                     const b = findVisibleButton('Done', newArtModal) || findVisibleButton('Create', newArtModal) || findVisibleButton('Next', newArtModal) || findVisibleButton('OK', newArtModal);
                     return (b && !b.disabled) ? b : null;
-                  }, 3000, 70);
+                  }, 3000, 80);
                 }
                 if (!doneBtn) {
                   const cancelBtn = findVisibleButton('Cancel', newArtModal);
                   if (cancelBtn) cancelBtn.click();
-                  await sleep(250);
-                  throw new Error(`Done button stayed disabled in New Article modal for "${title}"`);
+                  await sleep(350);
+                  return null;
                 }
                 doneBtn.click();
                 await waitFor(() => !isElVisible(newArtModal), 8000, 80);
                 await sleep(350);
+                return true;
+              };
+
+              const prevUrlId = parseArticleIdFromUrl();
+              let modalRes = await openAndSubmitNewArticleModal();
+              if (modalRes === null) {
+                // Retry once after refreshing folder selection (fixes 2nd consecutive article in same folder)
+                await selectFolderAndWait(targetFolderObj);
+                await sleep(400);
+                modalRes = await openAndSubmitNewArticleModal();
+                if (modalRes === null) {
+                  throw new Error(`Done button stayed disabled in New Article modal for "${title}"`);
+                }
               }
               // Wait for new article editor to mount
               await waitFor(() => {
@@ -5120,7 +5135,7 @@ renderList();
                 return (curId !== prevUrlId || hasSave) && hasEditor;
               }, 12000, 100);
               await sleep(350);
-              if (!newArtModal) await setArticleTitle(title);
+              if (!modalRes) await setArticleTitle(title);
             }
 
             await setEditorBodyHtml(bodyHtml);
@@ -5234,7 +5249,7 @@ renderList();
   ui.impContinue.addEventListener('click', () => {
     if (importState.continueResolver) importState.continueResolver();
   });
-  ui.impDir.addEventListener('change', (e) => {
+  ui.impDir.addEventListener('change', async (e) => {
     const files = Array.from(e.target.files || []).filter((f) => /\.(html?|xhtml)$/i.test(f.name) && !f.name.startsWith('.'));
     if (!files.length) {
       importState.items = [];
@@ -5244,6 +5259,7 @@ renderList();
       e.target.value = '';
       return;
     }
+    setImportStatus(`Reading ${files.length} .htm/.html file(s) into memory...`, 'info');
     const folderSet = new Set();
     const items = [];
     for (const f of files) {
@@ -5252,7 +5268,9 @@ renderList();
       const fileName = segs.pop();
       const relFolderParts = segs;
       const relFolderKey = relFolderParts.join('/');
-      items.push({ relFolderParts, relFolderKey, fileName, file: f });
+      let rawText = '';
+      try { rawText = await f.text(); } catch (_) { rawText = ''; }
+      items.push({ relFolderParts, relFolderKey, fileName, file: f, rawText });
       let acc = [];
       for (const p of relFolderParts) {
         acc.push(p);
