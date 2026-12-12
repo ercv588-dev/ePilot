@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '3.5.4';
+  const VERSION = '3.5.5';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2053,8 +2053,7 @@ renderList();
     </div>
     <div id="egs-toast" style="display:none;padding:6px 12px;font-size:11.5px;font-weight:600;text-align:center;flex-shrink:0;"></div>
     <div id="egs-body" style="padding:8px 12px 10px;display:flex;flex-direction:column;gap:7px;overflow-y:auto;flex:1;min-height:0;">
-      <div class="egs-card" style="padding:5px 9px;display:flex;align-items:center;gap:7px;">
-        <span style="font-size:9.5px;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;flex-shrink:0;font-weight:700;">Folder</span>
+      <div class="egs-card" style="padding:5px 9px;display:flex;align-items:center;">
         <div id="egs-selected" title="(Click a folder in eGain)" style="font-weight:600;font-size:11.5px;color:#f1f5f9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0;">(Click a folder in eGain)</div>
       </div>
 
