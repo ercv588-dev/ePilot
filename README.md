@@ -28,7 +28,7 @@ Works on **Chrome, Edge, Firefox, and Safari** across both **macOS and Windows**
    - When finished (or stopped), a **Scan Accuracy %** badge verifies folder coverage, errors, folder-ID alignment, and article completeness.
 5. Export your results:
    - **Download Excel (`.xlsx`)** — Multi-tab workbook (**Summary**, **Articles**, **Folders**) with frozen headers, AutoFilter, exact text IDs, clickable `Article URL` hyperlinks, and wrapped body text/HTML (cells over 32,000 characters are safely truncated with a notice pointing to JSON/HTML).
-   - **HTML Report** — Self-contained, searchable, filterable dashboard (filter by *Checked Out* or *Empty Body*, inspect Plain Text / Raw HTML / Rendered HTML).
+   - **HTML Report** — Self-contained 3-pane **eGain-style offline viewer** with collapsible folder tree, search & filter pills, Light/Dark toggle, Rendered / Plain Text / Raw HTML reader, Properties panel, Copy Text/HTML, and keyboard navigation (`↑` / `↓`).
    - **Full JSON** — Lossless folder hierarchy + full article records + raw HTML.
    - **Copy Markdown** — Copies a clean Markdown summary table to your clipboard.
 

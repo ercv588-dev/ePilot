@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '3.3.2';
+  const VERSION = '3.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1332,145 +1332,422 @@
   }
 
   function exportHTMLReport() {
+    const acc = computeScanAccuracy();
     const dataJson = JSON.stringify({
+      version: VERSION,
       rootName: state.rootName,
       rootPath: state.rootPath,
       exportedAt: new Date().toLocaleString(),
       stats: state.stats,
+      accuracy: acc,
+      folders: state.folders.map((f) => ({
+        name: f.name,
+        path: f.path,
+        folderId: f.folderId || '',
+        relativeDepth: f.relativeDepth || 0,
+        articleCount: f.articleCount || 0,
+      })),
       articles: state.articles.filter((a) => a.recordType === 'Article'),
     }).replace(/<\/script/gi, '<\\/script');
 
     const html = `<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>ePilot Report — ${escapeHtml(state.rootName)}</title>
 <style>
+  :root {
+    --bg: #141925; --surface: #1e2433; --elev: #262e40; --inset: #171c28;
+    --border: rgba(148,163,184,0.18); --text: #f1f5f9; --muted: #94a3b8; --dim: #64748b;
+    --accent: #6366f1; --accent-soft: rgba(99,102,241,0.18); --accent-text: #c7d2fe;
+    --ok-bg: rgba(16,185,129,0.16); --ok-tx: #6ee7b7;
+    --warn-bg: rgba(245,158,11,0.16); --warn-tx: #fcd34d;
+    --err-bg: rgba(244,63,94,0.16); --err-tx: #fda4af;
+    --paper: #ffffff; --paper-tx: #111827;
+  }
+  [data-theme="light"] {
+    --bg: #f1f5f9; --surface: #ffffff; --elev: #f8fafc; --inset: #f1f5f9;
+    --border: #e2e8f0; --text: #0f172a; --muted: #475569; --dim: #94a3b8;
+    --accent: #4f46e5; --accent-soft: #eef2ff; --accent-text: #3730a3;
+    --ok-bg: #dcfce7; --ok-tx: #166534;
+    --warn-bg: #fef3c7; --warn-tx: #92400e;
+    --err-bg: #fee2e2; --err-tx: #991b1b;
+    --paper: #ffffff; --paper-tx: #111827;
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f4f6f9; color: #1a1f2c; }
-  header { background: #111827; color: #fff; padding: 18px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
-  header h1 { margin: 0; font-size: 18px; }
-  header .sub { font-size: 12px; color: #9ca3af; margin-top: 4px; }
-  .stats { display: flex; gap: 12px; flex-wrap: wrap; }
-  .stat { background: #1f2937; padding: 8px 14px; border-radius: 8px; text-align: center; }
-  .stat b { display: block; font-size: 18px; color: #60a5fa; }
-  .stat span { font-size: 11px; color: #d1d5db; }
-  .toolbar { padding: 14px 24px; background: #fff; border-bottom: 1px solid #e5e7eb; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; position: sticky; top: 0; z-index: 5; }
-  .toolbar input { flex: 1; min-width: 240px; padding: 8px 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; }
-  .toolbar select { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; background: #fff; }
-  .container { padding: 18px 24px; max-width: 1400px; margin: 0 auto; }
-  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; margin-bottom: 12px; overflow: hidden; }
-  .card-head { padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer; background: #fafbfc; }
-  .card-head:hover { background: #f3f4f6; }
-  .card-title { font-weight: 600; font-size: 14px; }
-  .card-path { font-size: 12px; color: #6b7280; margin-top: 2px; }
-  .badges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-  .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
-  .b-id { background: #e0f2fe; color: #0369a1; }
-  .b-ok { background: #dcfce7; color: #166534; }
-  .b-warn { background: #fef3c7; color: #92400e; }
-  .b-err { background: #fee2e2; color: #991b1b; }
-  .card-body { display: none; padding: 16px; border-top: 1px solid #e5e7eb; }
-  .card.open .card-body { display: block; }
-  .meta-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; font-size: 12px; background: #f9fafb; padding: 10px; border-radius: 6px; margin-bottom: 12px; }
-  .tabs { display: flex; gap: 8px; margin-bottom: 8px; }
-  .tab { padding: 5px 10px; font-size: 12px; border: 1px solid #d1d5db; background: #fff; border-radius: 6px; cursor: pointer; }
-  .tab.active { background: #111827; color: #fff; border-color: #111827; }
-  .rendered { border: 1px solid #e5e7eb; padding: 14px; border-radius: 6px; background: #fff; overflow-x: auto; font-size: 13px; }
-  .rendered img { max-width: 100%; height: auto; }
-  pre.raw { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 12px; white-space: pre-wrap; word-break: break-word; margin: 0; }
+  html, body { height: 100%; margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; background: var(--bg); color: var(--text); overflow: hidden; }
+  .topbar { height: 54px; background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand h1 { margin: 0; font-size: 14.5px; font-weight: 700; white-space: nowrap; }
+  .brand .sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .pill { background: var(--elev); border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; font-size: 11.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
+  .pill b { color: var(--text); }
+  .pill.ok { background: var(--ok-bg); color: var(--ok-tx); border-color: transparent; }
+  .pill.ok b { color: var(--ok-tx); }
+  .btn { background: var(--elev); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; font-size: 11.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
+  .btn:hover { filter: brightness(1.1); }
+  .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+  .workspace { display: grid; grid-template-columns: 270px 320px 1fr; height: calc(100vh - 54px); }
+  .pane { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); background: var(--surface); }
+  .pane:last-child { border-right: none; background: var(--bg); }
+  .pane-head { padding: 10px 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; background: var(--surface); }
+  .pane-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .pane-scroll { flex: 1; overflow-y: auto; min-height: 0; padding: 6px; }
+  .tree-item { display: flex; align-items: center; gap: 5px; padding: 6px 8px; border-radius: 7px; cursor: pointer; font-size: 12px; color: var(--text); user-select: none; }
+  .tree-item:hover { background: var(--elev); }
+  .tree-item.active { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+  .tree-item.empty-f { color: var(--dim); }
+  .tree-chev { width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; color: var(--muted); flex-shrink: 0; font-size: 10px; }
+  .tree-chev:hover { background: var(--border); }
+  .tree-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tree-cnt { font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: var(--inset); color: var(--muted); font-weight: 600; flex-shrink: 0; }
+  .tree-item.active .tree-cnt { background: var(--accent); color: #fff; }
+  .search-box { padding: 8px 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 7px; background: var(--surface); flex-shrink: 0; }
+  .search-box input { width: 100%; background: var(--inset); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 7px 10px; font-size: 12px; outline: none; }
+  .search-box input:focus { border-color: var(--accent); }
+  .chips { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+  .chip { background: var(--inset); color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 3px 8px; font-size: 11px; font-weight: 600; cursor: pointer; }
+  .chip.active { background: var(--accent); color: #fff; border-color: transparent; }
+  .art-row { padding: 9px 10px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; margin-bottom: 4px; }
+  .art-row:hover { background: var(--elev); }
+  .art-row.active { background: var(--accent-soft); border-color: var(--accent); }
+  .art-title { font-weight: 600; font-size: 12.5px; line-height: 1.3; margin-bottom: 4px; color: var(--text); }
+  .art-meta { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; font-size: 10.5px; color: var(--muted); }
+  .badge { font-size: 10px; padding: 1.5px 6px; border-radius: 999px; font-weight: 600; }
+  .b-id { background: var(--accent-soft); color: var(--accent-text); }
+  .b-ok { background: var(--ok-bg); color: var(--ok-tx); }
+  .b-warn { background: var(--warn-bg); color: var(--warn-tx); }
+  .b-err { background: var(--err-bg); color: var(--err-tx); }
+  .reader-head { padding: 14px 20px; background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .reader-bc { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .reader-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .reader-top h2 { margin: 0; font-size: 17px; line-height: 1.3; }
+  .reader-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .reader-bar { padding: 8px 20px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
+  .vtabs { display: flex; gap: 4px; background: var(--inset); padding: 3px; border-radius: 8px; }
+  .vtab { border: none; background: transparent; color: var(--muted); padding: 5px 11px; border-radius: 6px; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+  .vtab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.2); }
+  .props-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; padding: 12px 20px; background: var(--elev); border-bottom: 1px solid var(--border); font-size: 11.5px; flex-shrink: 0; }
+  .props-grid b { color: var(--muted); font-weight: 600; display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 2px; }
+  .reader-body { flex: 1; overflow-y: auto; padding: 18px 20px; min-height: 0; }
+  .paper { background: var(--paper); color: var(--paper-tx); border-radius: 10px; padding: 20px 24px; border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(0,0,0,0.12); overflow-x: auto; font-size: 13.5px; line-height: 1.55; }
+  .paper img { max-width: 100%; height: auto; }
+  .paper table { border-collapse: collapse; max-width: 100%; }
+  .paper td, .paper th { border: 1px solid #cbd5e1; padding: 6px 8px; }
+  pre.raw { background: var(--inset); color: var(--text); border: 1px solid var(--border); padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; margin: 0; }
+  .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--muted); text-align: center; padding: 24px; gap: 6px; }
+  @media (max-width: 960px) { .workspace { grid-template-columns: 220px 250px 1fr; } }
+  @media (max-width: 720px) { html, body { overflow: auto; } .workspace { grid-template-columns: 1fr; height: auto; } .pane { border-right: none; border-bottom: 1px solid var(--border); max-height: 45vh; } }
 </style>
 </head>
 <body>
-<header>
-  <div>
-    <h1>ePilot Report — <span id="r-name"></span></h1>
-    <div class="sub"><span id="r-path"></span> · Exported <span id="r-date"></span></div>
+<div class="topbar">
+  <div class="brand">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill="rgba(129,140,248,0.22)"/></svg>
+    <div style="min-width:0;">
+      <h1>ePilot — <span id="r-name"></span></h1>
+      <div class="sub"><span id="r-path"></span> · Exported <span id="r-date"></span></div>
+    </div>
   </div>
-  <div class="stats" id="r-stats"></div>
-</header>
-<div class="toolbar">
-  <input id="q" placeholder="Search title, article ID, folder path, author, or body text..." />
-  <select id="filter">
-    <option value="all">All Articles</option>
-    <option value="checkedout">Checked Out Only</option>
-    <option value="empty">Empty Body Only</option>
-    <option value="nonempty">Has Body Content</option>
-  </select>
-  <span id="count" style="font-size:12px;color:#6b7280;"></span>
+  <div class="top-right" id="r-top-right"></div>
 </div>
-<div class="container" id="list"></div>
+<div class="workspace">
+  <div class="pane">
+    <div class="pane-head">
+      <span class="pane-title">Folders</span>
+      <button class="btn" id="btn-toggle-tree" style="padding:3px 7px;font-size:10.5px;">Collapse All</button>
+    </div>
+    <div class="pane-scroll" id="tree"></div>
+  </div>
+  <div class="pane">
+    <div class="search-box">
+      <input id="q" placeholder="Search title, ID, author, body..." />
+      <div class="chips" id="chips">
+        <button class="chip active" data-f="all">All</button>
+        <button class="chip" data-f="checkedout">Locked</button>
+        <button class="chip" data-f="empty">Empty</button>
+        <button class="chip" data-f="nonempty">Has Body</button>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);">
+        <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+          <input type="checkbox" id="chk-sub" checked style="accent-color:var(--accent);" />
+          <span>Include subfolders</span>
+        </label>
+        <span id="art-count">0</span>
+      </div>
+    </div>
+    <div class="pane-scroll" id="art-list"></div>
+  </div>
+  <div class="pane" id="reader-pane">
+    <div class="empty-state">Select an article to preview its content and properties.</div>
+  </div>
+</div>
 <script>
 const REPORT = ${dataJson};
+const esc = (s) => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+
+let selectedFolderPath = '__ALL__';
+let activeFilter = 'all';
+let selectedArticleKey = '';
+let viewMode = 'rendered';
+let showProps = false;
+const collapsedFolders = new Set();
+
+// Build folder hierarchy metadata
+const folders = (REPORT.folders && REPORT.folders.length)
+  ? REPORT.folders
+  : Array.from(new Set(REPORT.articles.map(a => a.folderPath))).filter(Boolean).map(p => ({ name: p.split(' > ').pop(), path: p, relativeDepth: 0, articleCount: 0 }));
+
+const hasChildren = new Set();
+for (let i = 0; i < folders.length; i++) {
+  const prefix = folders[i].path + ' > ';
+  if (folders.some((f, j) => j !== i && f.path.startsWith(prefix))) hasChildren.add(folders[i].path);
+}
+
+function directCount(path) {
+  return REPORT.articles.filter(a => a.folderPath === path).length;
+}
+function subtreeCount(path) {
+  const pref = path + ' > ';
+  return REPORT.articles.filter(a => a.folderPath === path || (a.folderPath && a.folderPath.startsWith(pref))).length;
+}
+
 document.getElementById('r-name').textContent = REPORT.rootName;
 document.getElementById('r-path').textContent = REPORT.rootPath;
 document.getElementById('r-date').textContent = REPORT.exportedAt;
-document.getElementById('r-stats').innerHTML =
-  '<div class="stat"><b>' + REPORT.stats.foldersDone + '</b><span>Folders</span></div>' +
-  '<div class="stat"><b>' + REPORT.articles.length + '</b><span>Articles</span></div>' +
-  '<div class="stat"><b>' + REPORT.stats.checkedOutArticles + '</b><span>Checked Out</span></div>' +
-  '<div class="stat"><b>' + REPORT.stats.emptyArticles + '</b><span>Empty</span></div>';
 
-function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function renderTopRight() {
+  const accPct = REPORT.accuracy ? REPORT.accuracy.pct : 100;
+  const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+  document.getElementById('r-top-right').innerHTML =
+    '<span class="pill"><b>' + folders.length + '</b> Folders</span>' +
+    '<span class="pill"><b>' + REPORT.articles.length + '</b> Articles</span>' +
+    (REPORT.stats.checkedOutArticles ? '<span class="pill"><b>' + REPORT.stats.checkedOutArticles + '</b> Locked</span>' : '') +
+    (REPORT.stats.emptyArticles ? '<span class="pill"><b>' + REPORT.stats.emptyArticles + '</b> Empty</span>' : '') +
+    '<span class="pill ok"><b>' + accPct + '%</b> Accuracy</span>' +
+    '<button class="btn" id="btn-theme">' + (isDark ? 'Light Mode' : 'Dark Mode') + '</button>';
+  document.getElementById('btn-theme').onclick = () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    renderTopRight();
+  };
+}
 
-function render() {
+function isHiddenByAncestor(path) {
+  for (const c of collapsedFolders) {
+    if (path.startsWith(c + ' > ')) return true;
+  }
+  return false;
+}
+
+function renderTree() {
+  const el = document.getElementById('tree');
+  let out = '<div class="tree-item ' + (selectedFolderPath === '__ALL__' ? 'active' : '') + '" data-path="__ALL__">' +
+    '<span class="tree-chev"></span><span class="tree-name">All Articles</span><span class="tree-cnt">' + REPORT.articles.length + '</span></div>';
+
+  for (const f of folders) {
+    if (isHiddenByAncestor(f.path)) continue;
+    const indent = Math.min(f.relativeDepth || 0, 7) * 14;
+    const isParent = hasChildren.has(f.path);
+    const isCollapsed = collapsedFolders.has(f.path);
+    const cnt = document.getElementById('chk-sub').checked ? subtreeCount(f.path) : directCount(f.path);
+    const active = selectedFolderPath === f.path ? ' active' : '';
+    const emptyCls = cnt === 0 ? ' empty-f' : '';
+    const chev = isParent ? (isCollapsed ? '&#9656;' : '&#9662;') : '';
+    out += '<div class="tree-item' + active + emptyCls + '" style="padding-left:' + (8 + indent) + 'px;" data-path="' + esc(f.path) + '">' +
+      '<span class="tree-chev" data-toggle="' + (isParent ? esc(f.path) : '') + '">' + chev + '</span>' +
+      '<span class="tree-name" title="' + esc(f.path) + '">' + esc(f.name) + '</span>' +
+      (cnt > 0 ? '<span class="tree-cnt">' + cnt + '</span>' : '') +
+      '</div>';
+  }
+  el.innerHTML = out;
+  el.querySelectorAll('.tree-chev[data-toggle]').forEach(ch => {
+    const p = ch.getAttribute('data-toggle');
+    if (!p) return;
+    ch.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (collapsedFolders.has(p)) collapsedFolders.delete(p);
+      else collapsedFolders.add(p);
+      renderTree();
+    });
+  });
+  el.querySelectorAll('.tree-item').forEach(row => {
+    row.addEventListener('click', () => {
+      selectedFolderPath = row.getAttribute('data-path');
+      renderTree();
+      renderList();
+    });
+  });
+}
+
+function getFilteredArticles() {
   const q = document.getElementById('q').value.toLowerCase().trim();
-  const f = document.getElementById('filter').value;
-  const items = REPORT.articles.filter(a => {
-    if (f === 'checkedout' && a.isCheckedOut !== 'Yes') return false;
-    if (f === 'empty' && a.isEmpty !== 'TRUE') return false;
-    if (f === 'nonempty' && a.isEmpty === 'TRUE') return false;
+  const incSub = document.getElementById('chk-sub').checked;
+  return REPORT.articles.filter(a => {
+    if (selectedFolderPath !== '__ALL__') {
+      const fp = a.folderPath || '';
+      if (incSub) {
+        if (fp !== selectedFolderPath && !fp.startsWith(selectedFolderPath + ' > ')) return false;
+      } else {
+        if (fp !== selectedFolderPath) return false;
+      }
+    }
+    if (activeFilter === 'checkedout' && a.isCheckedOut !== 'Yes') return false;
+    if (activeFilter === 'empty' && a.isEmpty !== 'TRUE') return false;
+    if (activeFilter === 'nonempty' && a.isEmpty === 'TRUE') return false;
     if (!q) return true;
     return [a.title, a.articleId, a.folderPath, a.lastModifiedBy, a.checkedOutBy, a.bodyText].join(' ').toLowerCase().includes(q);
   });
-  document.getElementById('count').textContent = items.length + ' of ' + REPORT.articles.length + ' shown';
-  const list = document.getElementById('list');
-  list.innerHTML = items.map((a, idx) => {
-    const badges = [
-      '<span class="badge b-id">' + esc(a.articleId || 'No ID') + '</span>',
-      a.isCheckedOut === 'Yes' ? '<span class="badge b-warn">Checked Out: ' + esc(a.checkedOutBy) + '</span>' : '<span class="badge b-ok">' + esc(a.stage || 'Available') + '</span>',
-      a.isEmpty === 'TRUE' ? '<span class="badge b-err">Empty Body</span>' : '<span class="badge" style="background:#f3f4f6;color:#374151;">' + esc(a.wordCount) + ' words</span>'
-    ].join('');
-    return '<div class="card" id="c-' + idx + '">' +
-      '<div class="card-head" onclick="this.parentElement.classList.toggle(\\'open\\')">' +
-        '<div><div class="card-title">' + esc(a.title) + '</div><div class="card-path">' + esc(a.folderPath) + '</div></div>' +
-        '<div class="badges">' + badges + '</div>' +
-      '</div>' +
-      '<div class="card-body">' +
-        '<div class="meta-grid">' +
-          '<div><b>Modified By:</b> ' + esc(a.lastModifiedBy) + '</div>' +
-          '<div><b>Modified On:</b> ' + esc(a.lastModifiedOn) + '</div>' +
-          '<div><b>Type:</b> ' + esc(a.articleType) + '</div>' +
-          '<div><b>Language:</b> ' + esc(a.language) + '</div>' +
-          '<div><b>AI Instant Answer:</b> ' + esc(a.aiInstantAnswer) + '</div>' +
-          '<div><b>Media:</b> ' + esc(a.imageCount) + ' imgs · ' + esc(a.linkCount) + ' links · ' + esc(a.tableCount) + ' tables</div>' +
-          '<div style="grid-column:1/-1;"><b>URL:</b> <a href="' + esc(a.articleUrl) + '" target="_blank" rel="noopener">' + esc(a.articleUrl) + '</a></div>' +
-        '</div>' +
-        '<div class="tabs">' +
-          '<button class="tab active" onclick="showTab(this,' + idx + ',\\'text\\')">Plain Text</button>' +
-          '<button class="tab" onclick="showTab(this,' + idx + ',\\'html\\')">Raw HTML</button>' +
-          '<button class="tab" onclick="showTab(this,' + idx + ',\\'preview\\')">Rendered HTML</button>' +
-        '</div>' +
-        '<div class="pane-text"><pre class="raw">' + esc(a.bodyText || '(empty)') + '</pre></div>' +
-        '<div class="pane-html" style="display:none;"><pre class="raw">' + esc(a.bodyHtml || '(empty)') + '</pre></div>' +
-        '<div class="pane-preview" style="display:none;"><div class="rendered">' + (a.bodyHtml || '<em>(empty)</em>') + '</div></div>' +
+}
+
+function artKeyOf(a) { return (a.articleId || '') + '::' + (a.folderPath || '') + '::' + (a.title || ''); }
+
+function renderList() {
+  const items = getFilteredArticles();
+  document.getElementById('art-count').textContent = items.length + ' article' + (items.length === 1 ? '' : 's');
+  const listEl = document.getElementById('art-list');
+  if (!items.length) {
+    listEl.innerHTML = '<div class="empty-state" style="height:auto;padding:28px 12px;">No matching articles in this view.</div>';
+    renderReader(null);
+    return;
+  }
+  let cur = items.find(a => artKeyOf(a) === selectedArticleKey);
+  if (!cur) { cur = items[0]; selectedArticleKey = artKeyOf(cur); }
+
+  listEl.innerHTML = items.map(a => {
+    const key = artKeyOf(a);
+    const active = key === selectedArticleKey ? ' active' : '';
+    const statusBadge = a.isCheckedOut === 'Yes'
+      ? '<span class="badge b-warn">Locked: ' + esc(a.checkedOutBy || 'Yes') + '</span>'
+      : '<span class="badge b-ok">' + esc(a.stage || 'Published') + '</span>';
+    const emptyBadge = a.isEmpty === 'TRUE' ? '<span class="badge b-err">Empty</span>' : '';
+    return '<div class="art-row' + active + '" data-key="' + esc(key) + '">' +
+      '<div class="art-title">' + esc(a.title || '(Untitled)') + '</div>' +
+      '<div class="art-meta">' +
+        '<span class="badge b-id">' + esc(a.articleId || 'No ID') + '</span>' +
+        statusBadge + emptyBadge +
+        '<span>' + esc(a.wordCount || 0) + 'w</span>' +
       '</div></div>';
   }).join('');
+
+  listEl.querySelectorAll('.art-row').forEach(r => {
+    r.addEventListener('click', () => {
+      selectedArticleKey = r.getAttribute('data-key');
+      renderList();
+    });
+  });
+  renderReader(cur);
 }
 
-function showTab(btn, idx, mode) {
-  const card = document.getElementById('c-' + idx);
-  card.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-  btn.classList.add('active');
-  card.querySelector('.pane-text').style.display = mode === 'text' ? 'block' : 'none';
-  card.querySelector('.pane-html').style.display = mode === 'html' ? 'block' : 'none';
-  card.querySelector('.pane-preview').style.display = mode === 'preview' ? 'block' : 'none';
+function copyText(str, btn, label) {
+  navigator.clipboard.writeText(str || '').then(() => {
+    const orig = btn.textContent;
+    btn.textContent = 'Copied!';
+    setTimeout(() => { btn.textContent = orig; }, 1400);
+  }).catch(() => {});
 }
 
-document.getElementById('q').addEventListener('input', render);
-document.getElementById('filter').addEventListener('change', render);
-render();
+function renderReader(a) {
+  const pane = document.getElementById('reader-pane');
+  if (!a) {
+    pane.innerHTML = '<div class="empty-state">Select a folder or article to preview.</div>';
+    return;
+  }
+  const statusBadge = a.isCheckedOut === 'Yes'
+    ? '<span class="badge b-warn">Checked Out: ' + esc(a.checkedOutBy || 'Yes') + '</span>'
+    : '<span class="badge b-ok">' + esc(a.stage || 'Published') + '</span>';
+  const propsHtml = showProps ? (
+    '<div class="props-grid">' +
+      '<div><b>Article ID</b>' + esc(a.articleId || '-') + '</div>' +
+      '<div><b>Modified By</b>' + esc(a.lastModifiedBy || '-') + '</div>' +
+      '<div><b>Modified On</b>' + esc(a.lastModifiedOn || '-') + '</div>' +
+      '<div><b>Language</b>' + esc(a.language || '-') + '</div>' +
+      '<div><b>Article Type</b>' + esc(a.articleType || '-') + '</div>' +
+      '<div><b>Availability Date</b>' + esc(a.availabilityDate || '-') + '</div>' +
+      '<div><b>AI Instant Answer</b>' + esc(a.aiInstantAnswer || '-') + '</div>' +
+      '<div><b>Media</b>' + esc(a.imageCount) + ' imgs · ' + esc(a.linkCount) + ' links · ' + esc(a.tableCount) + ' tables</div>' +
+      (a.customAttributes ? '<div style="grid-column:1/-1;"><b>Custom Attributes</b>' + esc(a.customAttributes) + '</div>' : '') +
+    '</div>'
+  ) : '';
+
+  const bodyHtml = viewMode === 'rendered'
+    ? '<div class="paper">' + (a.bodyHtml || '<em style="color:#64748b;">(Empty article body)</em>') + '</div>'
+    : viewMode === 'text'
+    ? '<pre class="raw">' + esc(a.bodyText || '(empty)') + '</pre>'
+    : '<pre class="raw">' + esc(a.bodyHtml || '(empty)') + '</pre>';
+
+  pane.innerHTML =
+    '<div class="reader-head">' +
+      '<div class="reader-bc">' + esc(a.folderPath || '') + '</div>' +
+      '<div class="reader-top">' +
+        '<div><h2>' + esc(a.title || '(Untitled)') + '</h2>' +
+          '<div style="display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap;">' +
+            '<span class="badge b-id">' + esc(a.articleId || 'No ID') + '</span>' + statusBadge +
+            '<span style="font-size:11px;color:var(--muted);">' + esc(a.wordCount || 0) + ' words · ' + esc(a.imageCount || 0) + ' imgs · ' + esc(a.tableCount || 0) + ' tables</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="reader-actions">' +
+          '<button class="btn" id="btn-props">' + (showProps ? 'Hide Properties' : 'Properties') + '</button>' +
+          '<button class="btn" id="btn-copy-txt">Copy Text</button>' +
+          '<button class="btn" id="btn-copy-html">Copy HTML</button>' +
+          (a.articleUrl ? '<a class="btn primary" href="' + esc(a.articleUrl) + '" target="_blank" rel="noopener">Open in eGain &#8599;</a>' : '') +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+    propsHtml +
+    '<div class="reader-bar">' +
+      '<div class="vtabs">' +
+        '<button class="vtab ' + (viewMode === 'rendered' ? 'active' : '') + '" data-v="rendered">Rendered</button>' +
+        '<button class="vtab ' + (viewMode === 'text' ? 'active' : '') + '" data-v="text">Plain Text</button>' +
+        '<button class="vtab ' + (viewMode === 'html' ? 'active' : '') + '" data-v="html">Raw HTML</button>' +
+      '</div>' +
+      '<span style="font-size:11px;color:var(--muted);">Modified: ' + esc(a.lastModifiedOn || '-') + ' by ' + esc(a.lastModifiedBy || '-') + '</span>' +
+    '</div>' +
+    '<div class="reader-body">' + bodyHtml + '</div>';
+
+  pane.querySelector('#btn-props').onclick = () => { showProps = !showProps; renderReader(a); };
+  pane.querySelector('#btn-copy-txt').onclick = (e) => copyText(a.bodyText, e.target);
+  pane.querySelector('#btn-copy-html').onclick = (e) => copyText(a.bodyHtml, e.target);
+  pane.querySelectorAll('.vtab').forEach(b => {
+    b.onclick = () => { viewMode = b.getAttribute('data-v'); renderReader(a); };
+  });
+}
+
+document.getElementById('q').addEventListener('input', renderList);
+document.getElementById('chk-sub').addEventListener('change', () => { renderTree(); renderList(); });
+document.getElementById('chips').querySelectorAll('.chip').forEach(c => {
+  c.addEventListener('click', () => {
+    document.getElementById('chips').querySelectorAll('.chip').forEach(x => x.classList.remove('active'));
+    c.classList.add('active');
+    activeFilter = c.getAttribute('data-f');
+    renderList();
+  });
+});
+document.getElementById('btn-toggle-tree').addEventListener('click', (e) => {
+  if (collapsedFolders.size === 0) {
+    hasChildren.forEach(p => collapsedFolders.add(p));
+    e.target.textContent = 'Expand All';
+  } else {
+    collapsedFolders.clear();
+    e.target.textContent = 'Collapse All';
+  }
+  renderTree();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  const items = getFilteredArticles();
+  const idx = items.findIndex(a => artKeyOf(a) === selectedArticleKey);
+  if (idx === -1) return;
+  const next = e.key === 'ArrowDown' ? Math.min(items.length - 1, idx + 1) : Math.max(0, idx - 1);
+  if (next !== idx) { e.preventDefault(); selectedArticleKey = artKeyOf(items[next]); renderList(); }
+});
+
+renderTopRight();
+renderTree();
+renderList();
 </script>
 </body>
 </html>`;
