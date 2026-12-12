@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '3.3.1';
+  const VERSION = '3.3.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1915,7 +1915,6 @@ render();
     ui.actLog.appendChild(row);
     ui.actLog.scrollTop = ui.actLog.scrollHeight;
     actionState.logEntries.push({ time: new Date().toISOString(), status: icon, text });
-    if (ui.actExportLog) ui.actExportLog.style.display = 'inline-flex';
   }
 
   const actionState = {
@@ -1958,6 +1957,7 @@ render();
     ui.actPause.textContent = state.paused ? 'Resume' : 'Pause';
     ui.actStop.disabled = !busy;
     ui.actStop.style.opacity = busy ? '1' : '0.45';
+    if (ui.actExportLog) ui.actExportLog.style.display = (!busy && actionState.logEntries.length > 0) ? 'inline-flex' : 'none';
   }
 
   async function openArticleForAction(rowMeta) {
@@ -2508,7 +2508,6 @@ render();
     ui.upLog.appendChild(row);
     ui.upLog.scrollTop = ui.upLog.scrollHeight;
     uploadState.logEntries.push({ time: new Date().toISOString(), status: icon, text });
-    if (ui.upExportLog) ui.upExportLog.style.display = 'inline-flex';
   }
 
   function setUploadStatus(msg, tone = 'info') {
@@ -2541,6 +2540,7 @@ render();
     ui.upPause.textContent = state.paused ? 'Resume' : 'Pause';
     ui.upStop.disabled = !busy;
     ui.upStop.style.opacity = busy ? '1' : '0.45';
+    if (ui.upExportLog) ui.upExportLog.style.display = (!busy && uploadState.logEntries.length > 0) ? 'inline-flex' : 'none';
   }
 
   function findSaveButton() {
@@ -3081,12 +3081,7 @@ render();
     ui.sEmpty.textContent = String(state.stats.emptyArticles);
     const pct = state.stats.foldersTotal > 0 ? Math.round((state.stats.foldersDone / state.stats.foldersTotal) * 100) : 0;
     ui.bar.style.width = `${pct}%`;
-    if (state.articles.length > 0) {
-      ui.exports.style.display = 'flex';
-      if (!state.running && ui.paneOverview.style.display !== 'none') {
-        ui.body.scrollTop = ui.body.scrollHeight;
-      }
-    }
+    ui.exports.style.display = (!state.running && state.articles.length > 0) ? 'flex' : 'none';
   }
 
   function updateButtons() {
@@ -3102,11 +3097,10 @@ render();
     ui.btnPause.textContent = state.paused ? 'Resume' : 'Pause';
     ui.btnStop.disabled = !state.running;
     ui.btnStop.style.opacity = state.running ? '1' : '0.45';
-    if (state.articles.length > 0) {
-      ui.exports.style.display = 'flex';
-      if (!state.running && ui.paneOverview.style.display !== 'none') {
-        ui.body.scrollTop = ui.body.scrollHeight;
-      }
+    const showExports = !state.running && state.articles.length > 0;
+    ui.exports.style.display = showExports ? 'flex' : 'none';
+    if (showExports && ui.paneOverview.style.display !== 'none') {
+      ui.body.scrollTop = ui.body.scrollHeight;
     }
   }
 
