@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '4.1.4';
+  const VERSION = '4.1.5';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4885,11 +4885,31 @@ renderList();
               const prevUrlId = parseArticleIdFromUrl();
               newArtBtn.click();
               await sleep(350);
-              // Handle optional Article Type / Template picker dialog
-              const typeModal = Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content')).find(isElVisible);
-              if (typeModal) {
-                const okBtn = findVisibleButton('Done', typeModal) || findVisibleButton('Next', typeModal) || findVisibleButton('Create', typeModal) || findVisibleButton('OK', typeModal);
-                if (okBtn) { okBtn.click(); await sleep(350); }
+              // Wait for eGain's "New Article" modal (Title*, Type, Template, Folder Path*, Done)
+              const newArtModal = await waitFor(
+                () => Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i]')).find((m) => isElVisible(m) && !panel.contains(m)),
+                4000,
+                70
+              );
+              if (newArtModal) {
+                // Fill required Title* input inside the New Article modal (enables Done button!)
+                const titleInput = await waitFor(() => {
+                  const inps = Array.from(newArtModal.querySelectorAll('input[type="text"], input:not([type])'));
+                  return inps.find((inp) => isElVisible(inp) && !inp.disabled && !inp.readOnly && inp.getAttribute('role') !== 'combobox');
+                }, 4000, 70);
+                if (titleInput) {
+                  setReactInputValue(titleInput, title);
+                  await sleep(200);
+                }
+                // Wait for Done button to become enabled and click it
+                const doneBtn = await waitFor(() => {
+                  const b = findVisibleButton('Done', newArtModal) || findVisibleButton('Create', newArtModal) || findVisibleButton('Next', newArtModal) || findVisibleButton('OK', newArtModal);
+                  return (b && !b.disabled) ? b : null;
+                }, 4000, 70);
+                if (!doneBtn) throw new Error(`Done button stayed disabled in New Article modal for "${title}"`);
+                doneBtn.click();
+                await waitFor(() => !isElVisible(newArtModal), 8000, 80);
+                await sleep(350);
               }
               // Wait for new article editor to mount
               await waitFor(() => {
@@ -4899,7 +4919,7 @@ renderList();
                 return (curId !== prevUrlId || hasSave) && hasEditor;
               }, 12000, 100);
               await sleep(350);
-              await setArticleTitle(title);
+              if (!newArtModal) await setArticleTitle(title);
             }
 
             await setEditorBodyHtml(bodyHtml);
