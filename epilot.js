@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '3.5.1';
+  const VERSION = '3.5.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3027,7 +3027,7 @@ renderList();
             .join(';');
           if (!val) continue;
         } else if (name === 'class') {
-          val = val.trim().split(/\s+/).filter(Boolean).sort().join(' ');
+          val = val.trim().split(/\s+/).filter((c) => c && !c.toLowerCase().startsWith('cke_')).sort().join(' ');
           if (!val) continue;
         }
         kept.push([name, val]);
@@ -3038,10 +3038,12 @@ renderList();
     };
     for (const ch of tmp.children) walk(ch);
     return (tmp.innerHTML || '')
+      .replace(/[\u200b\u200c\u200d\ufeff]/g, '')
       .replace(/\r\n/g, '\n')
       .replace(/\u00a0/g, '&nbsp;')
       .replace(/>\s+</g, '><')
       .replace(/\s+/g, ' ')
+      .replace(/(?:<p>(?:&nbsp;|<br\s*\/?>|\s)*<\/p>|<br\s*\/?>)+$/gi, '')
       .trim();
   }
 
