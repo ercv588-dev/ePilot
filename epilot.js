@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '4.1.2';
+  const VERSION = '4.1.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2274,13 +2274,6 @@ renderList();
             <span>Skip existing articles (uncheck to update body)</span>
           </label>
           <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;padding-top:5px;border-top:1px solid rgba(148,163,184,0.12);">
-            <span style="color:#94a3b8;">Article Title</span>
-            <select id="egs-imp-title-src">
-              <option value="filename" selected>Filename (without .htm)</option>
-              <option value="html">&lt;title&gt; / &lt;h1&gt; (fallback filename)</option>
-            </select>
-          </label>
-          <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
             <span style="color:#94a3b8;">After create</span>
             <select id="egs-imp-mode">
               <option value="checkin" selected>Save &amp; Check-In</option>
@@ -2409,7 +2402,6 @@ renderList();
     impContinue: panel.querySelector('#egs-imp-continue'),
     impIncludeRoot: panel.querySelector('#egs-imp-include-root'),
     impSkipExisting: panel.querySelector('#egs-imp-skip-existing'),
-    impTitleSrc: panel.querySelector('#egs-imp-title-src'),
     impMode: panel.querySelector('#egs-imp-mode'),
     impStart: panel.querySelector('#egs-imp-start'),
     impReset: panel.querySelector('#egs-imp-reset'),
@@ -4737,7 +4729,7 @@ renderList();
 
     const includeRoot = ui.impIncludeRoot.checked;
     const skipExisting = ui.impSkipExisting.checked;
-    const titleSrc = ui.impTitleSrc.value;
+    const titleSrc = 'filename';
     const postMode = ui.impMode.value;
     const postLabel = postMode === 'publish' ? 'Save & Publish' : postMode === 'save' ? 'Save Only (Checked Out)' : 'Save & Check-In';
     const destPath = destTr ? (computeFolderPath(destTr) || getFolderInfo(destTr).name) : '';
