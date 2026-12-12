@@ -11,11 +11,12 @@
 (function () {
   'use strict';
 
-  const VERSION = '4.3.5';
+  const VERSION = '5.0.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
   const PANEL_ID = 'egain-kb-scanner-panel';
+  const MEDIA_SERVER_LANDING_URL = 'https://apps.egain.services/media-server/web/v2/landing?tenantId=TMPROD67434354&region=NA&domain=vertiv.egain.cloud';
 
   // Always replace any older panel version on click so upgrading bookmarklets takes effect immediately
   const existing = document.getElementById(PANEL_ID);
@@ -26,6 +27,322 @@
       }
     } catch (_) {}
     existing.remove();
+  }
+
+  // ---------- Media Server Bridge Mode (auto-activates on apps.egain.services / Media Server) ----------
+  const isMediaServerHost = /apps\.egain\.services$/i.test(location.hostname) || location.pathname.includes('/media-server');
+  if (isMediaServerHost) {
+    const getMediaServerSession = () => {
+      let token = sessionStorage.getItem('eg_token') || '';
+      if (!token) {
+        for (let i = 0; i < sessionStorage.length; i++) {
+          const k = sessionStorage.key(i);
+          if (k && /accesstoken/i.test(k)) {
+            try {
+              const obj = JSON.parse(sessionStorage.getItem(k) || '{}');
+              if (obj && obj.secret) { token = obj.secret; break; }
+            } catch (_) {}
+          }
+        }
+      }
+      const tenantId = sessionStorage.getItem('eg_tenantId') || 'TMPROD67434354';
+      const deptId = sessionStorage.getItem('eg_selectedDepartment') || '999';
+      let serviceHost = (sessionStorage.getItem('eg_serviceHost') || 'https://napsapps.egain.services').replace(/\/+$/, '');
+      if (!/^https?:\/\//i.test(serviceHost)) serviceHost = `https://${serviceHost}`;
+      return { token, tenantId, deptId, serviceHost };
+    };
+
+    const inferMediaKind = (name, mime) => {
+      const n = String(name || '').toLowerCase();
+      const m = String(mime || '').toLowerCase();
+      if (m.startsWith('image/') || /\.(png|jpe?g|gif|svg|webp|bmp|ico|tif|tiff)$/i.test(n)) return 'image';
+      if (m.includes('pdf') || /\.pdf$/i.test(n)) return 'pdf';
+      if (/\.(dwg|dxf|vsd|vsdx)$/i.test(n)) return 'dwg';
+      return 'file';
+    };
+
+    const inferFallbackMime = (name) => {
+      const n = String(name || '').toLowerCase();
+      if (n.endsWith('.pdf')) return 'application/pdf';
+      if (n.endsWith('.dwg')) return 'application/acad';
+      if (n.endsWith('.dxf')) return 'application/dxf';
+      if (n.endsWith('.png')) return 'image/png';
+      if (n.endsWith('.jpg') || n.endsWith('.jpeg')) return 'image/jpeg';
+      if (n.endsWith('.gif')) return 'image/gif';
+      if (n.endsWith('.svg')) return 'image/svg+xml';
+      if (n.endsWith('.webp')) return 'image/webp';
+      if (n.endsWith('.zip')) return 'application/zip';
+      return 'application/octet-stream';
+    };
+
+    const buildMediaAssetUrl = (asset, tenantId, serviceHost) => {
+      const kind = inferMediaKind(asset.name, asset.mimeType);
+      if (kind === 'image' && asset.location) {
+        return `${serviceHost}/media-server/public/inline/${tenantId}/${asset.location}`;
+      }
+      const mime = asset.mimeType || inferFallbackMime(asset.name);
+      return `${serviceHost}/media-server/v1/asset/${asset.assetId}?mimeType=${encodeURIComponent(mime)}&type=file&display=link`;
+    };
+
+    const msPanel = document.createElement('div');
+    msPanel.id = PANEL_ID;
+    msPanel.style.cssText = [
+      'position:fixed', 'top:16px', 'right:16px', 'width:370px', 'max-height:88vh',
+      'display:flex', 'flex-direction:column', 'background:#1e2433', 'color:#f1f5f9',
+      'border:1px solid rgba(148,163,184,0.22)', 'border-radius:14px',
+      'box-shadow:0 18px 48px rgba(0,0,0,0.52)', 'z-index:2147483647',
+      'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif',
+      'font-size:12.5px', 'overflow:hidden'
+    ].join(';');
+
+    msPanel.innerHTML = `
+      <div id="egs-ms-hdr" style="background:linear-gradient(135deg,#171c28 0%,#232b3e 100%);padding:10px 12px 10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none;border-bottom:1px solid rgba(148,163,184,0.14);">
+        <div style="font-weight:700;font-size:13px;display:flex;align-items:center;gap:7px;">
+          <span>🧭 ePilot</span>
+          <span style="font-size:10px;font-weight:600;background:rgba(99,102,241,0.22);color:#c7d2fe;border:1px solid rgba(129,140,248,0.32);padding:1.5px 7px;border-radius:999px;">v${VERSION}</span>
+          <span style="font-size:10px;font-weight:600;background:rgba(16,185,129,0.2);color:#6ee7b7;border:1px solid rgba(52,211,153,0.32);padding:1.5px 7px;border-radius:999px;">Media Server</span>
+        </div>
+        <div style="display:flex;gap:4px;">
+          <button id="egs-ms-close" style="width:26px;height:26px;border-radius:7px;background:transparent;border:none;color:#94a3b8;cursor:pointer;font-size:16px;line-height:1;">×</button>
+        </div>
+      </div>
+      <div style="padding:12px;display:flex;flex-direction:column;gap:9px;overflow-y:auto;">
+        <div style="font-size:11.5px;color:#cbd5e1;line-height:1.45;">
+          Enter the product's <b>Media Server folder name</b> (e.g. <code style="background:#171c28;padding:1px 5px;border-radius:4px;color:#a5b4fc;">cvrg_q33</code>). ePilot will fetch every image, PDF &amp; DWG inside it and copy the Media Map to your clipboard.
+        </div>
+        <div style="display:flex;gap:6px;">
+          <input id="egs-ms-folder" type="text" placeholder="Media Server folder name (e.g. cvrg_q33)" style="flex:1;background:#171c28;color:#f8fafc;border:1px solid rgba(148,163,184,0.28);border-radius:8px;padding:7px 10px;font-size:12px;outline:none;" />
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button id="egs-ms-fetch" style="flex:1;background:linear-gradient(180deg,#6366f1 0%,#4f46e5 100%);color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:600;cursor:pointer;">Fetch &amp; Copy Media Map</button>
+          <button id="egs-ms-dl" style="display:none;background:#2f3950;color:#e2e8f0;border:1px solid rgba(148,163,184,0.22);border-radius:8px;padding:8px 10px;font-size:11.5px;font-weight:600;cursor:pointer;">Save .json</button>
+        </div>
+        <div id="egs-ms-choices" style="display:none;flex-direction:column;gap:5px;background:#171c28;border:1px solid rgba(148,163,184,0.18);border-radius:9px;padding:8px;max-height:160px;overflow-y:auto;"></div>
+        <div id="egs-ms-status" style="font-size:11.5px;color:#94a3b8;line-height:1.45;background:#262e40;border:1px solid rgba(148,163,184,0.16);border-radius:9px;padding:8px 10px;">Ready. Type a folder name and click <b>Fetch &amp; Copy Media Map</b>.</div>
+      </div>
+    `;
+    document.body.appendChild(msPanel);
+
+    // Drag support for Media Server Bridge
+    const msHdr = msPanel.querySelector('#egs-ms-hdr');
+    let mDrag = false, mdx = 0, mdy = 0;
+    msHdr.addEventListener('mousedown', (e) => {
+      if (e.target.tagName === 'BUTTON') return;
+      mDrag = true;
+      const r = msPanel.getBoundingClientRect();
+      mdx = e.clientX - r.left;
+      mdy = e.clientY - r.top;
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!mDrag) return;
+      msPanel.style.left = `${Math.max(0, Math.min(window.innerWidth - 60, e.clientX - mdx))}px`;
+      msPanel.style.top = `${Math.max(0, Math.min(window.innerHeight - 40, e.clientY - mdy))}px`;
+      msPanel.style.right = 'auto';
+    });
+    window.addEventListener('mouseup', () => { mDrag = false; });
+
+    msPanel.querySelector('#egs-ms-close').addEventListener('click', () => msPanel.remove());
+    const msInput = msPanel.querySelector('#egs-ms-folder');
+    const msFetchBtn = msPanel.querySelector('#egs-ms-fetch');
+    const msDlBtn = msPanel.querySelector('#egs-ms-dl');
+    const msChoices = msPanel.querySelector('#egs-ms-choices');
+    const msStatus = msPanel.querySelector('#egs-ms-status');
+    let lastJsonStr = '';
+    let lastFolderLabel = 'media_map';
+
+    // Pre-fill folder name if user already clicked into a folder breadcrumb in Media Server
+    try {
+      const crumbs = Array.from(document.querySelectorAll('nav button, [class*="breadcrumb" i] button, [class*="breadcrumb" i] span'))
+        .map((el) => (el.textContent || '').trim())
+        .filter((t) => t && !/^(Home|\/|>)$/i.test(t));
+      if (crumbs.length) msInput.value = crumbs[crumbs.length - 1];
+    } catch (_) {}
+
+    const setMsStatus = (html, tone = 'info') => {
+      const styles = {
+        info: 'background:#262e40;color:#cbd5e1;border-color:rgba(148,163,184,0.16);',
+        ok: 'background:rgba(16,185,129,0.14);color:#6ee7b7;border-color:rgba(52,211,153,0.34);',
+        warn: 'background:rgba(245,158,11,0.14);color:#fde68a;border-color:rgba(251,191,36,0.34);',
+        err: 'background:rgba(244,63,94,0.14);color:#fda4af;border-color:rgba(251,113,133,0.34);',
+      };
+      msStatus.style.cssText = `font-size:11.5px;line-height:1.45;border:1px solid;border-radius:9px;padding:8px 10px;${styles[tone] || styles.info}`;
+      msStatus.innerHTML = html;
+    };
+
+    const apiGet = async (url, token) => {
+      const resp = await fetch(url, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      });
+      if (!resp.ok) throw new Error(`Media Server API ${resp.status}: ${resp.statusText}`);
+      return await resp.json();
+    };
+
+    const listAllAssetsInFolder = async (folderId, type, sess) => {
+      const all = [];
+      let lastKey = null;
+      for (let guard = 0; guard < 100; guard++) {
+        let url = `${sess.serviceHost}/media-server/v1/assets?departmentId=${encodeURIComponent(sess.deptId)}&type=${type}&assetId=${encodeURIComponent(folderId)}`;
+        if (lastKey) {
+          const lkStr = typeof lastKey === 'string' ? lastKey : JSON.stringify(lastKey);
+          url += `&lastEvaluatedKey=${encodeURIComponent(lkStr)}`;
+        }
+        const data = await apiGet(url, sess.token);
+        const batch = Array.isArray(data) ? data : (data.assets || data.items || data.data || []);
+        all.push(...batch);
+        lastKey = data && (data.lastEvaluatedKey || data.LastEvaluatedKey || null);
+        if (!lastKey || !batch.length) break;
+      }
+      return all;
+    };
+
+    const crawlFolderAndCopy = async (rootFolder, sess) => {
+      msChoices.style.display = 'none';
+      msFetchBtn.disabled = true;
+      msFetchBtn.style.opacity = '0.5';
+      try {
+        const filesMap = {};
+        const stats = { images: 0, pdfs: 0, dwgs: 0, other: 0, folders: 0 };
+        const queue = [{ id: rootFolder.assetId, subPath: '' }];
+        const visited = new Set();
+
+        while (queue.length) {
+          const cur = queue.shift();
+          if (visited.has(cur.id)) continue;
+          visited.add(cur.id);
+          stats.folders++;
+          setMsStatus(`Scanning <b>${rootFolder.name}${cur.subPath ? '/' + cur.subPath : ''}</b>... (${Object.keys(filesMap).length} files found)`, 'info');
+
+          const [subFolders, files] = await Promise.all([
+            listAllAssetsInFolder(cur.id, 'folder', sess),
+            listAllAssetsInFolder(cur.id, 'file', sess),
+          ]);
+
+          for (const sf of subFolders) {
+            if (sf && sf.assetId) {
+              queue.push({ id: sf.assetId, subPath: cur.subPath ? `${cur.subPath}/${sf.name}` : sf.name });
+            }
+          }
+          for (const f of files) {
+            if (!f || !f.name) continue;
+            const kind = inferMediaKind(f.name, f.mimeType);
+            if (kind === 'image') stats.images++;
+            else if (kind === 'pdf') stats.pdfs++;
+            else if (kind === 'dwg') stats.dwgs++;
+            else stats.other++;
+            const url = buildMediaAssetUrl(f, sess.tenantId, sess.serviceHost);
+            const key = f.name.trim().toLowerCase();
+            filesMap[key] = { name: f.name.trim(), url, kind, mimeType: f.mimeType || '', subfolder: cur.subPath };
+          }
+        }
+
+        const payload = {
+          __epilotMediaMap: true,
+          version: VERSION,
+          folderName: rootFolder.name,
+          folderId: rootFolder.assetId,
+          tenantId: sess.tenantId,
+          serviceHost: sess.serviceHost,
+          fetchedAt: new Date().toISOString(),
+          stats,
+          files: filesMap,
+        };
+        lastJsonStr = JSON.stringify(payload);
+        lastFolderLabel = rootFolder.name.replace(/[^a-z0-9_-]+/gi, '_');
+        msDlBtn.style.display = 'inline-block';
+
+        let copied = false;
+        try {
+          await navigator.clipboard.writeText(lastJsonStr);
+          copied = true;
+        } catch (_) {
+          try {
+            const ta = document.createElement('textarea');
+            ta.value = lastJsonStr;
+            ta.style.cssText = 'position:fixed;opacity:0;left:-9999px;';
+            document.body.appendChild(ta);
+            ta.select();
+            copied = document.execCommand('copy');
+            ta.remove();
+          } catch (__) {}
+        }
+
+        const total = Object.keys(filesMap).length;
+        setMsStatus(
+          `✅ <b>${rootFolder.name}</b>: ${total} file(s) (${stats.images} images · ${stats.pdfs} PDFs · ${stats.dwgs} DWGs${stats.other ? ` · ${stats.other} other` : ''})<br><br>` +
+          (copied
+            ? `📋 <b>Copied to clipboard!</b> Switch back to your eGain tab → <b>Media</b> tab → click <b>Paste Media Map</b>.`
+            : `Click <b>Save .json</b> above, then load it in eGain → <b>Media</b> tab → <b>Load .json</b>.`),
+          'ok'
+        );
+      } catch (err) {
+        setMsStatus(`⚠️ ${err.message || err}`, 'err');
+      } finally {
+        msFetchBtn.disabled = false;
+        msFetchBtn.style.opacity = '1';
+      }
+    };
+
+    msFetchBtn.addEventListener('click', async () => {
+      const q = (msInput.value || '').trim();
+      if (!q) {
+        setMsStatus('Please enter a Media Server folder name first (e.g. <b>cvrg_q33</b>).', 'warn');
+        msInput.focus();
+        return;
+      }
+      const sess = getMediaServerSession();
+      if (!sess.token) {
+        setMsStatus('⚠️ Media Server session token not found. Make sure you are signed into Media Server and refresh the page.', 'err');
+        return;
+      }
+      msChoices.style.display = 'none';
+      setMsStatus(`Searching Media Server for folder <b>${q}</b>...`, 'info');
+      try {
+        const searchUrl = `${sess.serviceHost}/media-server/v1/assets/search?q=${encodeURIComponent(q)}&departmentId=${encodeURIComponent(sess.deptId)}&type=folder`;
+        const data = await apiGet(searchUrl, sess.token);
+        const matches = Array.isArray(data) ? data : (data.assets || data.items || data.data || []);
+        if (!matches.length) {
+          setMsStatus(`⚠️ No folder found matching "<b>${q}</b>" in department ${sess.deptId}. Check the exact spelling in Media Server.`, 'warn');
+          return;
+        }
+        const exact = matches.find((m) => (m.name || '').trim().toLowerCase() === q.toLowerCase());
+        if (exact) {
+          await crawlFolderAndCopy(exact, sess);
+          return;
+        }
+        if (matches.length === 1) {
+          await crawlFolderAndCopy(matches[0], sess);
+          return;
+        }
+        msChoices.innerHTML = `<div style="font-size:11px;color:#94a3b8;font-weight:600;margin-bottom:2px;">Multiple folders matched — click one:</div>`;
+        for (const m of matches.slice(0, 15)) {
+          const btn = document.createElement('button');
+          btn.style.cssText = 'text-align:left;background:#262e40;color:#f1f5f9;border:1px solid rgba(148,163,184,0.2);border-radius:7px;padding:6px 9px;font-size:11.5px;cursor:pointer;';
+          btn.textContent = `📁 ${m.name}`;
+          btn.addEventListener('click', () => crawlFolderAndCopy(m, sess));
+          msChoices.appendChild(btn);
+        }
+        msChoices.style.display = 'flex';
+        setMsStatus(`Found ${matches.length} matching folders — pick the right one above.`, 'info');
+      } catch (err) {
+        setMsStatus(`⚠️ ${err.message || err}`, 'err');
+      }
+    });
+
+    msInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') msFetchBtn.click();
+    });
+
+    msDlBtn.addEventListener('click', () => {
+      if (!lastJsonStr) return;
+      const blob = new Blob([lastJsonStr], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `ePilot_MediaMap_${lastFolderLabel}.json`;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    });
+    return;
   }
   // Ensure Chrome/Edge/Firefox don't cap the PerformanceResourceTiming buffer at 250 entries during large scans
   try {
@@ -2066,11 +2383,12 @@ renderList();
       </div>
 
       <div style="display:flex;gap:2px;background:#171c28;padding:3px;border-radius:9px;border:1px solid rgba(148,163,184,0.12);">
-        <button id="egs-tab-overview" style="flex:1;border:none;border-radius:7px;padding:6px 2px;font-size:11px;font-weight:600;cursor:pointer;background:#2f3950;color:#f8fafc;box-shadow:0 1px 3px rgba(0,0,0,0.3);">Scan</button>
-        <button id="egs-tab-tree" style="flex:1;border:none;border-radius:7px;padding:6px 2px;font-size:11px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Tree</button>
-        <button id="egs-tab-actions" style="flex:1;border:none;border-radius:7px;padding:6px 2px;font-size:11px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Actions</button>
-        <button id="egs-tab-upload" style="flex:1;border:none;border-radius:7px;padding:6px 2px;font-size:11px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Update</button>
-        <button id="egs-tab-import" style="flex:1;border:none;border-radius:7px;padding:6px 2px;font-size:11px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Import</button>
+        <button id="egs-tab-overview" style="flex:1;border:none;border-radius:7px;padding:6px 1px;font-size:10.5px;font-weight:600;cursor:pointer;background:#2f3950;color:#f8fafc;box-shadow:0 1px 3px rgba(0,0,0,0.3);">Scan</button>
+        <button id="egs-tab-tree" style="flex:1;border:none;border-radius:7px;padding:6px 1px;font-size:10.5px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Tree</button>
+        <button id="egs-tab-actions" style="flex:1;border:none;border-radius:7px;padding:6px 1px;font-size:10.5px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Actions</button>
+        <button id="egs-tab-upload" style="flex:1;border:none;border-radius:7px;padding:6px 1px;font-size:10.5px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Update</button>
+        <button id="egs-tab-import" style="flex:1;border:none;border-radius:7px;padding:6px 1px;font-size:10.5px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Import</button>
+        <button id="egs-tab-media" style="flex:1;border:none;border-radius:7px;padding:6px 1px;font-size:10.5px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Media</button>
       </div>
 
       <div style="background:#171c28;height:4px;border-radius:999px;overflow:hidden;">
@@ -2285,6 +2603,10 @@ renderList();
             <input type="checkbox" id="egs-imp-auto-ctype" checked />
             <span>Auto-select Content Type per article</span>
           </label>
+          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
+            <input type="checkbox" id="egs-imp-auto-media" checked />
+            <span id="egs-imp-auto-media-lbl">Auto-link media (load Media Map in Media tab)</span>
+          </label>
           <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;padding-top:5px;border-top:1px solid rgba(148,163,184,0.12);">
             <span style="color:#94a3b8;">After create</span>
             <select id="egs-imp-mode">
@@ -2327,6 +2649,86 @@ renderList();
         </div>
         <button id="egs-imp-export-log" class="egs-btn egs-btn-soft" style="display:none;padding:6px 10px;font-size:11.5px;">${SVG.download}<span>Download Import Log (.csv)</span></button>
       </div>
+
+      <div id="egs-pane-media" style="display:none;flex-direction:column;gap:7px;">
+        <div class="egs-card" style="display:flex;flex-direction:column;gap:6px;font-size:11px;color:#cbd5e1;line-height:1.4;">
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;font-weight:700;">1. Load Media Server Folder</div>
+          <div style="display:flex;gap:5px;">
+            <button id="egs-med-open" class="egs-btn egs-btn-sky" style="flex:1;padding:6px 8px;font-size:11.5px;">Open Media Server</button>
+          </div>
+          <div style="font-size:10.5px;color:#94a3b8;">In the Media Server tab, click your <b>ePilot</b> bookmarklet, enter the folder name (e.g. <code style="color:#a5b4fc;">cvrg_q33</code>), and click <b>Fetch &amp; Copy Media Map</b>.</div>
+          <div style="display:flex;gap:5px;">
+            <button id="egs-med-paste" class="egs-btn egs-btn-soft" style="flex:1;padding:6px 8px;font-size:11.5px;">Paste Media Map</button>
+            <input type="file" id="egs-med-file" accept=".json" style="display:none;" />
+            <button id="egs-med-load" class="egs-btn egs-btn-soft" style="padding:6px 9px;font-size:11.5px;">Load .json</button>
+          </div>
+          <div id="egs-med-paste-box" style="display:none;flex-direction:column;gap:5px;margin-top:2px;">
+            <textarea id="egs-med-paste-ta" rows="3" placeholder="Paste the Media Map JSON here (Ctrl+V)..." style="width:100%;background:#171c28;color:#f1f5f9;border:1px solid rgba(148,163,184,0.28);border-radius:7px;padding:6px 8px;font-size:11px;resize:vertical;outline:none;"></textarea>
+            <button id="egs-med-paste-apply" class="egs-btn egs-btn-emerald" style="padding:5px 8px;font-size:11px;">Use Pasted Media Map</button>
+          </div>
+        </div>
+
+        <div id="egs-med-info" style="display:none;border-radius:9px;padding:7px 10px;font-size:11.5px;line-height:1.35;border:1px solid rgba(52,211,153,0.32);background:rgba(16,185,129,0.14);color:#6ee7b7;"></div>
+
+        <div class="egs-card" style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:#e2e8f0;">
+          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
+            <input type="checkbox" id="egs-med-subfolders" checked />
+            <span>Include all subfolders</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
+            <input type="checkbox" id="egs-med-imgs" checked />
+            <span>Link images (&lt;img&gt;)</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
+            <input type="checkbox" id="egs-med-files" checked />
+            <span>Link PDFs &amp; DWGs (&lt;a&gt; + auto class pdf / dwg)</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
+            <input type="checkbox" id="egs-med-skip-linked" checked />
+            <span>Skip already-linked Media Server URLs</span>
+          </label>
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;padding-top:5px;border-top:1px solid rgba(148,163,184,0.12);">
+            <span style="color:#94a3b8;">After link</span>
+            <select id="egs-med-mode">
+              <option value="checkin" selected>Save &amp; Check-In</option>
+              <option value="publish">Save &amp; Publish</option>
+              <option value="save">Save Only (Checked Out)</option>
+            </select>
+          </label>
+        </div>
+
+        <div style="display:flex;gap:6px;">
+          <button id="egs-med-start" disabled class="egs-btn egs-btn-primary" style="flex:1;opacity:0.45;">${SVG.apply}<span>Link Media to eGain</span></button>
+          <button id="egs-med-reset" class="egs-btn egs-btn-soft" style="display:none;" title="Clear stopped progress">Reset</button>
+          <button id="egs-med-pause" disabled class="egs-btn egs-btn-warn" style="opacity:0.45;">Pause</button>
+          <button id="egs-med-stop" disabled class="egs-btn egs-btn-danger" style="opacity:0.45;">Stop</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center;">
+          <div class="egs-card" style="padding:5px 4px;">
+            <div id="egs-m-upd" style="font-weight:700;font-size:13px;color:#6ee7b7;">0</div>
+            <div style="font-size:9.5px;color:#94a3b8;">Updated</div>
+          </div>
+          <div class="egs-card" style="padding:5px 4px;">
+            <div id="egs-m-lnk" style="font-weight:700;font-size:13px;color:#7dd3fc;">0</div>
+            <div style="font-size:9.5px;color:#94a3b8;">Linked</div>
+          </div>
+          <div class="egs-card" style="padding:5px 4px;">
+            <div id="egs-m-miss" style="font-weight:700;font-size:13px;color:#fbbf24;">0</div>
+            <div style="font-size:9.5px;color:#94a3b8;">Missing</div>
+          </div>
+          <div class="egs-card" style="padding:5px 4px;">
+            <div id="egs-m-err" style="font-weight:700;font-size:13px;color:#fda4af;">0</div>
+            <div style="font-size:9.5px;color:#94a3b8;">Errors</div>
+          </div>
+        </div>
+
+        <div id="egs-med-status" style="font-size:11.5px;color:#cbd5e1;line-height:1.4;">Load a Media Map above, select your target eGain folder, and click Link Media.</div>
+        <div id="egs-med-log" style="max-height:165px;overflow-y:auto;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:7px;background:#171c28;font-size:11px;display:flex;flex-direction:column;gap:4px;">
+          <div style="color:#64748b;text-align:center;padding:10px;">Media linking log will appear here.</div>
+        </div>
+        <button id="egs-med-export-log" class="egs-btn egs-btn-soft" style="display:none;padding:6px 10px;font-size:11.5px;">${SVG.download}<span>Download Media Log (.csv)</span></button>
+      </div>
     </div>
   `;
 
@@ -2367,11 +2769,13 @@ renderList();
     tabActions: panel.querySelector('#egs-tab-actions'),
     tabUpload: panel.querySelector('#egs-tab-upload'),
     tabImport: panel.querySelector('#egs-tab-import'),
+    tabMedia: panel.querySelector('#egs-tab-media'),
     paneOverview: panel.querySelector('#egs-pane-overview'),
     paneTree: panel.querySelector('#egs-pane-tree'),
     paneActions: panel.querySelector('#egs-pane-actions'),
     paneUpload: panel.querySelector('#egs-pane-upload'),
     paneImport: panel.querySelector('#egs-pane-import'),
+    paneMedia: panel.querySelector('#egs-pane-media'),
     treeList: panel.querySelector('#egs-tree-list'),
     treeCount: panel.querySelector('#egs-tree-count'),
     actSubfolders: panel.querySelector('#egs-act-subfolders'),
@@ -2415,6 +2819,8 @@ renderList();
     impIncludeRoot: panel.querySelector('#egs-imp-include-root'),
     impSkipExisting: panel.querySelector('#egs-imp-skip-existing'),
     impAutoCtype: panel.querySelector('#egs-imp-auto-ctype'),
+    impAutoMedia: panel.querySelector('#egs-imp-auto-media'),
+    impAutoMediaLbl: panel.querySelector('#egs-imp-auto-media-lbl'),
     impMode: panel.querySelector('#egs-imp-mode'),
     impStart: panel.querySelector('#egs-imp-start'),
     impReset: panel.querySelector('#egs-imp-reset'),
@@ -2427,12 +2833,36 @@ renderList();
     impStatus: panel.querySelector('#egs-imp-status'),
     impLog: panel.querySelector('#egs-imp-log'),
     impExportLog: panel.querySelector('#egs-imp-export-log'),
+    medOpen: panel.querySelector('#egs-med-open'),
+    medPaste: panel.querySelector('#egs-med-paste'),
+    medFile: panel.querySelector('#egs-med-file'),
+    medLoad: panel.querySelector('#egs-med-load'),
+    medPasteBox: panel.querySelector('#egs-med-paste-box'),
+    medPasteTa: panel.querySelector('#egs-med-paste-ta'),
+    medPasteApply: panel.querySelector('#egs-med-paste-apply'),
+    medInfo: panel.querySelector('#egs-med-info'),
+    medSubfolders: panel.querySelector('#egs-med-subfolders'),
+    medImgs: panel.querySelector('#egs-med-imgs'),
+    medFiles: panel.querySelector('#egs-med-files'),
+    medSkipLinked: panel.querySelector('#egs-med-skip-linked'),
+    medMode: panel.querySelector('#egs-med-mode'),
+    medStart: panel.querySelector('#egs-med-start'),
+    medReset: panel.querySelector('#egs-med-reset'),
+    medPause: panel.querySelector('#egs-med-pause'),
+    medStop: panel.querySelector('#egs-med-stop'),
+    mUpd: panel.querySelector('#egs-m-upd'),
+    mLnk: panel.querySelector('#egs-m-lnk'),
+    mMiss: panel.querySelector('#egs-m-miss'),
+    mErr: panel.querySelector('#egs-m-err'),
+    medStatus: panel.querySelector('#egs-med-status'),
+    medLog: panel.querySelector('#egs-med-log'),
+    medExportLog: panel.querySelector('#egs-med-export-log'),
   };
 
   let currentTab = 'overview';
   let activeRunTab = '';
   let activeRunStartedAt = 0;
-  const tabProgress = { overview: 0, actions: 0, upload: 0, import: 0 };
+  const tabProgress = { overview: 0, actions: 0, upload: 0, import: 0, media: 0 };
 
   function setTabProgress(tab, pct) {
     const clamped = Math.max(0, Math.min(100, Math.round(pct || 0)));
@@ -2448,6 +2878,7 @@ renderList();
       ['actions', ui.tabActions, 'Actions'],
       ['upload', ui.tabUpload, 'Update'],
       ['import', ui.tabImport, 'Import'],
+      ['media', ui.tabMedia, 'Media'],
     ];
     for (const [key, btn, base] of labels) {
       btn.textContent = activeRunTab === key ? `● ${base}` : base;
@@ -2477,6 +2908,7 @@ renderList();
       ['actions', ui.tabActions, ui.paneActions],
       ['upload', ui.tabUpload, ui.paneUpload],
       ['import', ui.tabImport, ui.paneImport],
+      ['media', ui.tabMedia, ui.paneMedia],
     ];
     for (const [key, btn, pane] of tabs) {
       const active = key === name;
@@ -5214,7 +5646,12 @@ renderList();
               await sleep(350);
             }
 
-            await setEditorBodyHtml(bodyHtml);
+            let finalBodyHtml = bodyHtml;
+            if (ui.impAutoMedia && ui.impAutoMedia.checked && mediaState.map) {
+              const medRes = rewriteHtmlWithMediaMap(bodyHtml, mediaState.map, { linkImgs: true, linkFiles: true, skipLinked: true });
+              if (medRes.changed) finalBodyHtml = medRes.html;
+            }
+            await setEditorBodyHtml(finalBodyHtml);
             let chosenCtype = '';
             if (!importState.capturedTemplate) {
               await pauseForUserTemplateAttributes();
@@ -5317,6 +5754,7 @@ renderList();
       updateActionButtons();
       updateUploadButtons();
       updateImportButtons();
+      updateMediaButtons();
     }
   }
 
@@ -5393,6 +5831,537 @@ renderList();
     setImportStatus('Stopping after current file...', 'info');
   });
 
+  // ---------- Media Server Linking (v5.0) ----------
+  const mediaState = {
+    map: null,
+    stoppedMidRun: false,
+    startedAt: 0,
+    folders: [],
+    resumeIndex: 0,
+    doneKeys: new Set(),
+    logEntries: [],
+    counts: { updated: 0, linked: 0, missing: 0, errors: 0 },
+  };
+
+  function setMediaStatus(msg, tone = 'info') {
+    ui.medStatus.textContent = msg;
+    const toneStyles = {
+      info: { bg: 'transparent', border: 'transparent', color: '#cbd5e1', pad: '0', fw: '500' },
+      done: { bg: 'rgba(16,185,129,0.14)', border: 'rgba(52,211,153,0.34)', color: '#6ee7b7', pad: '7px 10px', fw: '600' },
+      warn: { bg: 'rgba(245,158,11,0.14)', border: 'rgba(251,191,36,0.34)', color: '#fde68a', pad: '7px 10px', fw: '600' },
+      error: { bg: 'rgba(244,63,94,0.14)', border: 'rgba(251,113,133,0.34)', color: '#fda4af', pad: '7px 10px', fw: '600' },
+    };
+    const st = toneStyles[tone] || toneStyles.info;
+    ui.medStatus.style.background = st.bg;
+    ui.medStatus.style.border = `1px solid ${st.border}`;
+    ui.medStatus.style.borderRadius = '9px';
+    ui.medStatus.style.padding = st.pad;
+    ui.medStatus.style.color = st.color;
+    ui.medStatus.style.fontWeight = st.fw;
+  }
+
+  function updateMediaStatsUI() {
+    ui.mUpd.textContent = String(mediaState.counts.updated);
+    ui.mLnk.textContent = String(mediaState.counts.linked);
+    ui.mMiss.textContent = String(mediaState.counts.missing);
+    ui.mErr.textContent = String(mediaState.counts.errors);
+  }
+
+  function addMediaLog(icon, text, color = '#cbd5e1') {
+    const colorMap = { '#0369a1': '#7dd3fc', '#047857': '#6ee7b7', '#b91c1c': '#fda4af', '#6b7280': '#94a3b8', '#b45309': '#fbbf24' };
+    const fg = colorMap[color] || color;
+    mediaState.logEntries.push({ time: new Date().toLocaleTimeString(), icon, text });
+    const row = document.createElement('div');
+    row.style.cssText = `color:${fg};line-height:1.35;word-break:break-word;`;
+    row.textContent = `${icon} ${text}`;
+    ui.medLog.appendChild(row);
+    ui.medLog.scrollTop = ui.medLog.scrollHeight;
+  }
+
+  function updateMediaButtons() {
+    const hasMap = Boolean(mediaState.map && mediaState.map.files && Object.keys(mediaState.map.files).length > 0);
+    const canResume = mediaState.stoppedMidRun && mediaState.resumeIndex < mediaState.folders.length;
+    ui.medStart.disabled = state.running || !hasMap;
+    ui.medStart.style.opacity = (state.running || !hasMap) ? '0.45' : '1';
+    ui.medStart.innerHTML = canResume
+      ? `${SVG.play}<span>Resume Link (${mediaState.resumeIndex}/${mediaState.folders.length})</span>`
+      : `${SVG.apply}<span>Link Media to eGain</span>`;
+    ui.medReset.style.display = (!state.running && canResume) ? 'inline-flex' : 'none';
+    ui.medPause.disabled = !state.running;
+    ui.medPause.style.opacity = state.running ? '1' : '0.45';
+    ui.medPause.textContent = state.paused ? 'Resume' : 'Pause';
+    ui.medStop.disabled = !state.running;
+    ui.medStop.style.opacity = state.running ? '1' : '0.45';
+    ui.medExportLog.style.display = (!state.running && mediaState.logEntries.length > 0) ? 'inline-flex' : 'none';
+  }
+
+  function loadMediaMapFromText(rawText) {
+    const txt = String(rawText || '').trim();
+    if (!txt) {
+      setMediaStatus('Clipboard is empty. Open Media Server, click ePilot there, and click Fetch & Copy Media Map.', 'warn');
+      return false;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(txt);
+    } catch (_) {
+      setMediaStatus('Invalid Media Map JSON. Copy it using ePilot on the Media Server tab.', 'error');
+      return false;
+    }
+    if (!parsed || !parsed.__epilotMediaMap || !parsed.files || typeof parsed.files !== 'object') {
+      setMediaStatus('That JSON is not an ePilot Media Map. Fetch & Copy it from the Media Server tab.', 'error');
+      return false;
+    }
+    // Build normalized lookup index alongside exact lowercase keys
+    const normIndex = {};
+    for (const [k, v] of Object.entries(parsed.files)) {
+      const lk = k.toLowerCase();
+      normIndex[lk] = v;
+      const alt = lk.replace(/[\s%20]+/g, '_');
+      if (!normIndex[alt]) normIndex[alt] = v;
+      const alt2 = lk.replace(/_/g, ' ');
+      if (!normIndex[alt2]) normIndex[alt2] = v;
+    }
+    parsed._normIndex = normIndex;
+    mediaState.map = parsed;
+    mediaState.stoppedMidRun = false;
+    mediaState.resumeIndex = 0;
+    mediaState.doneKeys = new Set();
+
+    const s = parsed.stats || {};
+    const total = Object.keys(parsed.files).length;
+    ui.medInfo.style.display = 'block';
+    ui.medInfo.innerHTML = `<div style="font-weight:700;">&#9989; Media Server: ${escapeHtml(parsed.folderName || 'Loaded')}</div>` +
+      `<div style="font-size:11px;margin-top:2px;opacity:0.92;">${total} file(s) ready — ${s.images || 0} images · ${s.pdfs || 0} PDFs · ${s.dwgs || 0} DWGs${s.other ? ` · ${s.other} other` : ''}</div>`;
+    if (ui.impAutoMediaLbl) {
+      ui.impAutoMediaLbl.innerHTML = `Auto-link media (<b style="color:#6ee7b7;">${escapeHtml(parsed.folderName || 'Loaded')}</b> · ${total} files)`;
+    }
+    ui.medPasteBox.style.display = 'none';
+    setMediaStatus(`Media Map "${parsed.folderName}" loaded! Select your target eGain folder and click Link Media to eGain.`, 'done');
+    updateMediaButtons();
+    return true;
+  }
+
+  function extractMediaBasename(rawUrl) {
+    if (!rawUrl) return '';
+    let s = String(rawUrl).trim();
+    if (!s || /^(data:|mailto:|javascript:|tel:|#)/i.test(s)) return '';
+    s = s.split('#')[0].split('?')[0];
+    try { s = decodeURIComponent(s); } catch (_) {}
+    const parts = s.replace(/\\/g, '/').split('/').filter(Boolean);
+    return parts.length ? parts[parts.length - 1] : '';
+  }
+
+  function lookupMediaFile(mediaMap, rawUrl) {
+    const base = extractMediaBasename(rawUrl);
+    if (!base || !mediaMap) return null;
+    const lk = base.toLowerCase();
+    const idx = mediaMap._normIndex || mediaMap.files || {};
+    return idx[lk] || idx[lk.replace(/\s+/g, '_')] || idx[lk.replace(/_/g, ' ')] || null;
+  }
+
+  function rewriteHtmlWithMediaMap(html, mediaMap, opts = {}) {
+    const { linkImgs = true, linkFiles = true, skipLinked = true } = opts;
+    if (!html || !mediaMap) return { html, changed: false, linkedCount: 0, classesAdded: 0, missingFiles: [] };
+
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    let linkedCount = 0;
+    let classesAdded = 0;
+    const missingFiles = [];
+
+    if (linkImgs) {
+      const imgs = Array.from(container.querySelectorAll('img'));
+      for (const img of imgs) {
+        const rawSrc = img.getAttribute('src') || img.getAttribute('data-cke-saved-src') || '';
+        if (!rawSrc || /^data:/i.test(rawSrc)) continue;
+        const alreadyMedia = /egain\.services\/media-server\//i.test(rawSrc);
+        if (alreadyMedia && skipLinked) continue;
+        const hit = lookupMediaFile(mediaMap, rawSrc);
+        if (hit && hit.url) {
+          if (img.getAttribute('src') !== hit.url || img.getAttribute('data-cke-saved-src') !== hit.url) {
+            img.setAttribute('src', hit.url);
+            img.setAttribute('data-cke-saved-src', hit.url);
+            linkedCount++;
+          }
+        } else if (!alreadyMedia && !/^https?:\/\//i.test(rawSrc)) {
+          const base = extractMediaBasename(rawSrc);
+          if (base) missingFiles.push(base);
+        }
+      }
+    }
+
+    if (linkFiles) {
+      const links = Array.from(container.querySelectorAll('a[href]'));
+      for (const a of links) {
+        const rawHref = a.getAttribute('href') || a.getAttribute('data-cke-saved-href') || '';
+        if (!rawHref || /^(#|mailto:|javascript:|tel:)/i.test(rawHref)) continue;
+        const alreadyMedia = /egain\.services\/media-server\//i.test(rawHref);
+        const isPdfUrl = /\.pdf(\?|#|$)/i.test(rawHref) || /mimeType=application(%2F|\/)pdf/i.test(rawHref);
+        const isDwgUrl = /\.(dwg|dxf)(\?|#|$)/i.test(rawHref) || /\/dwg\//i.test(rawHref);
+        const isMediaPath = isPdfUrl || isDwgUrl || /\/(media|pdf|dwg|graphic|schematic)\//i.test(rawHref) || /\.(zip|docx?|xlsx?|pptx?|mp4|png|jpe?g|gif|svg|webp)(\?|#|$)/i.test(rawHref);
+
+        if (alreadyMedia) {
+          if (isPdfUrl && !a.classList.contains('pdf')) { a.classList.add('pdf'); classesAdded++; }
+          if (isDwgUrl && !a.classList.contains('dwg')) { a.classList.add('dwg'); classesAdded++; }
+          if (skipLinked) continue;
+        }
+        if (!isMediaPath) continue;
+
+        const hit = lookupMediaFile(mediaMap, rawHref);
+        if (hit && hit.url) {
+          if (a.getAttribute('href') !== hit.url || a.getAttribute('data-cke-saved-href') !== hit.url) {
+            a.setAttribute('href', hit.url);
+            a.setAttribute('data-cke-saved-href', hit.url);
+            linkedCount++;
+          }
+          if ((hit.kind === 'pdf' || isPdfUrl) && !a.classList.contains('pdf')) {
+            a.classList.add('pdf');
+            classesAdded++;
+          }
+          if ((hit.kind === 'dwg' || isDwgUrl || (/dwg|schematic/i.test(hit.subfolder || '') && hit.kind !== 'pdf' && hit.kind !== 'image')) && !a.classList.contains('dwg')) {
+            a.classList.add('dwg');
+            classesAdded++;
+          }
+        } else if (!alreadyMedia && !/^https?:\/\//i.test(rawHref)) {
+          const base = extractMediaBasename(rawHref);
+          if (base) missingFiles.push(base);
+        }
+      }
+    }
+
+    return {
+      html: container.innerHTML,
+      changed: linkedCount > 0 || classesAdded > 0,
+      linkedCount,
+      classesAdded,
+      missingFiles: Array.from(new Set(missingFiles)),
+    };
+  }
+
+  function readOpenArticleBodyHtml() {
+    const iframe = document.querySelector('iframe.cke_wysiwyg_frame');
+    if (iframe && iframe.contentDocument && iframe.contentDocument.body) {
+      return (iframe.contentDocument.body.innerHTML || '').trim();
+    }
+    const sourceArea = document.querySelector('textarea.cke_source');
+    if (sourceArea) return (sourceArea.value || '').trim();
+    return '';
+  }
+
+  async function runLinkMedia(resumeMode = false) {
+    if (state.running) return;
+    if (!mediaState.map || !mediaState.map.files) {
+      setMediaStatus('Load a Media Map first (Open Media Server → Fetch & Copy → Paste Media Map).', 'error');
+      return;
+    }
+    const canResume = resumeMode && mediaState.stoppedMidRun && mediaState.folders.length > 0 && mediaState.resumeIndex < mediaState.folders.length;
+    const rootTr = getSelectedFolderRow();
+    if (!canResume && !rootTr) {
+      setMediaStatus('Select a folder in eGain first.', 'error');
+      return;
+    }
+
+    const includeSub = ui.medSubfolders.checked;
+    const linkImgs = ui.medImgs.checked;
+    const linkFiles = ui.medFiles.checked;
+    const skipLinked = ui.medSkipLinked.checked;
+    const postMode = ui.medMode.value;
+    const rootPath = rootTr ? (computeFolderPath(rootTr) || getFolderInfo(rootTr).name) : '';
+
+    if (!canResume) {
+      mediaState.stoppedMidRun = false;
+      mediaState.startedAt = Date.now();
+      mediaState.folders = [];
+      mediaState.resumeIndex = 0;
+      mediaState.doneKeys = new Set();
+      mediaState.logEntries = [];
+      mediaState.counts = { updated: 0, linked: 0, missing: 0, errors: 0 };
+      updateMediaStatsUI();
+      setTabProgress('media', 0);
+      ui.medLog.innerHTML = '';
+      if (ui.medExportLog) ui.medExportLog.style.display = 'none';
+      setMediaStatus(`Preparing Media Linking (${mediaState.map.folderName})...`, 'info');
+    } else {
+      mediaState.stoppedMidRun = false;
+      setMediaStatus(`Resuming Media Linking from folder ${mediaState.resumeIndex + 1}/${mediaState.folders.length}...`, 'info');
+    }
+
+    state.running = true;
+    state.paused = false;
+    state.stopRequested = false;
+    activeRunTab = 'media';
+    activeRunStartedAt = canResume && mediaState.startedAt ? mediaState.startedAt : Date.now();
+    renderTabRunIndicators();
+    updateHeaderProgress();
+    updateButtons();
+    updateActionButtons();
+    updateUploadButtons();
+    updateImportButtons();
+    updateMediaButtons();
+
+    const c = mediaState.counts;
+
+    try {
+      const folders = canResume
+        ? mediaState.folders
+        : (includeSub
+            ? await expandSubtree(rootTr)
+            : [{
+                name: getFolderInfo(rootTr).name,
+                level: getFolderInfo(rootTr).level,
+                relativeDepth: 0,
+                path: rootPath,
+                folderId: getFolderInfo(rootTr).folderId || parseFolderIdFromUrl(),
+                isLeaf: getFolderInfo(rootTr).expandState === 'Leaf',
+                articleCount: 0,
+                status: 'pending',
+                currentArticle: '',
+              }]);
+      mediaState.folders = folders;
+      state.folders = folders;
+      state.stats.foldersTotal = folders.length;
+      if (!canResume) state.stats.foldersDone = 0;
+      renderLiveTree(true);
+
+      for (let fIdx = canResume ? mediaState.resumeIndex : 0; fIdx < folders.length; fIdx++) {
+        if (state.stopRequested) { mediaState.resumeIndex = fIdx; break; }
+        await waitWhilePaused();
+        if (state.stopRequested) { mediaState.resumeIndex = fIdx; break; }
+        const folder = folders[fIdx];
+        folder.status = 'scanning';
+        folder.currentArticle = '';
+        renderLiveTree(true);
+        setTabProgress('media', Math.round((fIdx / Math.max(1, folders.length)) * 100));
+        setMediaStatus(`Folder ${fIdx + 1}/${folders.length}: ${folder.name}`, 'info');
+
+        await selectFolderAndWait(folder);
+        if (isArticleListEmpty()) {
+          folder.status = 'done';
+          folder.currentArticle = '';
+          state.stats.foldersDone = fIdx + 1;
+          mediaState.resumeIndex = fIdx + 1;
+          renderLiveTree(false);
+          continue;
+        }
+
+        let pageNum = 1, totalPages = 1;
+        do {
+          if (state.stopRequested) break;
+          await waitWhilePaused();
+          if (state.stopRequested) break;
+          const pag = getPaginationInfo();
+          pageNum = pag.current;
+          totalPages = pag.total;
+
+          const pageTargets = getArticleRows()
+            .map((tr) => parseArticleRowMetadata(tr))
+            .filter((m) => m.title || m.articleId);
+          folder.articleTotal = pageNum === 1 ? pageTargets.length : (folder.articleTotal || 0) + pageTargets.length;
+          renderLiveTree(false);
+
+          for (let rIdx = 0; rIdx < pageTargets.length; rIdx++) {
+            if (state.stopRequested) break;
+            await waitWhilePaused();
+            if (state.stopRequested) break;
+            const target = pageTargets[rIdx];
+            const artKey = target.articleId || `${folder.folderId}::${target.title}`;
+            if (mediaState.doneKeys.has(artKey)) continue;
+
+            const findTargetRow = () => getArticleRows().find((tr) => {
+              const m = parseArticleRowMetadata(tr);
+              return (target.articleId && m.articleId === target.articleId) || m.title === target.title;
+            });
+            let liveTr = await waitFor(findTargetRow, 2500, 80);
+            if (!liveTr) {
+              const fRow = findLiveFolderRow(folder);
+              if (fRow) {
+                const clickTarget = fRow.querySelector('.listViewForTree .common-ellipses') || fRow.querySelector('td.listViewForTreeContainer') || fRow;
+                clickTarget.click();
+                await sleep(700);
+                await waitFor(() => getArticleRows().length > 0, 5000, 80);
+              }
+              liveTr = await waitFor(findTargetRow, 4000, 80);
+            }
+            if (!liveTr) {
+              c.errors++;
+              addMediaLog('⚠️', `Row not found: ${target.articleId || target.title}`, '#b91c1c');
+              continue;
+            }
+            const rowMeta = parseArticleRowMetadata(liveTr);
+            const label = rowMeta.articleId ? `${rowMeta.articleId} — ${rowMeta.title}` : rowMeta.title;
+            folder.currentArticle = `Linking: ${rowMeta.title}`;
+            renderLiveTree(false);
+            setMediaStatus(`Checking (${rIdx + 1}/${pageTargets.length}): ${rowMeta.title}`, 'info');
+
+            try {
+              const prevHtml = readOpenArticleBodyHtml();
+              await openArticleForAction(rowMeta);
+              await waitFor(() => {
+                const cur = readOpenArticleBodyHtml();
+                return cur.length > 0 && cur !== prevHtml;
+              }, 4000, 80);
+              await sleep(250);
+
+              const curHtml = readOpenArticleBodyHtml();
+              const res = rewriteHtmlWithMediaMap(curHtml, mediaState.map, { linkImgs, linkFiles, skipLinked });
+              if (res.missingFiles.length) c.missing += res.missingFiles.length;
+
+              if (!res.changed) {
+                mediaState.doneKeys.add(artKey);
+                folder.articleCount++;
+                if (res.missingFiles.length) {
+                  addMediaLog('⚠️', `Missing in Media Server (${res.missingFiles.join(', ')}): ${label}`, '#b45309');
+                } else {
+                  addMediaLog('⏭️', `No unlinked media: ${label}`, '#6b7280');
+                }
+              } else {
+                await ensureEditModeFor(postMode === 'publish' ? 'Publish' : 'Check-In');
+                // Re-read in edit mode so we don't drop any editor-only wrappers, then rewrite cleanly
+                const editHtml = readOpenArticleBodyHtml() || curHtml;
+                const editRes = rewriteHtmlWithMediaMap(editHtml, mediaState.map, { linkImgs, linkFiles, skipLinked });
+                await setEditorBodyHtml(editRes.html);
+                await performSave();
+
+                let postOk = true;
+                if (postMode === 'checkin') {
+                  let r = await performCheckIn();
+                  if (r === 'skipped') { await sleep(800); r = await performCheckIn(); }
+                  postOk = r === 'done';
+                } else if (postMode === 'publish') {
+                  let r = await performPublish();
+                  if (r === 'skipped') { await sleep(800); r = await performPublish(); }
+                  postOk = r === 'done';
+                }
+
+                if (postOk) {
+                  c.updated++;
+                  c.linked += editRes.linkedCount;
+                  folder.articleCount++;
+                  mediaState.doneKeys.add(artKey);
+                  const clsTag = editRes.classesAdded ? ` +${editRes.classesAdded} class` : '';
+                  const missTag = editRes.missingFiles.length ? ` (missing: ${editRes.missingFiles.join(', ')})` : '';
+                  addMediaLog('✅', `Linked ${editRes.linkedCount}${clsTag}: ${label}${missTag}`, editRes.missingFiles.length ? '#b45309' : '#047857');
+                } else {
+                  c.errors++;
+                  addMediaLog('⚠️', `Saved links, but ${postMode} failed: ${label}`, '#b91c1c');
+                }
+              }
+            } catch (err) {
+              c.errors++;
+              addMediaLog('⚠️', `Error on ${label}: ${err.message || err}`, '#b91c1c');
+            }
+            updateMediaStatsUI();
+            const frac = (fIdx + (rIdx + 1) / Math.max(1, pageTargets.length)) / Math.max(1, folders.length);
+            setTabProgress('media', Math.min(99, Math.round(frac * 100)));
+          }
+
+          if (pageNum < totalPages && !state.stopRequested) {
+            const nextPag = getPaginationInfo();
+            if (nextPag.nextBtn) {
+              const targetPage = pageNum + 1;
+              nextPag.nextBtn.click();
+              await waitFor(() => getPaginationInfo().current === targetPage, 8000);
+              await sleep(500);
+            } else break;
+          }
+        } while (pageNum < totalPages && !state.stopRequested);
+
+        if (state.stopRequested) {
+          folder.status = 'pending';
+          folder.currentArticle = '';
+          mediaState.resumeIndex = fIdx;
+          renderLiveTree(false);
+          break;
+        }
+        folder.status = 'done';
+        folder.currentArticle = '';
+        state.stats.foldersDone = fIdx + 1;
+        mediaState.resumeIndex = fIdx + 1;
+        renderLiveTree(false);
+      }
+
+      const elapsed = formatDuration(Date.now() - (mediaState.startedAt || Date.now()));
+      if (state.stopRequested && mediaState.resumeIndex < mediaState.folders.length) {
+        mediaState.stoppedMidRun = true;
+        setMediaStatus(`⏸ Stopped at folder ${mediaState.resumeIndex}/${mediaState.folders.length} · Updated: ${c.updated} · Linked: ${c.linked} · Missing: ${c.missing} · Errors: ${c.errors}`, 'warn');
+      } else {
+        mediaState.stoppedMidRun = false;
+        setTabProgress('media', 100);
+        const hasIssues = c.errors > 0 || c.missing > 0;
+        setMediaStatus(
+          `${hasIssues ? '⚠️' : '✅'} Done in ${elapsed}! Articles: ${c.updated} · Linked: ${c.linked} · Missing: ${c.missing} · Errors: ${c.errors}`,
+          hasIssues ? 'warn' : 'done'
+        );
+      }
+    } catch (err) {
+      setMediaStatus(`⚠️ Error: ${err.message || err}`, 'error');
+    } finally {
+      state.running = false;
+      state.paused = false;
+      activeRunTab = '';
+      renderTabRunIndicators();
+      updateHeaderProgress();
+      updateButtons();
+      updateActionButtons();
+      updateUploadButtons();
+      updateImportButtons();
+      updateMediaButtons();
+    }
+  }
+
+  ui.tabMedia.addEventListener('click', () => switchTab('media'));
+  ui.medOpen.addEventListener('click', () => {
+    window.open(MEDIA_SERVER_LANDING_URL, '_blank', 'noopener');
+  });
+  ui.medPaste.addEventListener('click', async () => {
+    try {
+      const txt = await navigator.clipboard.readText();
+      if (txt && loadMediaMapFromText(txt)) return;
+    } catch (_) {}
+    ui.medPasteBox.style.display = 'flex';
+    ui.medPasteTa.focus();
+  });
+  ui.medPasteApply.addEventListener('click', () => {
+    loadMediaMapFromText(ui.medPasteTa.value);
+  });
+  ui.medLoad.addEventListener('click', () => ui.medFile.click());
+  ui.medFile.addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    try {
+      const txt = await f.text();
+      loadMediaMapFromText(txt);
+    } catch (err) {
+      setMediaStatus(`⚠️ Failed to read file: ${err.message || err}`, 'error');
+    }
+    e.target.value = '';
+  });
+  ui.medStart.addEventListener('click', () => runLinkMedia(mediaState.stoppedMidRun));
+  ui.medExportLog.addEventListener('click', () => exportCsvLog(mediaState.logEntries, 'ePilot_Media_Log'));
+  ui.medReset.addEventListener('click', () => {
+    mediaState.stoppedMidRun = false;
+    mediaState.resumeIndex = 0;
+    mediaState.doneKeys = new Set();
+    mediaState.logEntries = [];
+    mediaState.counts = { updated: 0, linked: 0, missing: 0, errors: 0 };
+    updateMediaStatsUI();
+    ui.medLog.innerHTML = '<div style="color:#64748b;text-align:center;padding:10px;">Media linking log will appear here.</div>';
+    setMediaStatus('Progress cleared. Click Link Media to eGain to start fresh.', 'info');
+    setTabProgress('media', 0);
+    updateMediaButtons();
+  });
+  ui.medPause.addEventListener('click', () => {
+    state.paused = !state.paused;
+    updateMediaButtons();
+    setMediaStatus(state.paused ? 'Paused. Click Resume to continue.' : 'Resuming media linking...', 'info');
+  });
+  ui.medStop.addEventListener('click', () => {
+    state.stopRequested = true;
+    state.paused = false;
+    setMediaStatus('Stopping after current article...', 'info');
+  });
+
   // Expose API on window for debugging/testing if needed
-  window.__egainScanner = { state, uploadState, importState, runScan, runUploadApply, runImportFolder, parseXlsxBuffer, exportExcel, exportJSON, exportHTMLReport };
+  window.__egainScanner = { state, uploadState, importState, mediaState, runScan, runUploadApply, runImportFolder, runLinkMedia, parseXlsxBuffer, exportExcel, exportJSON, exportHTMLReport };
 })();
