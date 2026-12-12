@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '3.3';
+  const VERSION = '3.3.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1547,8 +1547,8 @@ render();
       #${PANEL_ID} button:not(:disabled):active{transform:translateY(0.5px);}
       #${PANEL_ID} .egs-icon-btn{width:26px;height:26px;border-radius:7px;background:transparent;border:none;color:#94a3b8;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}
       #${PANEL_ID} .egs-icon-btn:hover{background:rgba(148,163,184,0.14);color:#f8fafc;}
-      #${PANEL_ID} .egs-card{background:#262e40;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:9px 11px;}
-      #${PANEL_ID} .egs-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid transparent;line-height:1.1;}
+      #${PANEL_ID} .egs-card{background:#262e40;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:7px 10px;}
+      #${PANEL_ID} .egs-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid transparent;line-height:1.1;}
       #${PANEL_ID} .egs-btn-primary{background:linear-gradient(180deg,#6366f1 0%,#4f46e5 100%);color:#fff;box-shadow:0 2px 10px rgba(99,102,241,0.32);}
       #${PANEL_ID} .egs-btn-sky{background:linear-gradient(180deg,#0ea5e9 0%,#0284c7 100%);color:#fff;box-shadow:0 2px 8px rgba(14,165,233,0.28);}
       #${PANEL_ID} .egs-btn-emerald{background:linear-gradient(180deg,#10b981 0%,#059669 100%);color:#fff;box-shadow:0 2px 8px rgba(16,185,129,0.28);}
@@ -1579,7 +1579,7 @@ render();
       </div>
     </div>
     <div id="egs-toast" style="display:none;padding:6px 12px;font-size:11.5px;font-weight:600;text-align:center;flex-shrink:0;"></div>
-    <div id="egs-body" style="padding:10px 13px 12px;display:flex;flex-direction:column;gap:9px;overflow-y:auto;flex:1;min-height:0;">
+    <div id="egs-body" style="padding:8px 12px 10px;display:flex;flex-direction:column;gap:7px;overflow-y:auto;flex:1;min-height:0;">
       <div style="display:flex;gap:3px;background:#171c28;padding:3px;border-radius:9px;border:1px solid rgba(148,163,184,0.12);">
         <button id="egs-tab-overview" style="flex:1;border:none;border-radius:7px;padding:6px 4px;font-size:11.5px;font-weight:600;cursor:pointer;background:#2f3950;color:#f8fafc;box-shadow:0 1px 3px rgba(0,0,0,0.3);">Scan</button>
         <button id="egs-tab-tree" style="flex:1;border:none;border-radius:7px;padding:6px 4px;font-size:11.5px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Live Tree</button>
@@ -1591,13 +1591,13 @@ render();
         <div id="egs-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#6366f1,#38bdf8);transition:width 0.25s ease;"></div>
       </div>
 
-      <div id="egs-pane-overview" style="display:flex;flex-direction:column;gap:9px;">
+      <div id="egs-pane-overview" style="display:flex;flex-direction:column;gap:7px;">
       <div class="egs-card">
-        <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;margin-bottom:3px;">Selected Folder</div>
-        <div id="egs-selected" style="font-weight:600;color:#f1f5f9;word-break:break-word;line-height:1.35;">(Click a folder in eGain)</div>
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;margin-bottom:2px;">Selected Folder</div>
+        <div id="egs-selected" style="font-weight:600;color:#f1f5f9;word-break:break-word;line-height:1.3;">(Click a folder in eGain)</div>
       </div>
 
-      <div class="egs-card" style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:#e2e8f0;">
+      <div class="egs-card" style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:#e2e8f0;">
         <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
           <input type="checkbox" id="egs-opt-body" checked />
           <span>Include Article Body &amp; Properties</span>
@@ -1610,7 +1610,7 @@ render();
           <input type="checkbox" id="egs-opt-empty-folders" />
           <span>Include empty folders as rows</span>
         </label>
-        <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;padding-top:6px;border-top:1px solid rgba(148,163,184,0.12);">
+        <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;padding-top:5px;border-top:1px solid rgba(148,163,184,0.12);">
           <span style="color:#94a3b8;">Scan Speed</span>
           <select id="egs-opt-speed">
             <option value="fast">Fast (fast network)</option>
@@ -1627,38 +1627,38 @@ render();
         <button id="egs-stop" disabled class="egs-btn egs-btn-danger" style="opacity:0.45;">Stop</button>
       </div>
 
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;">
-        <div class="egs-card" style="padding:7px 4px;">
-          <div id="egs-s-folders" style="font-weight:700;font-size:13.5px;color:#f8fafc;">0/0</div>
-          <div style="font-size:10px;color:#94a3b8;margin-top:1px;">Folders</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center;">
+        <div class="egs-card" style="padding:5px 4px;">
+          <div id="egs-s-folders" style="font-weight:700;font-size:13px;color:#f8fafc;">0/0</div>
+          <div style="font-size:9.5px;color:#94a3b8;">Folders</div>
         </div>
-        <div class="egs-card" style="padding:7px 4px;">
-          <div id="egs-s-articles" style="font-weight:700;font-size:13.5px;color:#a5b4fc;">0</div>
-          <div style="font-size:10px;color:#94a3b8;margin-top:1px;">Articles</div>
+        <div class="egs-card" style="padding:5px 4px;">
+          <div id="egs-s-articles" style="font-weight:700;font-size:13px;color:#a5b4fc;">0</div>
+          <div style="font-size:9.5px;color:#94a3b8;">Articles</div>
         </div>
-        <div class="egs-card" style="padding:7px 4px;">
-          <div id="egs-s-locked" style="font-weight:700;font-size:13.5px;color:#fbbf24;">0</div>
-          <div style="font-size:10px;color:#94a3b8;margin-top:1px;">Locked</div>
+        <div class="egs-card" style="padding:5px 4px;">
+          <div id="egs-s-locked" style="font-weight:700;font-size:13px;color:#fbbf24;">0</div>
+          <div style="font-size:9.5px;color:#94a3b8;">Locked</div>
         </div>
-        <div class="egs-card" style="padding:7px 4px;">
-          <div id="egs-s-empty" style="font-weight:700;font-size:13.5px;color:#fda4af;">0</div>
-          <div style="font-size:10px;color:#94a3b8;margin-top:1px;">Empty</div>
+        <div class="egs-card" style="padding:5px 4px;">
+          <div id="egs-s-empty" style="font-weight:700;font-size:13px;color:#fda4af;">0</div>
+          <div style="font-size:9.5px;color:#94a3b8;">Empty</div>
         </div>
       </div>
 
-      <div id="egs-accuracy" style="display:none;border-radius:9px;padding:8px 10px;font-size:12px;border:1px solid rgba(52,211,153,0.32);background:rgba(16,185,129,0.14);color:#6ee7b7;"></div>
+      <div id="egs-accuracy" style="display:none;border-radius:8px;padding:6px 9px;font-size:11.5px;border:1px solid rgba(52,211,153,0.32);background:rgba(16,185,129,0.14);color:#6ee7b7;"></div>
 
-      <div id="egs-status" style="font-size:11.5px;color:#cbd5e1;min-height:24px;line-height:1.4;word-break:break-word;">
+      <div id="egs-status" style="font-size:11.5px;color:#cbd5e1;min-height:18px;line-height:1.35;word-break:break-word;">
         Select any folder in eGain and click <b style="color:#f8fafc;">Start Scan</b>.
       </div>
 
-      <div id="egs-exports" style="display:none;flex-direction:column;gap:6px;border-top:1px solid rgba(148,163,184,0.14);padding-top:9px;">
-        <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.04em;font-weight:600;color:#94a3b8;">Export Results</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-          <button id="egs-exp-xlsx" class="egs-btn egs-btn-emerald">${SVG.download}<span>Excel (.xlsx)</span></button>
-          <button id="egs-exp-html" class="egs-btn egs-btn-soft">HTML Report</button>
-          <button id="egs-exp-json" class="egs-btn egs-btn-soft">Full JSON</button>
-          <button id="egs-exp-md" class="egs-btn egs-btn-soft">Copy Markdown</button>
+      <div id="egs-exports" style="display:none;flex-direction:column;gap:5px;border-top:1px solid rgba(148,163,184,0.14);padding-top:7px;">
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.04em;font-weight:600;color:#94a3b8;">Export Results</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+          <button id="egs-exp-xlsx" class="egs-btn egs-btn-emerald" style="padding:6px 8px;font-size:11.5px;">${SVG.download}<span>Excel (.xlsx)</span></button>
+          <button id="egs-exp-html" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">HTML Report</button>
+          <button id="egs-exp-json" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">Full JSON</button>
+          <button id="egs-exp-md" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">Copy Markdown</button>
         </div>
       </div>
       </div>
@@ -3083,6 +3083,9 @@ render();
     ui.bar.style.width = `${pct}%`;
     if (state.articles.length > 0) {
       ui.exports.style.display = 'flex';
+      if (!state.running && ui.paneOverview.style.display !== 'none') {
+        ui.body.scrollTop = ui.body.scrollHeight;
+      }
     }
   }
 
@@ -3101,6 +3104,9 @@ render();
     ui.btnStop.style.opacity = state.running ? '1' : '0.45';
     if (state.articles.length > 0) {
       ui.exports.style.display = 'flex';
+      if (!state.running && ui.paneOverview.style.display !== 'none') {
+        ui.body.scrollTop = ui.body.scrollHeight;
+      }
     }
   }
 
