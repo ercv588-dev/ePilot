@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '3.2';
+  const VERSION = '3.2.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1698,17 +1698,14 @@ render();
         </div>
 
         <div style="display:flex;gap:6px;">
-          <button id="egs-up-preview" disabled style="background:#4f46e5;color:#fff;border:none;border-radius:7px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;opacity:0.5;" title="Dry run — check which articles would change without editing eGain">&#128269; Preview</button>
-          <button id="egs-up-apply" disabled style="flex:1;background:#2563eb;color:#fff;border:none;border-radius:7px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;opacity:0.5;">&#128640; Apply Excel to eGain</button>
-          <button id="egs-up-reset" style="display:none;background:#4b5563;color:#fff;border:none;border-radius:7px;padding:8px 9px;font-size:12px;font-weight:600;cursor:pointer;" title="Clear stopped progress">Reset</button>
-        </div>
-        <div style="display:flex;gap:6px;">
-          <button id="egs-up-pause" disabled style="flex:1;background:#f59e0b;color:#fff;border:none;border-radius:7px;padding:7px 8px;font-size:12px;font-weight:600;cursor:pointer;opacity:0.5;">Pause</button>
-          <button id="egs-up-stop" disabled style="flex:1;background:#dc2626;color:#fff;border:none;border-radius:7px;padding:7px 8px;font-size:12px;font-weight:600;cursor:pointer;opacity:0.5;">Stop</button>
+          <button id="egs-up-apply" disabled style="flex:1;background:#2563eb;color:#fff;border:none;border-radius:7px;padding:8px 8px;font-size:12px;font-weight:600;cursor:pointer;opacity:0.5;">&#128640; Apply Excel</button>
+          <button id="egs-up-reset" style="display:none;background:#4b5563;color:#fff;border:none;border-radius:7px;padding:8px 8px;font-size:12px;font-weight:600;cursor:pointer;" title="Clear stopped progress">Reset</button>
+          <button id="egs-up-pause" disabled style="background:#f59e0b;color:#fff;border:none;border-radius:7px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;opacity:0.5;">Pause</button>
+          <button id="egs-up-stop" disabled style="background:#dc2626;color:#fff;border:none;border-radius:7px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;opacity:0.5;">Stop</button>
         </div>
 
         <div id="egs-up-status" style="font-size:11.5px;color:#374151;line-height:1.35;">Choose an updated ePilot Excel (.xlsx) to apply edits back to eGain.</div>
-        <div id="egs-up-log" style="max-height:140px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px;padding:6px;background:#fafafa;font-size:11px;display:flex;flex-direction:column;gap:3px;">
+        <div id="egs-up-log" style="max-height:185px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px;padding:6px;background:#fafafa;font-size:11px;display:flex;flex-direction:column;gap:3px;">
           <div style="color:#9ca3af;text-align:center;padding:8px;">Update log will appear here.</div>
         </div>
         <button id="egs-up-export-log" style="display:none;background:#374151;color:#fff;border:none;border-radius:6px;padding:6px 10px;font-size:11.5px;font-weight:600;cursor:pointer;">&#128203; Download Update Log (.csv)</button>
@@ -1775,7 +1772,6 @@ render();
     upOnlyChanged: panel.querySelector('#egs-up-only-changed'),
     upUpdateTitle: panel.querySelector('#egs-up-update-title'),
     upMode: panel.querySelector('#egs-up-mode'),
-    upPreview: panel.querySelector('#egs-up-preview'),
     upApply: panel.querySelector('#egs-up-apply'),
     upReset: panel.querySelector('#egs-up-reset'),
     upPause: panel.querySelector('#egs-up-pause'),
@@ -2490,11 +2486,9 @@ render();
     const canResume = !busy && uploadState.stoppedMidRun && uploadState.resumeIndex < uploadState.folders.length;
     ui.upPick.disabled = busy;
     ui.upPick.style.opacity = busy ? '0.5' : '1';
-    ui.upPreview.disabled = busy || !hasFile;
-    ui.upPreview.style.opacity = (busy || !hasFile) ? '0.5' : '1';
     ui.upApply.disabled = busy || !hasFile;
     ui.upApply.style.opacity = (busy || !hasFile) ? '0.5' : '1';
-    ui.upApply.textContent = canResume ? 'Resume Update' : '🚀 Apply Excel to eGain';
+    ui.upApply.textContent = canResume ? 'Resume Update' : '🚀 Apply Excel';
     ui.upApply.style.background = canResume ? '#059669' : '#2563eb';
     ui.upReset.style.display = canResume ? 'inline-block' : 'none';
     ui.upPause.disabled = !busy;
@@ -3218,7 +3212,6 @@ render();
     }
     e.target.value = '';
   });
-  ui.upPreview.addEventListener('click', () => runUploadApply(false, true));
   ui.upApply.addEventListener('click', () => runUploadApply(uploadState.stoppedMidRun, false));
   ui.upExportLog.addEventListener('click', () => exportCsvLog(uploadState.logEntries, 'ePilot_Update_Log'));
   ui.actExportLog.addEventListener('click', () => exportCsvLog(actionState.logEntries, 'ePilot_Actions_Log'));
