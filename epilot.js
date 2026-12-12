@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '3.4';
+  const VERSION = '3.4.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -227,6 +227,8 @@
     folders: [],
     articles: [],
     errors: [],
+    editorCss: '',
+    editorLinks: [],
     stats: {
       foldersTotal: 0,
       foldersDone: 0,
@@ -511,6 +513,31 @@
     };
   }
 
+  function captureEditorStyles(doc) {
+    if (!doc) return;
+    try {
+      const links = [];
+      for (const lnk of Array.from(doc.querySelectorAll('link[rel="stylesheet"][href]'))) {
+        if (lnk.href && !links.includes(lnk.href)) links.push(lnk.href);
+      }
+      if (links.length && !state.editorLinks.length) state.editorLinks = links;
+      if (!state.editorCss) {
+        const parts = [];
+        for (const sheet of Array.from(doc.styleSheets || [])) {
+          try {
+            if (sheet.cssRules) {
+              for (const rule of Array.from(sheet.cssRules)) parts.push(rule.cssText);
+            }
+          } catch (_) {}
+        }
+        for (const st of Array.from(doc.querySelectorAll('style'))) {
+          if (st.textContent) parts.push(st.textContent);
+        }
+        if (parts.length) state.editorCss = parts.join('\n');
+      }
+    } catch (_) {}
+  }
+
   // ---------- Article Preview / Body Extraction ----------
   async function openAndExtractArticle(rowMeta) {
     const prevArticleId = parseArticleIdFromUrl();
@@ -592,6 +619,7 @@
     const iframe = document.querySelector('iframe.cke_wysiwyg_frame');
     if (iframe && iframe.contentDocument && iframe.contentDocument.body) {
       const doc = iframe.contentDocument;
+      captureEditorStyles(doc);
       const body = doc.body;
       editorMode = body.getAttribute('contenteditable') === 'true' ? 'draft-editor' : 'read-only-preview';
       bodyHtml = (body.innerHTML || '').trim();
@@ -1332,6 +1360,8 @@
   }
 
   function exportHTMLReport() {
+    const curFrame = document.querySelector('iframe.cke_wysiwyg_frame');
+    if (curFrame && curFrame.contentDocument) captureEditorStyles(curFrame.contentDocument);
     const acc = computeScanAccuracy();
     const dataJson = JSON.stringify({
       version: VERSION,
@@ -1340,6 +1370,8 @@
       exportedAt: new Date().toLocaleString(),
       stats: state.stats,
       accuracy: acc,
+      editorCss: state.editorCss || '',
+      editorLinks: state.editorLinks || [],
       folders: state.folders.map((f) => ({
         name: f.name,
         path: f.path,
@@ -1432,11 +1464,10 @@
   .props-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; padding: 12px 20px; background: var(--elev); border-bottom: 1px solid var(--border); font-size: 11.5px; flex-shrink: 0; }
   .props-grid b { color: var(--muted); font-weight: 600; display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 2px; }
   .reader-body { flex: 1; overflow-y: auto; padding: 18px 20px; min-height: 0; }
-  .paper { background: var(--paper); color: var(--paper-tx); border-radius: 10px; padding: 20px 24px; border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(0,0,0,0.12); overflow-x: auto; font-size: 13.5px; line-height: 1.55; }
-  .paper img { max-width: 100%; height: auto; }
-  .paper table { border-collapse: collapse; max-width: 100%; }
-  .paper td, .paper th { border: 1px solid #cbd5e1; padding: 6px 8px; }
-  pre.raw { background: var(--inset); color: var(--text); border: 1px solid var(--border); padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; margin: 0; }
+  .paper { background: var(--paper); color: var(--paper-tx); border-radius: 10px; border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(0,0,0,0.12); overflow: hidden; }
+  .paper-frame { width: 100%; min-height: 420px; border: none; display: block; background: #ffffff; }
+  pre.raw { background: var(--inset); color: var(--text); border: 1px solid var(--border); padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-size: 12px; line-height: 1.55; white-space: pre; tab-size: 2; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; margin: 0; }
+  pre.raw.wrap { white-space: pre-wrap; word-break: break-word; }
   .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--muted); text-align: center; padding: 24px; gap: 6px; }
   @media (max-width: 960px) { .workspace { grid-template-columns: 220px 250px 1fr; } }
   @media (max-width: 720px) { html, body { overflow: auto; } .workspace { grid-template-columns: 1fr; height: auto; } .pane { border-right: none; border-bottom: 1px solid var(--border); max-height: 45vh; } }
@@ -1649,6 +1680,68 @@ function copyText(str, btn, label) {
   }).catch(() => {});
 }
 
+function formatHtml(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '(empty)';
+  const voidTags = new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
+  const inlineTags = new Set(['a','abbr','b','bdi','bdo','cite','code','em','i','kbd','mark','q','s','small','span','strong','sub','sup','time','u','var']);
+  const tokens = s.replace(/>\s+</g, '><').match(/<!--[\s\S]*?-->|<\/?[a-zA-Z][^>]*>|[^<]+/g) || [];
+  let indent = 0;
+  const out = [];
+  const pad = (n) => '  '.repeat(Math.max(0, n));
+  for (let i = 0; i < tokens.length; i++) {
+    const tk = tokens[i];
+    if (tk.startsWith('<!--')) {
+      out.push(pad(indent) + tk);
+    } else if (tk.startsWith('</')) {
+      const tag = (tk.match(/^<\/([a-zA-Z0-9-]+)/) || [])[1]?.toLowerCase() || '';
+      if (inlineTags.has(tag) && out.length) {
+        out[out.length - 1] += tk;
+      } else {
+        indent = Math.max(0, indent - 1);
+        out.push(pad(indent) + tk);
+      }
+    } else if (tk.startsWith('<')) {
+      const tag = (tk.match(/^<([a-zA-Z0-9-]+)/) || [])[1]?.toLowerCase() || '';
+      const selfClose = tk.endsWith('/>') || voidTags.has(tag);
+      const next = tokens[i + 1] || '';
+      const next2 = tokens[i + 2] || '';
+      // Keep short leaf elements like <b>text</b> or <p>short</p> on one line
+      if (!selfClose && !next.startsWith('<') && next2.toLowerCase() === '</' + tag + '>' && next.trim().length <= 90) {
+        if (inlineTags.has(tag) && out.length) {
+          out[out.length - 1] += tk + next.trim() + next2;
+        } else {
+          out.push(pad(indent) + tk + next.trim() + next2);
+        }
+        i += 2;
+        continue;
+      }
+      if (inlineTags.has(tag) && out.length) {
+        out[out.length - 1] += tk;
+      } else {
+        out.push(pad(indent) + tk);
+        if (!selfClose) indent++;
+      }
+    } else {
+      const txt = tk.replace(/\s+/g, ' ').trim();
+      if (!txt) continue;
+      if (out.length && /<(a|b|em|i|span|strong|sub|sup|u|code|small)\b[^>]*>$/i.test(out[out.length - 1])) {
+        out[out.length - 1] += txt;
+      } else {
+        out.push(pad(indent) + txt);
+      }
+    }
+  }
+  return out.join('\n');
+}
+
+function buildArticleSrcdoc(bodyHtml) {
+  const linkTags = (REPORT.editorLinks || []).map(h => '<link rel="stylesheet" href="' + esc(h) + '" />').join('');
+  const baseCss = 'body{margin:0;padding:20px 24px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:13.5px;line-height:1.55;color:#111827;background:#fff;}img{max-width:100%;height:auto;}table{border-collapse:collapse;max-width:100%;margin:10px 0;}td,th{border:1px solid #cbd5e1;padding:6px 8px;vertical-align:top;}th{background:#f1f5f9;font-weight:600;}.note{background:#eff6ff;border-left:4px solid #2563eb;padding:10px 12px;margin:10px 0;border-radius:4px;}.warning{background:#fef2f2;border-left:4px solid #dc2626;padding:10px 12px;margin:10px 0;border-radius:4px;}.caution{background:#fffbeb;border-left:4px solid #d97706;padding:10px 12px;margin:10px 0;border-radius:4px;}.overview,.section{margin-bottom:14px;}.product_info2{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:10px 0;}.ref-modal{color:#2563eb;text-decoration:underline;cursor:pointer;}';
+  const captured = REPORT.editorCss ? '<style>' + REPORT.editorCss.replace(/<\/style/gi, '<\\/style') + '</style>' : '';
+  return '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>' + baseCss + '</style>' + linkTags + captured + '</head><body class="cke_editable cke_contents_ltr">' + (bodyHtml || '<em style="color:#64748b;">(Empty article body)</em>') + '</body></html>';
+}
+
 function renderReader(a) {
   const pane = document.getElementById('reader-pane');
   if (!a) {
@@ -1673,10 +1766,10 @@ function renderReader(a) {
   ) : '';
 
   const bodyHtml = viewMode === 'rendered'
-    ? '<div class="paper">' + (a.bodyHtml || '<em style="color:#64748b;">(Empty article body)</em>') + '</div>'
+    ? '<div class="paper"><iframe id="paper-frame" class="paper-frame"></iframe></div>'
     : viewMode === 'text'
-    ? '<pre class="raw">' + esc(a.bodyText || '(empty)') + '</pre>'
-    : '<pre class="raw">' + esc(a.bodyHtml || '(empty)') + '</pre>';
+    ? '<pre class="raw wrap">' + esc(a.bodyText || '(empty)') + '</pre>'
+    : '<pre class="raw">' + esc(formatHtml(a.bodyHtml)) + '</pre>';
 
   pane.innerHTML =
     '<div class="reader-head">' +
@@ -1706,6 +1799,19 @@ function renderReader(a) {
       '<span style="font-size:11px;color:var(--muted);">Modified: ' + esc(a.lastModifiedOn || '-') + ' by ' + esc(a.lastModifiedBy || '-') + '</span>' +
     '</div>' +
     '<div class="reader-body">' + bodyHtml + '</div>';
+
+  if (viewMode === 'rendered') {
+    const pf = pane.querySelector('#paper-frame');
+    if (pf) {
+      pf.onload = () => {
+        try {
+          const h = pf.contentDocument && pf.contentDocument.documentElement ? pf.contentDocument.documentElement.scrollHeight : 420;
+          pf.style.height = Math.max(420, h + 24) + 'px';
+        } catch (_) {}
+      };
+      pf.srcdoc = buildArticleSrcdoc(a.bodyHtml);
+    }
+  }
 
   pane.querySelector('#btn-props').onclick = () => { showProps = !showProps; renderReader(a); };
   pane.querySelector('#btn-copy-txt').onclick = (e) => copyText(a.bodyText, e.target);
