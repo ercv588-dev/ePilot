@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '4.2';
+  const VERSION = '4.2.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -839,6 +839,11 @@
                 .map((tr) => parseArticleRowMetadata(tr))
                 .filter((m) => m.title || m.articleId);
               folder.articleTotal = pageNum === 1 ? pageTargets.length : (folder.articleTotal || 0) + pageTargets.length;
+              if (!folder.treeArticles) folder.treeArticles = [];
+              for (const pt of pageTargets) {
+                const k = pt.articleId || pt.title;
+                if (!folder.treeArticles.some((x) => x.key === k)) folder.treeArticles.push({ key: k, title: pt.title || pt.articleId, status: 'pending' });
+              }
               renderLiveTree(false);
 
               for (let rIdx = 0; rIdx < pageTargets.length; rIdx++) {
@@ -858,7 +863,8 @@
                 if (!rowMeta.title && !rowMeta.articleId) continue;
                 folder.articleCount++;
                 folder.currentArticle = rowMeta.title;
-                renderLiveTree(false);
+                setTreeArticleStatus(folder, rowMeta.articleId || rowMeta.title, rowMeta.title, 'active');
+                renderLiveTree(true);
                 setStatus(
                   `Folder ${fIdx + 1}/${folders.length} (${folder.name}) · Article ${rIdx + 1}/${pageTargets.length}: ${rowMeta.title}`
                 );
@@ -903,7 +909,9 @@
                       await sleep(1200);
                       detail = await openAndExtractArticle(rowMeta);
                     }
+                    setTreeArticleStatus(folder, rowMeta.articleId || rowMeta.title, rowMeta.title, 'done');
                   } catch (err) {
+                    setTreeArticleStatus(folder, rowMeta.articleId || rowMeta.title, rowMeta.title, 'error');
                     state.errors.push({
                       folderPath: folder.path,
                       articleTitle: rowMeta.title,
@@ -3781,11 +3789,36 @@ renderList();
     }
   }
 
+  function setTreeArticleStatus(folder, key, title, status) {
+    if (!folder) return;
+    if (!folder.treeArticles) folder.treeArticles = [];
+    const k = String(key || title || '');
+    const hit = folder.treeArticles.find((a) => a.key === k);
+    if (hit) {
+      hit.status = status;
+      if (title) hit.title = title;
+    } else {
+      folder.treeArticles.push({ key: k, title: title || k, status });
+    }
+  }
+
   function renderLiveTree(autoScroll = false) {
-    ui.treeCount.textContent = `${state.stats.foldersDone}/${state.stats.foldersTotal} folders · ${state.stats.articlesDone} articles`;
-    ui.tabTree.textContent = state.stats.foldersTotal > 0 ? `Live Tree (${state.stats.foldersDone}/${state.stats.foldersTotal})` : 'Live Tree';
+    let doneArtCount = 0;
+    let totalArtCount = 0;
+    for (const f of state.folders) {
+      if (f.treeArticles && f.treeArticles.length) {
+        totalArtCount += f.treeArticles.length;
+        doneArtCount += f.treeArticles.filter((a) => a.status === 'done' || a.status === 'skipped' || a.status === 'error').length;
+      } else {
+        doneArtCount += f.articleCount || 0;
+        totalArtCount += f.articleTotal || f.articleCount || 0;
+      }
+    }
+    const artDisplay = totalArtCount > doneArtCount ? `${doneArtCount}/${totalArtCount}` : String(Math.max(doneArtCount, state.stats.articlesDone || 0));
+    ui.treeCount.textContent = `${state.stats.foldersDone}/${state.stats.foldersTotal} folders · ${artDisplay} articles`;
+    ui.tabTree.textContent = state.stats.foldersTotal > 0 ? `Tree (${state.stats.foldersDone}/${state.stats.foldersTotal})` : 'Tree';
     if (!state.folders.length) {
-      ui.treeList.innerHTML = '<div style="color:#64748b;padding:14px;text-align:center;">Start a scan, action, or update to watch live folder progress.</div>';
+      ui.treeList.innerHTML = '<div style="color:#64748b;padding:14px;text-align:center;">Start a scan, action, update, or import to watch live folder &amp; article progress.</div>';
       return;
     }
     ui.treeList.innerHTML = state.folders.map((f, i) => {
@@ -3795,31 +3828,66 @@ renderList();
       const bg = isActive ? 'rgba(99,102,241,0.16)' : 'transparent';
       const border = isActive ? '3px solid #818cf8' : '3px solid transparent';
       const color = isActive ? '#c7d2fe' : f.status === 'done' ? '#e2e8f0' : f.status === 'error' ? '#fda4af' : '#64748b';
-      const badgeText = isActive && f.articleTotal > 0
-        ? `${f.articleCount}/${f.articleTotal}`
-        : f.articleCount > 0
-        ? String(f.articleCount)
+      const arts = f.treeArticles || [];
+      const doneInFolder = arts.length ? arts.filter((a) => a.status === 'done' || a.status === 'skipped').length : (f.articleCount || 0);
+      const totalInFolder = Math.max(arts.length, f.articleTotal || 0);
+      const badgeText = isActive && totalInFolder > 0
+        ? `${doneInFolder}/${totalInFolder}`
+        : doneInFolder > 0
+        ? String(doneInFolder)
+        : totalInFolder > 0
+        ? `0/${totalInFolder}`
         : '';
-      const badge = f.status === 'done' || isActive
+      const badge = f.status === 'done' || isActive || totalInFolder > 0
         ? (badgeText
           ? `<span style="font-size:10px;background:rgba(99,102,241,0.22);color:#a5b4fc;padding:1px 6px;border-radius:999px;font-weight:600;flex-shrink:0;">${badgeText}</span>`
           : (f.status === 'done' ? '<span style="font-size:10px;color:#64748b;flex-shrink:0;">empty</span>' : ''))
         : '';
-      const sub = isActive && f.currentArticle
-        ? `<div style="font-size:10.5px;color:#a5b4fc;margin-top:2px;padding-left:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">&#8627; ${escapeHtml(f.currentArticle)}</div>`
-        : '';
-      return `<div id="egs-tr-${i}" style="padding:4px 6px 4px ${6 + indent}px;border-radius:5px;background:${bg};border-left:${border};color:${color};">` +
+
+      const showArts = arts.length > 0 && (isActive || f._expanded === true);
+      let subHtml = '';
+      if (showArts) {
+        subHtml = `<div style="margin-top:4px;margin-left:10px;padding-left:9px;border-left:1px solid rgba(148,163,184,0.22);display:flex;flex-direction:column;gap:2px;">` +
+          arts.map((a) => {
+            const aActive = a.status === 'active';
+            const aIcon = aActive ? '&#128309;' : a.status === 'done' ? '&#9989;' : a.status === 'skipped' ? '&#9197;&#65039;' : a.status === 'error' ? '&#9888;&#65039;' : '&#11036;';
+            const aColor = aActive ? '#a5b4fc' : a.status === 'done' ? '#cbd5e1' : a.status === 'error' ? '#fda4af' : '#64748b';
+            const aBg = aActive ? 'rgba(99,102,241,0.2)' : 'transparent';
+            return `<div ${aActive ? 'id="egs-tr-art-active"' : ''} style="font-size:10.5px;padding:2px 5px;border-radius:4px;background:${aBg};color:${aColor};font-weight:${aActive ? '600' : '400'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${aIcon} ${escapeHtml(a.title)}</div>`;
+          }).join('') +
+          `</div>`;
+      } else if (isActive && f.currentArticle) {
+        subHtml = `<div style="font-size:10.5px;color:#a5b4fc;margin-top:2px;padding-left:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">&#8627; ${escapeHtml(f.currentArticle)}</div>`;
+      }
+      const toggleHint = arts.length > 0 && !isActive ? 'cursor:pointer;' : '';
+      return `<div id="egs-tr-${i}" data-tr-idx="${i}" style="padding:4px 6px 4px ${6 + indent}px;border-radius:5px;background:${bg};border-left:${border};color:${color};${toggleHint}">` +
         `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">` +
           `<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:${isActive ? '700' : '500'};">${icon} ${escapeHtml(f.name)}</div>` +
           badge +
-        `</div>${sub}</div>`;
+        `</div>${subHtml}</div>`;
     }).join('');
 
+    ui.treeList.querySelectorAll('[data-tr-idx]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const idx = Number(el.getAttribute('data-tr-idx'));
+        const f = state.folders[idx];
+        if (f && f.treeArticles && f.treeArticles.length && f.status !== 'scanning') {
+          f._expanded = !f._expanded;
+          renderLiveTree(false);
+        }
+      });
+    });
+
     if (autoScroll && ui.paneTree.style.display !== 'none') {
-      const activeIdx = state.folders.findIndex((f) => f.status === 'scanning');
-      if (activeIdx >= 0) {
-        const el = ui.treeList.querySelector(`#egs-tr-${activeIdx}`);
-        if (el) el.scrollIntoView({ block: 'nearest' });
+      const activeArt = ui.treeList.querySelector('#egs-tr-art-active');
+      if (activeArt) {
+        activeArt.scrollIntoView({ block: 'nearest' });
+      } else {
+        const activeIdx = state.folders.findIndex((f) => f.status === 'scanning');
+        if (activeIdx >= 0) {
+          const el = ui.treeList.querySelector(`#egs-tr-${activeIdx}`);
+          if (el) el.scrollIntoView({ block: 'nearest' });
+        }
       }
     }
   }
@@ -4819,15 +4887,21 @@ renderList();
       const folderCache = new Map(); // relKey -> folderObj
       folderCache.set('', baseFolderObj);
 
-      // Build Live Tree preview entries from local folder structure
+      // Build Live Tree preview entries from local folder structure (with nested article rows!)
       const treeEntries = importState.folderOrder.map((relKey) => {
         const parts = relKey ? relKey.split('/') : [];
+        const folderItems = importState.items.filter((it) => it.relFolderKey === relKey);
         return {
           name: parts.length ? parts[parts.length - 1] : baseFolderObj.name,
           relativeDepth: parts.length,
           path: relKey,
           articleCount: 0,
-          articleTotal: importState.items.filter((it) => it.relFolderKey === relKey).length,
+          articleTotal: folderItems.length,
+          treeArticles: folderItems.map((it) => ({
+            key: `${it.relFolderKey}/${it.fileName}`,
+            title: it.fileName.replace(/\.(html?|xhtml)$/i, ''),
+            status: 'pending',
+          })),
           status: 'pending',
           currentArticle: '',
         };
@@ -4908,7 +4982,8 @@ renderList();
         const treeEntry = treeEntries.find((t) => t.path === item.relFolderKey);
         if (treeEntry) {
           treeEntry.status = 'scanning';
-          treeEntry.currentArticle = item.fileName;
+          treeEntry.currentArticle = item.fileName.replace(/\.(html?|xhtml)$/i, '');
+          setTreeArticleStatus(treeEntry, itemKey, item.fileName.replace(/\.(html?|xhtml)$/i, ''), 'active');
           renderLiveTree(true);
         }
 
@@ -4926,7 +5001,7 @@ renderList();
           if (existingTr && skipExisting) {
             c.skipped++;
             importState.doneKeys.add(itemKey);
-            if (treeEntry) treeEntry.articleCount++;
+            if (treeEntry) { treeEntry.articleCount++; setTreeArticleStatus(treeEntry, itemKey, title, 'skipped'); }
             addImportLog('⏭️', `Skipped (already exists): ${title}`, '#6b7280');
           } else {
             if (existingTr) {
@@ -4990,11 +5065,12 @@ renderList();
               if (res === 'skipped') { await sleep(800); res = await performCheckIn(); }
               if (res === 'done') {
                 c.created++;
-                if (treeEntry) treeEntry.articleCount++;
+                if (treeEntry) { treeEntry.articleCount++; setTreeArticleStatus(treeEntry, itemKey, title, 'done'); }
                 importState.doneKeys.add(itemKey);
                 addImportLog('✅', `${existingTr ? 'Updated' : 'Created'} & Checked In: ${title}`, '#0369a1');
               } else {
                 c.errors++;
+                if (treeEntry) setTreeArticleStatus(treeEntry, itemKey, title, 'error');
                 addImportLog('⚠️', `Saved, but Check-In failed: ${title}`, '#b91c1c');
               }
             } else if (postMode === 'publish') {
@@ -5002,22 +5078,24 @@ renderList();
               if (res === 'skipped') { await sleep(800); res = await performPublish(); }
               if (res === 'done') {
                 c.created++;
-                if (treeEntry) treeEntry.articleCount++;
+                if (treeEntry) { treeEntry.articleCount++; setTreeArticleStatus(treeEntry, itemKey, title, 'done'); }
                 importState.doneKeys.add(itemKey);
                 addImportLog('✅', `${existingTr ? 'Updated' : 'Created'} & Published: ${title}`, '#047857');
               } else {
                 c.errors++;
+                if (treeEntry) setTreeArticleStatus(treeEntry, itemKey, title, 'error');
                 addImportLog('⚠️', `Saved, but Publish failed: ${title}`, '#b91c1c');
               }
             } else {
               c.created++;
-              if (treeEntry) treeEntry.articleCount++;
+              if (treeEntry) { treeEntry.articleCount++; setTreeArticleStatus(treeEntry, itemKey, title, 'done'); }
               importState.doneKeys.add(itemKey);
               addImportLog('✅', `${existingTr ? 'Updated' : 'Created'} & Saved (Checked Out): ${title}`, '#0369a1');
             }
           }
         } catch (err) {
           c.errors++;
+          if (treeEntry) setTreeArticleStatus(treeEntry, itemKey, item.fileName.replace(/\.(html?|xhtml)$/i, ''), 'error');
           addImportLog('⚠️', `Error on ${item.fileName}: ${err.message || err}`, '#b91c1c');
         }
 
