@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '5.1.1';
+  const VERSION = '5.1.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -142,14 +142,22 @@
         msStatus.innerHTML = '⚠️ Media Server session token not found. Make sure Media Server finished loading and try again.';
         return;
       }
-      const keyStr = JSON.stringify({
+      const keyObj = {
         __epilotMediaAuth: true,
         token: sess.token,
         tenantId: sess.tenantId,
         deptId: sess.deptId,
         serviceHost: sess.serviceHost,
         copiedAt: new Date().toISOString(),
-      });
+      };
+      const keyStr = JSON.stringify(keyObj);
+      let sentViaOpener = false;
+      try {
+        if (window.opener && !window.opener.closed) {
+          window.opener.postMessage(keyObj, 'https://vertiv.egain.cloud');
+          sentViaOpener = true;
+        }
+      } catch (_) {}
       let copied = false;
       try {
         await navigator.clipboard.writeText(keyStr);
@@ -165,12 +173,16 @@
           ta.remove();
         } catch (__) {}
       }
-      if (copied) {
+      if (sentViaOpener) {
         msStatus.style.cssText = 'font-size:12px;line-height:1.45;border-radius:9px;padding:9px 11px;background:rgba(16,185,129,0.14);color:#6ee7b7;border:1px solid rgba(52,211,153,0.34);';
-        msStatus.innerHTML = '✅ <b>Media Server Key copied!</b><br>Switch back to your eGain tab → <b>Media</b> tab → click <b>Connect</b>, then just type any folder name &amp; click <b>Link Media</b>!';
+        msStatus.innerHTML = '✅ <b>Connected to eGain!</b> Closing this tab and starting automatically...';
+        setTimeout(() => { try { window.close(); } catch (_) {} }, 600);
+      } else if (copied) {
+        msStatus.style.cssText = 'font-size:12px;line-height:1.45;border-radius:9px;padding:9px 11px;background:rgba(16,185,129,0.14);color:#6ee7b7;border:1px solid rgba(52,211,153,0.34);';
+        msStatus.innerHTML = '✅ <b>Connected!</b> Just switch back to your eGain tab — ePilot will auto-connect!';
       } else {
         msStatus.style.cssText = 'font-size:12px;line-height:1.45;border-radius:9px;padding:9px 11px;background:rgba(245,158,11,0.14);color:#fde68a;border:1px solid rgba(251,191,36,0.34);';
-        msStatus.innerHTML = 'Click <b>Copy Media Server Key</b> below, then switch back to eGain and click <b>Connect</b>.';
+        msStatus.innerHTML = 'Click <b>Copy Media Server Key</b> below, then switch back to eGain.';
       }
     };
 
@@ -5750,10 +5762,9 @@ renderList();
   }
 
   function updateMediaButtons() {
-    const hasAuth = Boolean(mediaState.auth && mediaState.auth.token);
     const hasFolderName = Boolean(ui.medFolder && cleanText(ui.medFolder.value));
     const hasMap = Boolean(mediaState.map && mediaState.map.files && Object.keys(mediaState.map.files).length > 0);
-    const canStart = (hasAuth && hasFolderName) || hasMap;
+    const canStart = hasFolderName || hasMap;
     const canResume = mediaState.stoppedMidRun && mediaState.resumeIndex < mediaState.folders.length;
     ui.medStart.disabled = state.running || !canStart;
     ui.medStart.style.opacity = (state.running || !canStart) ? '0.45' : '1';
@@ -6063,9 +6074,17 @@ renderList();
     return '';
   }
 
+  let pendingAutoLinkAfterConnect = false;
   async function runLinkMedia(resumeMode = false, specificFolder = null) {
     if (state.running) return;
     const folderQuery = cleanText(ui.medFolder ? ui.medFolder.value : '');
+    const hasMapForFolder = Boolean(mediaState.map && (!folderQuery || cleanText(mediaState.map.folderName).toLowerCase() === folderQuery.toLowerCase()));
+    if (!hasMapForFolder && (!mediaState.auth || !mediaState.auth.token)) {
+      pendingAutoLinkAfterConnect = true;
+      setMediaStatus('Opening Media Server — click your ePilot bookmarklet once there and linking will start automatically!', 'warn');
+      window.open(MEDIA_SERVER_LANDING_URL, 'epilot_media_server');
+      return;
+    }
     const needFetch = Boolean(folderQuery && (!mediaState.map || cleanText(mediaState.map.folderName).toLowerCase() !== folderQuery.toLowerCase()));
     if (needFetch) {
       try {
@@ -6352,7 +6371,29 @@ renderList();
 
   ui.tabMedia.addEventListener('click', () => { switchTab('media'); updateMediaButtons(); });
   ui.medOpen.addEventListener('click', () => {
-    window.open(MEDIA_SERVER_LANDING_URL, '_blank', 'noopener');
+    window.open(MEDIA_SERVER_LANDING_URL, 'epilot_media_server');
+  });
+  const handleAutoConnectSuccess = () => {
+    if (pendingAutoLinkAfterConnect && !state.running && cleanText(ui.medFolder.value)) {
+      pendingAutoLinkAfterConnect = false;
+      setTimeout(() => runLinkMedia(false), 300);
+    }
+  };
+  window.addEventListener('message', (e) => {
+    if (!/apps\.egain\.services$/i.test(String(e.origin || ''))) return;
+    if (e.data && e.data.__epilotMediaAuth && e.data.token) {
+      if (loadMediaKeyOrMapFromText(JSON.stringify(e.data))) handleAutoConnectSuccess();
+    }
+  });
+  window.addEventListener('focus', async () => {
+    if (mediaState.auth && mediaState.auth.token) return;
+    if (currentTab !== 'media' && !pendingAutoLinkAfterConnect) return;
+    try {
+      const txt = await navigator.clipboard.readText();
+      if (txt && txt.includes('__epilotMediaAuth') && loadMediaKeyOrMapFromText(txt)) {
+        handleAutoConnectSuccess();
+      }
+    } catch (_) {}
   });
   ui.medReconn.addEventListener('click', () => {
     mediaState.auth = null;
