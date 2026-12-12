@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '3.5';
+  const VERSION = '3.5.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2218,13 +2218,10 @@ renderList();
         </div>
 
         <div style="display:flex;gap:6px;">
-          <button id="egs-up-preview" disabled class="egs-btn egs-btn-soft" style="opacity:0.45;" title="Dry-run: inspect what would change without editing eGain">${SVG.eye}<span>Preview</span></button>
           <button id="egs-up-apply" disabled class="egs-btn egs-btn-primary" style="flex:1;opacity:0.45;">${SVG.apply}<span>Apply Excel</span></button>
           <button id="egs-up-reset" class="egs-btn egs-btn-soft" style="display:none;" title="Clear stopped progress">Reset</button>
-        </div>
-        <div style="display:flex;gap:6px;">
-          <button id="egs-up-pause" disabled class="egs-btn egs-btn-warn" style="flex:1;opacity:0.45;">Pause</button>
-          <button id="egs-up-stop" disabled class="egs-btn egs-btn-danger" style="flex:1;opacity:0.45;">Stop</button>
+          <button id="egs-up-pause" disabled class="egs-btn egs-btn-warn" style="opacity:0.45;">Pause</button>
+          <button id="egs-up-stop" disabled class="egs-btn egs-btn-danger" style="opacity:0.45;">Stop</button>
         </div>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center;">
@@ -2318,7 +2315,6 @@ renderList();
     upOnlyChanged: panel.querySelector('#egs-up-only-changed'),
     upUpdateTitle: panel.querySelector('#egs-up-update-title'),
     upMode: panel.querySelector('#egs-up-mode'),
-    upPreview: panel.querySelector('#egs-up-preview'),
     upApply: panel.querySelector('#egs-up-apply'),
     upReset: panel.querySelector('#egs-up-reset'),
     upPause: panel.querySelector('#egs-up-pause'),
@@ -3112,11 +3108,6 @@ renderList();
     if (ui.liveDot) ui.liveDot.style.display = busy ? 'inline-block' : 'none';
     ui.upPick.disabled = busy;
     ui.upPick.style.opacity = busy ? '0.45' : '1';
-    if (ui.upPreview) {
-      ui.upPreview.disabled = busy || !hasFile;
-      ui.upPreview.style.opacity = (busy || !hasFile) ? '0.45' : '1';
-      ui.upPreview.style.display = canResume ? 'none' : 'inline-flex';
-    }
     ui.upApply.disabled = busy || !hasFile;
     ui.upApply.style.opacity = (busy || !hasFile) ? '0.45' : '1';
     ui.upApply.innerHTML = `${SVG.apply}<span>${canResume ? 'Resume Update' : 'Apply Excel'}</span>`;
@@ -3888,7 +3879,6 @@ renderList();
     }
     e.target.value = '';
   });
-  if (ui.upPreview) ui.upPreview.addEventListener('click', () => runUploadApply(false, true));
   ui.upApply.addEventListener('click', () => runUploadApply(uploadState.stoppedMidRun, false));
   ui.upExportLog.addEventListener('click', () => exportCsvLog(uploadState.logEntries, 'ePilot_Update_Log'));
   ui.actExportLog.addEventListener('click', () => exportCsvLog(actionState.logEntries, 'ePilot_Actions_Log'));
