@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '3.5.3';
+  const VERSION = '3.5.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -420,6 +420,7 @@
       clickTarget.click();
 
       let selected = await waitFor(() => {
+        if (typeof tryClickModifiedFormYesNow === 'function') tryClickModifiedFormYesNow();
         const cur = findLiveFolderRow(folderObj);
         return cur && cur.classList.contains('selected-table-row');
       }, 3500, 50);
@@ -564,6 +565,8 @@
 
     // 1. Wait until the NEW article's header/URL and CKEditor iframe mount with its exact ID
     await waitFor(() => {
+      // If eGain popped "The form has been modified..." on navigation, click Yes immediately so navigation proceeds
+      if (typeof tryClickModifiedFormYesNow === 'function') tryClickModifiedFormYesNow();
       const curArtId = parseArticleIdFromUrl();
       const titleEl = document.querySelector('.article-name-component_input-span');
       const shownTitle = titleEl ? cleanText(titleEl.getAttribute('title') || titleEl.textContent) : '';
@@ -2570,29 +2573,69 @@ renderList();
     return findVisibleButton(targetBtnLabel);
   }
 
-  async function handleModifiedFormDialog(waitMs = 1800) {
-    const findConfirmBtn = () => {
-      const modals = Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i], [class*="dialog" i]'));
-      for (const m of modals) {
-        if (!isElVisible(m)) continue;
-        const txt = (m.textContent || '').toLowerCase();
-        if (txt.includes('form has been modified') || txt.includes('save your changes') || txt.includes('unsaved changes') || txt.includes('do you want to save')) {
-          return findVisibleButton('Yes', m) || findVisibleButton('Save', m) || findVisibleButton('OK', m);
-        }
-      }
-      // Fallback: check if a visible Yes button exists while the modified-form message is on screen
-      const yesBtn = findVisibleButton('Yes');
-      if (yesBtn) {
-        const pTxt = ((yesBtn.closest('[role="dialog"], .modal, .dialog, div') || document.body).textContent || '').toLowerCase();
-        if (pTxt.includes('modified') || pTxt.includes('save')) return yesBtn;
-      }
-      return null;
+  function findModifiedFormYesBtn() {
+    const bodyTxt = (document.body && document.body.innerText ? document.body.innerText : '').toLowerCase();
+    const hasPrompt =
+      bodyTxt.includes('form has been modified') ||
+      bodyTxt.includes('has been modified') ||
+      bodyTxt.includes('save your changes') ||
+      bodyTxt.includes('unsaved changes') ||
+      bodyTxt.includes('do you want to save');
+    if (!hasPrompt) return null;
+
+    const matchYes = (el) => {
+      if (!isElVisible(el)) return false;
+      const txt = cleanText(el.textContent || el.value || '').toLowerCase();
+      const title = cleanText(el.getAttribute('title') || '').toLowerCase();
+      const aria = cleanText(el.getAttribute('aria-label') || '').toLowerCase();
+      return (
+        txt === 'yes' || txt === 'yes, save' || txt === 'save' ||
+        title === 'yes' || aria === 'yes'
+      );
     };
-    const btn = await waitFor(findConfirmBtn, waitMs, 80);
+
+    // 1. Prefer buttons inside any visible modal/dialog/overlay
+    const modals = Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i], [class*="dialog" i], [class*="popup" i]'));
+    for (const m of modals) {
+      if (!isElVisible(m)) continue;
+      const mTxt = (m.textContent || '').toLowerCase();
+      if (!(mTxt.includes('modified') || mTxt.includes('save') || mTxt.includes('unsaved'))) continue;
+      const candidates = Array.from(m.querySelectorAll('button, [role="button"], a, input[type="button"], input[type="submit"]'));
+      const hit = candidates.find(matchYes);
+      if (hit) return hit;
+    }
+
+    // 2. Fallback: any visible "Yes" button on screen while the modified-form prompt is visible
+    const allBtns = Array.from(document.querySelectorAll('button, [role="button"], a, input[type="button"], input[type="submit"]'));
+    return allBtns.find((el) => {
+      if (!isElVisible(el)) return false;
+      const txt = cleanText(el.textContent || el.value || '').toLowerCase();
+      return txt === 'yes' || txt === 'yes, save';
+    }) || null;
+  }
+
+  let lastModYesClickAt = 0;
+  function tryClickModifiedFormYesNow() {
+    if (Date.now() - lastModYesClickAt < 800) return false;
+    const btn = findModifiedFormYesBtn();
+    if (!btn) return false;
+    lastModYesClickAt = Date.now();
+    try {
+      btn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      btn.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
+      btn.click();
+    } catch (_) {
+      btn.click();
+    }
+    return true;
+  }
+
+  async function handleModifiedFormDialog(waitMs = 2000) {
+    const btn = await waitFor(findModifiedFormYesBtn, waitMs, 80);
     if (!btn) return false;
     const t0 = performance.now();
-    btn.click();
-    await waitFor(() => !findConfirmBtn(), 6000, 80);
+    tryClickModifiedFormYesNow();
+    await waitFor(() => !findModifiedFormYesBtn(), 6000, 80);
     await waitForApiSettle(t0, [], 300, 3500);
     await sleep(250);
     return true;
