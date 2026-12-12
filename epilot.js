@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '4.3';
+  const VERSION = '4.3.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4973,6 +4973,7 @@ renderList();
       setImportStatus(`Phase 1/2: Creating ${folderPathsToEnsure.length} folder(s)...`, 'info');
       addImportLog('📁', `Phase 1/2: Creating ${folderPathsToEnsure.length} folder(s) first...`, '#0369a1');
 
+      const failedFolders = [];
       for (let fIdx = 0; fIdx < folderPathsToEnsure.length; fIdx++) {
         if (state.stopRequested) break;
         await waitWhilePaused();
@@ -4983,12 +4984,37 @@ renderList();
         try {
           await ensureFolderChain(parts);
         } catch (err) {
-          c.errors++;
-          updateImportStatsUI();
-          addImportLog('⚠️', `Folder error (${relKey}): ${err.message || err}`, '#b91c1c');
+          failedFolders.push({ relKey, parts, err });
+          addImportLog('🔄', `Deferring folder retry (${relKey}): ${err.message || err}`, '#6b7280');
         }
-        setTabProgress('import', Math.min(35, Math.round(((fIdx + 1) / Math.max(1, folderPathsToEnsure.length)) * 35)));
+        setTabProgress('import', Math.min(32, Math.round(((fIdx + 1) / Math.max(1, folderPathsToEnsure.length)) * 32)));
       }
+
+      // Retry any deferred folders before Phase 2 begins so ALL folders exist before any article is created!
+      if (failedFolders.length > 0 && !state.stopRequested) {
+        setImportStatus(`Phase 1/2 — Retrying ${failedFolders.length} folder(s)...`, 'info');
+        const refreshBtn = document.querySelector('[data-testid*="refresh-folder" i], [title="Refresh"], button[aria-label="Refresh"]');
+        if (isElVisible(refreshBtn) && !panel.contains(refreshBtn)) {
+          refreshBtn.click();
+          await sleep(800);
+        }
+        await ensureAncestorChainExpanded(baseFolderObj.path);
+        for (let rIdx = 0; rIdx < failedFolders.length; rIdx++) {
+          if (state.stopRequested) break;
+          await waitWhilePaused();
+          if (state.stopRequested) break;
+          const { relKey, parts } = failedFolders[rIdx];
+          setImportStatus(`Phase 1/2 — Retrying folder ${rIdx + 1}/${failedFolders.length}: ${relKey}`, 'info');
+          try {
+            await ensureFolderChain(parts);
+          } catch (err) {
+            c.errors++;
+            updateImportStatsUI();
+            addImportLog('⚠️', `Folder failed (${relKey}): ${err.message || err}`, '#b91c1c');
+          }
+        }
+      }
+      setTabProgress('import', 35);
 
       if (!state.stopRequested) {
         addImportLog('✅', `Phase 1 complete (${c.folders} folder(s) ready). Starting Phase 2/2: Articles...`, '#047857');
