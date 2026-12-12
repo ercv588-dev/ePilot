@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '3.5.2';
+  const VERSION = '3.5.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2570,15 +2570,46 @@ renderList();
     return findVisibleButton(targetBtnLabel);
   }
 
+  async function handleModifiedFormDialog(waitMs = 1800) {
+    const findConfirmBtn = () => {
+      const modals = Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i], [class*="dialog" i]'));
+      for (const m of modals) {
+        if (!isElVisible(m)) continue;
+        const txt = (m.textContent || '').toLowerCase();
+        if (txt.includes('form has been modified') || txt.includes('save your changes') || txt.includes('unsaved changes') || txt.includes('do you want to save')) {
+          return findVisibleButton('Yes', m) || findVisibleButton('Save', m) || findVisibleButton('OK', m);
+        }
+      }
+      // Fallback: check if a visible Yes button exists while the modified-form message is on screen
+      const yesBtn = findVisibleButton('Yes');
+      if (yesBtn) {
+        const pTxt = ((yesBtn.closest('[role="dialog"], .modal, .dialog, div') || document.body).textContent || '').toLowerCase();
+        if (pTxt.includes('modified') || pTxt.includes('save')) return yesBtn;
+      }
+      return null;
+    };
+    const btn = await waitFor(findConfirmBtn, waitMs, 80);
+    if (!btn) return false;
+    const t0 = performance.now();
+    btn.click();
+    await waitFor(() => !findConfirmBtn(), 6000, 80);
+    await waitForApiSettle(t0, [], 300, 3500);
+    await sleep(250);
+    return true;
+  }
+
   async function performCheckIn() {
     const btn = await ensureEditModeFor('Check-In');
     if (!btn) return 'skipped';
     btn.click();
-    await sleep(300);
-    const modal = document.querySelector('[role="dialog"], .modal-dialog, .modal-content');
-    if (modal) {
-      const okBtn = findVisibleButton('Check-In', modal) || findVisibleButton('OK', modal) || findVisibleButton('Yes', modal) || findVisibleButton('Done', modal);
-      if (okBtn) okBtn.click();
+    // Handle "The form has been modified..." (click Yes to save changes!) or any Check-In confirmation modal
+    const handledMod = await handleModifiedFormDialog(1600);
+    if (!handledMod) {
+      const modal = document.querySelector('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content');
+      if (modal && isElVisible(modal)) {
+        const okBtn = findVisibleButton('Yes', modal) || findVisibleButton('Check-In', modal) || findVisibleButton('OK', modal) || findVisibleButton('Done', modal);
+        if (okBtn) okBtn.click();
+      }
     }
     await waitFor(() => !findVisibleButton('Check-In') || Boolean(findVisibleButton('Edit')), 12000, 100);
     await sleep(350);
@@ -2589,6 +2620,7 @@ renderList();
     const btn = await ensureEditModeFor('Publish');
     if (!btn) return 'skipped';
     btn.click();
+    await handleModifiedFormDialog(1200);
     const ok = await handlePublishDialog();
     if (!ok) return 'error';
     await waitFor(() => !findVisibleButton('Publish') || Boolean(findVisibleButton('Edit')), 12000, 120);
