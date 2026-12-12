@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '4.1.5';
+  const VERSION = '4.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4321,7 +4321,31 @@ renderList();
     return null;
   }
 
+  async function ensureAncestorChainExpanded(fullPath) {
+    if (!fullPath) return;
+    const ancestors = fullPath.split(' > ');
+    let accPath = '';
+    for (const part of ancestors) {
+      accPath = accPath ? `${accPath} > ${part}` : part;
+      const row = findLiveFolderRow({ name: part, path: accPath, level: -1, folderId: '' });
+      if (row) {
+        const info = getFolderInfo(row);
+        if (info.expandBtn && info.expandState === 'Expand') {
+          info.expandBtn.click();
+          await waitFor(() => {
+            const cur = findLiveFolderRow({ name: part, path: accPath, level: -1, folderId: '' });
+            const b = cur && cur.querySelector('[role="button"].expand-icon');
+            return b && b.getAttribute('title') === 'Collapse';
+          }, 6000, 70);
+          await sleep(120);
+        }
+      }
+    }
+  }
+
   async function ensureSubfolderInEgain(parentObj, childName) {
+    // Always ensure every ancestor of parentObj is expanded before selecting it
+    await ensureAncestorChainExpanded(parentObj.path);
     await selectFolderAndWait(parentObj);
     const pRow = findLiveFolderRow(parentObj);
     if (pRow) {
@@ -4452,26 +4476,7 @@ renderList();
     }
 
     // Re-expand ancestor chain from root down to parentObj in case eGain collapsed the tree on returning from Edit Folder
-    if (parentObj && parentObj.path) {
-      const ancestors = parentObj.path.split(' > ');
-      let accPath = '';
-      for (const part of ancestors) {
-        accPath = accPath ? `${accPath} > ${part}` : part;
-        const row = findLiveFolderRow({ name: part, path: accPath, level: -1, folderId: '' });
-        if (row) {
-          const info = getFolderInfo(row);
-          if (info.expandBtn && info.expandState === 'Expand') {
-            info.expandBtn.click();
-            await waitFor(() => {
-              const cur = findLiveFolderRow({ name: part, path: accPath, level: -1, folderId: '' });
-              const b = cur && cur.querySelector('[role="button"].expand-icon');
-              return b && b.getAttribute('title') === 'Collapse';
-            }, 6000, 70);
-            await sleep(120);
-          }
-        }
-      }
-    }
+    await ensureAncestorChainExpanded(parentObj && parentObj.path);
 
     const createdHit = await waitFor(() => findDirectChildFolderRow(parentObj, childName), 10000, 100);
     if (!createdHit) {
@@ -4601,9 +4606,9 @@ renderList();
     importState.continueResolver = null;
     if (state.stopRequested) return null;
 
-    // Capture every attribute the user configured (if modal is still open, read directly & click Done; otherwise reopen briefly to read all fields)
+    // Capture every attribute the user configured (if modal is still open, read directly & click Done; otherwise also read right panel)
     let capModal = await openCustomAttributesModal();
-    let captured = [{ name: 'JS Theme', value: FIXED_JS_THEME }];
+    let captured = [];
     if (capModal) {
       captured = readAllAttributesFromModal(capModal);
       const doneBtn = findVisibleButton('Done', capModal) || findVisibleButton('Save', capModal) || findVisibleButton('OK', capModal);
@@ -4612,6 +4617,19 @@ renderList();
         await waitFor(() => !isElVisible(capModal), 5000, 80);
         await sleep(250);
       }
+    }
+    // Merge any visible right-panel Custom Attributes as fallback so nothing is ever missed
+    const panelTitles = Array.from(document.querySelectorAll('[data-testid="label-article-custom-attribute-title"]'));
+    const panelVals = Array.from(document.querySelectorAll('[data-testid="label-article-custom-attribute-value"]'));
+    for (let i = 0; i < panelTitles.length; i++) {
+      const k = cleanText(panelTitles[i].textContent).replace(/:$/, '');
+      const v = cleanText(panelVals[i] ? panelVals[i].textContent : '');
+      if (k && v && !captured.some((c) => c.name.toLowerCase() === k.toLowerCase())) {
+        captured.push({ name: k, value: v });
+      }
+    }
+    if (!captured.some((c) => c.name.toLowerCase() === 'js theme')) {
+      captured.push({ name: 'JS Theme', value: FIXED_JS_THEME });
     }
     importState.capturedTemplate = captured;
     const summary = captured.map((a) => `${a.name}: ${a.value}`).join(' · ');
@@ -4840,6 +4858,41 @@ renderList();
         return parentObj;
       };
 
+      // PHASE 1: Create ALL folders first (top-down, parent-first) before creating any articles!
+      const folderPathsToEnsure = Array.from(new Set(
+        importState.folderOrder
+          .map((relKey) => {
+            const parts = relKey.split('/').filter(Boolean);
+            return (includeRoot ? parts : parts.slice(1)).join('/');
+          })
+          .filter(Boolean)
+      )).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b, undefined, { numeric: true }));
+
+      setImportStatus(`Phase 1/2: Creating ${folderPathsToEnsure.length} folder(s)...`, 'info');
+      addImportLog('📁', `Phase 1/2: Creating ${folderPathsToEnsure.length} folder(s) first...`, '#0369a1');
+
+      for (let fIdx = 0; fIdx < folderPathsToEnsure.length; fIdx++) {
+        if (state.stopRequested) break;
+        await waitWhilePaused();
+        if (state.stopRequested) break;
+        const relKey = folderPathsToEnsure[fIdx];
+        const parts = relKey.split('/');
+        setImportStatus(`Phase 1/2 — Folder ${fIdx + 1}/${folderPathsToEnsure.length}: ${relKey}`, 'info');
+        try {
+          await ensureFolderChain(parts);
+        } catch (err) {
+          c.errors++;
+          updateImportStatsUI();
+          addImportLog('⚠️', `Folder error (${relKey}): ${err.message || err}`, '#b91c1c');
+        }
+        setTabProgress('import', Math.min(35, Math.round(((fIdx + 1) / Math.max(1, folderPathsToEnsure.length)) * 35)));
+      }
+
+      if (!state.stopRequested) {
+        addImportLog('✅', `Phase 1 complete (${c.folders} folder(s) ready). Starting Phase 2/2: Articles...`, '#047857');
+      }
+
+      // PHASE 2: Create ALL articles inside the already-created folder tree!
       for (let i = canResume ? importState.resumeIndex : 0; i < importState.items.length; i++) {
         if (state.stopRequested) { importState.resumeIndex = i; break; }
         await waitWhilePaused();
@@ -4861,6 +4914,7 @@ renderList();
 
         try {
           const targetFolderObj = await ensureFolderChain(targetParts);
+          await ensureAncestorChainExpanded(targetFolderObj.path);
           await selectFolderAndWait(targetFolderObj);
 
           const rawText = await item.file.text();
@@ -4974,7 +5028,7 @@ renderList();
         }
         importState.resumeIndex = i + 1;
         updateImportStatsUI();
-        setTabProgress('import', Math.min(99, Math.round(((i + 1) / Math.max(1, importState.items.length)) * 100)));
+        setTabProgress('import', Math.min(99, 35 + Math.round(((i + 1) / Math.max(1, importState.items.length)) * 64)));
         renderLiveTree(false);
       }
 
