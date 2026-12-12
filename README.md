@@ -1,33 +1,17 @@
 # 🧭 ePilot (eGain Knowledge Hub Scanner & Suite)
 
-A zero-install, cross-browser bookmarklet suite (**v3.0.2**) for **eGain AI Knowledge Hub** (`vertiv.egain.cloud`). Includes recursive folder & article scanning with **Live Tree** progress, **Resume after Stop**, **Scan Accuracy %**, **Excel (`.xlsx`) / HTML / JSON / Markdown** exports, **Bulk Actions** (**Check-In All** and **Publish All**), and **Update from Excel** (apply reviewer-updated `.xlsx` edits directly back to eGain).
+A zero-install, cross-browser bookmarklet suite (**v3.1**) for **eGain AI Knowledge Hub** (`vertiv.egain.cloud`). Includes **Auto-Updating Bookmarklet + 1-click `↻` Update button** (syncs automatically via Chrome Sync across Mac & Windows!), recursive folder & article scanning with **Live Tree** progress, **Resume after Stop**, **Scan Accuracy %**, **Excel (`.xlsx`) / HTML / JSON / Markdown** exports, **Bulk Actions** (**Check-In All** and **Publish All**), and **Update from Excel** (apply reviewer-updated `.xlsx` edits directly back to eGain).
 
 Works on **Chrome, Edge, Firefox, and Safari** across both **macOS and Windows** (no Python, Node, or admin privileges required).
 
-## Quick Install on Windows Work Laptop (from Google Drive)
+## Quick Install (Install Once — Auto-Updates Forever!)
 
-> **Important:** Google Drive's web preview shows HTML files as code and blocks dragging bookmarklets. Use one of the 3 options below:
+1. Open the live installer page in Chrome, Edge, Firefox, or Safari: **https://ercv588-dev.github.io/ePilot/** (or download `install-epilot.html` from Google Drive).
+2. Show your Bookmarks / Favorites Bar (`Cmd + Shift + B` on Mac · `Ctrl + Shift + B` on Windows).
+3. Drag the blue **🧭 ePilot** button onto your Bookmarks Bar **once** (~279 bytes — auto-syncs via Chrome Sync to your Windows work laptop!).
+4. Every time you click **🧭 ePilot** (or click the small **`↻`** button in the ePilot header), it automatically pulls the latest version from GitHub Pages.
 
-### Option A — Drag & Drop (Easiest)
-1. In Google Drive, click the **`⋮`** menu on **`install-epilot.html`** → **Download**.
-2. Open your Windows **Downloads** folder and double-click **`install-epilot.html`** (opens in Edge or Chrome).
-3. Show your Bookmarks / Favorites Bar (`Ctrl + Shift + B`).
-4. Drag the blue **🧭 ePilot v3.0** button onto your Bookmarks / Favorites Bar.
-
-### Option B — Copy & Paste Bookmark (No Download Needed)
-1. Open **`epilot-bookmarklet.txt`** in Google Drive → Select all (`Ctrl + A`) → Copy (`Ctrl + C`).
-2. In Edge or Chrome, right-click your Favorites / Bookmarks Bar → **Add page** (Chrome) or **Add favorite** (Edge).
-3. Name it `ePilot v3.0`, paste (`Ctrl + V`) into the **URL** box, and click **Save**.
-
-### Option C — DevTools Console (If Corporate Policy Blocks Bookmarklets)
-1. Open `vertiv.egain.cloud` and click the folder you want to scan.
-2. Press **`F12`** → click the **Console** tab.
-3. Open **`epilot.js`** in Google Drive, copy all (`Ctrl + A`, `Ctrl + C`), paste into Console, and press **Enter**.
-
-## Quick Install on Mac (Local)
-
-1. Double-click **`install-epilot.html`** to open it in Chrome, Edge, or Safari.
-2. Show the Bookmarks / Favorites Bar (`Cmd + Shift + B`) and drag **🧭 ePilot v3.0** onto it.
+> **Offline / Firewall Fallback:** If a corporate network ever blocks `github.io`, use the **Copy Offline Bookmarklet** or **Copy DevTools Console Script** button inside `install-epilot.html`.
 
 ## How to Use
 
