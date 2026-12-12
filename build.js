@@ -1,0 +1,326 @@
+const fs = require('fs');
+const path = require('path');
+
+const dir = __dirname;
+const srcPath = path.join(dir, 'epilot.js');
+const rawCode = fs.readFileSync(srcPath, 'utf8');
+const versionMatch = rawCode.match(/const\s+VERSION\s*=\s*['"]([^'"]+)['"]/);
+const VERSION = versionMatch ? versionMatch[1] : '1.0';
+
+// Safe JS-aware whitespace & comment compactor (preserves strings, template literals, and regexes verbatim)
+function compactJs(src) {
+  let out = '';
+  let i = 0;
+  const n = src.length;
+  const isIdent = (ch) => /[A-Za-z0-9_$]/.test(ch);
+  let lastNonWs = '';
+
+  while (i < n) {
+    const ch = src[i];
+    const next = src[i + 1] || '';
+
+    // Block comment
+    if (ch === '/' && next === '*') {
+      i += 2;
+      while (i < n && !(src[i] === '*' && src[i + 1] === '/')) i++;
+      i += 2;
+      continue;
+    }
+    // Line comment
+    if (ch === '/' && next === '/') {
+      i += 2;
+      while (i < n && src[i] !== '\n') i++;
+      continue;
+    }
+    // Single or double quoted string
+    if (ch === '\'' || ch === '"') {
+      const q = ch;
+      out += ch;
+      i++;
+      while (i < n) {
+        const c = src[i];
+        out += c;
+        i++;
+        if (c === '\\' && i < n) { out += src[i]; i++; continue; }
+        if (c === q) break;
+      }
+      lastNonWs = q;
+      continue;
+    }
+    // Template literal (preserve verbatim, but collapse >\n+< inside HTML templates)
+    if (ch === '`') {
+      let tpl = '`';
+      i++;
+      while (i < n) {
+        const c = src[i];
+        tpl += c;
+        i++;
+        if (c === '\\' && i < n) { tpl += src[i]; i++; continue; }
+        if (c === '`') break;
+      }
+      tpl = tpl.replace(/\n[ \t]+/g, '\n').replace(/>\n+</g, '><');
+      if (tpl.includes('<style>')) {
+        tpl = tpl.replace(/<style>[\s\S]*?<\/style>/g, (s) =>
+          s.replace(/\n/g, '').replace(/\s*([{};:,])\s*/g, '$1')
+        );
+      }
+      out += tpl;
+      lastNonWs = '`';
+      continue;
+    }
+    // Regex literal heuristic
+    if (ch === '/' && (!lastNonWs || '(=,[!&|?:;{}\n'.includes(lastNonWs))) {
+      out += ch;
+      i++;
+      let inClass = false;
+      while (i < n) {
+        const c = src[i];
+        out += c;
+        i++;
+        if (c === '\\' && i < n) { out += src[i]; i++; continue; }
+        if (c === '[') inClass = true;
+        else if (c === ']') inClass = false;
+        else if (c === '/' && !inClass) break;
+      }
+      lastNonWs = '/';
+      continue;
+    }
+    // Whitespace
+    if (/\s/.test(ch)) {
+      let hasNewline = false;
+      while (i < n && /\s/.test(src[i])) {
+        if (src[i] === '\n') hasNewline = true;
+        i++;
+      }
+      const nextCh = src[i] || '';
+      const prevCh = out[out.length - 1] || '';
+      if (!prevCh || !nextCh) continue;
+      if (isIdent(prevCh) && isIdent(nextCh)) {
+        out += hasNewline ? '\n' : ' ';
+      } else if (hasNewline && (prevCh === ')' || prevCh === ']' || prevCh === '\'' || prevCh === '"' || prevCh === '`' || isIdent(prevCh)) && (nextCh === '(' || nextCh === '[' || nextCh === '`' || isIdent(nextCh))) {
+        out += '\n';
+      } else if ((prevCh === '+' && nextCh === '+') || (prevCh === '-' && nextCh === '-')) {
+        out += ' ';
+      }
+      continue;
+    }
+    out += ch;
+    lastNonWs = ch;
+    i++;
+  }
+  return out;
+}
+
+const compactCode = compactJs(rawCode);
+
+const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
+const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
+
+// Tiny auto-updating loader bookmarklet (~230 bytes — syncs automatically via Chrome Sync!)
+const autoLoaderCode = `(()=>{const s=document.createElement('script');s.src='${LIVE_SCRIPT_URL}?t='+Date.now();s.onerror=()=>alert('ePilot could not reach GitHub Pages. Use the Offline Bookmarklet in install-epilot.html.');document.head.appendChild(s);})();`;
+const autoLoaderUri = 'javascript:' + autoLoaderCode.replace(/[%#?"<>\n\r\t]/g, (ch) => encodeURIComponent(ch));
+new Function(decodeURIComponent(autoLoaderUri.slice('javascript:'.length)));
+
+// Offline full bookmarklet URI (fallback if corporate firewall blocks external scripts)
+const offlineBookmarkletUri =
+  'javascript:' +
+  compactCode.replace(/[%#?"<>\n\r\t]/g, (ch) => encodeURIComponent(ch));
+
+// Verify the decoded offline bookmarklet is 100% valid JS
+const decoded = decodeURIComponent(offlineBookmarkletUri.slice('javascript:'.length));
+new Function(decoded);
+
+fs.writeFileSync(path.join(dir, 'epilot-bookmarklet.txt'), autoLoaderUri, 'utf8');
+fs.writeFileSync(path.join(dir, 'version.json'), JSON.stringify({ version: VERSION, updatedAt: new Date().toISOString() }, null, 2), 'utf8');
+
+function escapeHtmlAttr(s) {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+const installerHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Install ePilot v${VERSION}</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f3f4f6;
+    color: #111827;
+    line-height: 1.5;
+    padding: 32px 16px;
+  }
+  .wrap {
+    max-width: 780px;
+    margin: 0 auto;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.06);
+    overflow: hidden;
+  }
+  .hero {
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    color: #fff;
+    padding: 28px 32px;
+  }
+  .hero h1 { margin: 0 0 6px; font-size: 22px; }
+  .hero p { margin: 0; color: #cbd5e1; font-size: 14px; }
+  .content { padding: 28px 32px; }
+  .drag-box {
+    border: 2px dashed #93c5fd;
+    background: #eff6ff;
+    border-radius: 12px;
+    padding: 24px;
+    text-align: center;
+    margin-bottom: 24px;
+  }
+  .bookmarklet-btn {
+    display: inline-block;
+    background: #2563eb;
+    color: #ffffff;
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 15px;
+    padding: 12px 24px;
+    border-radius: 999px;
+    box-shadow: 0 4px 12px rgba(37,99,235,0.35);
+    cursor: grab;
+  }
+  .bookmarklet-btn:hover { background: #1d4ed8; }
+  .hint { font-size: 13px; color: #475569; margin-top: 12px; }
+  h2 { font-size: 16px; margin: 22px 0 8px; }
+  ol, ul { padding-left: 20px; margin: 6px 0 14px; font-size: 14px; color: #374151; }
+  li { margin-bottom: 6px; }
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  button.copy-btn {
+    background: #111827;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.copy-btn.secondary { background: #4b5563; }
+  button.copy-btn:hover { opacity: 0.9; }
+  .toast {
+    display: inline-block;
+    margin-left: 10px;
+    font-size: 13px;
+    color: #059669;
+    font-weight: 600;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .card {
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 13px;
+  }
+  .card b { display: block; margin-bottom: 4px; color: #111827; }
+  code { background: #f1f5f9; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <h1>&#129517; ePilot <span style="font-size:12px;background:#2563eb;color:#fff;padding:3px 9px;border-radius:999px;vertical-align:middle;margin-left:6px;">v${VERSION}</span></h1>
+      <p>Zero-install eGain Knowledge Hub automation suite for Chrome, Edge, Firefox &amp; Safari on macOS and Windows.</p>
+    </div>
+    <div class="content">
+      <div class="drag-box">
+        <a class="bookmarklet-btn" href="${escapeHtmlAttr(autoLoaderUri)}">&#129517; ePilot</a>
+        <div class="hint">
+          <b>Drag this blue button up to your browser's Bookmarks Bar — once!</b><br />
+          Auto-updates to the latest version (<b>v${VERSION}</b>) on every click &amp; syncs across Chrome on Mac &amp; Windows.<br />
+          (Show Bookmarks Bar: <code>Cmd + Shift + B</code> on Mac · <code>Ctrl + Shift + B</code> on Windows)
+        </div>
+      </div>
+
+      <h2>How to Use</h2>
+      <ol>
+        <li>Open <b>eGain AI Knowledge Hub</b> (<code>vertiv.egain.cloud</code>) in any browser.</li>
+        <li>Click any product or archive folder in the left <b>Folders</b> tree (for example, <code>SmartCabinet2-M</code>).</li>
+        <li>Click the <b>&#129517; ePilot</b> bookmark in your bookmarks bar.</li>
+        <li>A floating <b>ePilot</b> panel appears in the top-right corner with <b>Scan</b>, <b>Live Tree</b>, <b>Actions</b>, and <b>Update</b> tabs.</li>
+        <li>When finished (or even if you click <b>Stop</b> partway through), export as <b>Excel (.xlsx)</b>, <b>Interactive HTML Report</b>, <b>Full JSON</b>, or <b>Markdown</b>.</li>
+      </ol>
+
+      <h2>What It Captures</h2>
+      <div class="grid">
+        <div class="card"><b>Full Folder Tree</b>Recursively expands all nested subfolders and handles multi-page article lists.</div>
+        <div class="card"><b>Article Body &amp; Stats</b>Extracts plain text, raw HTML, word count, empty-body flag, image/link/table counts.</div>
+        <div class="card"><b>Metadata &amp; Lock Status</b>Article ID, stage, availability, checked-out user, last modified by/date, language, AI flag, custom attributes.</div>
+        <div class="card"><b>Bulk Actions</b>Check-In All or Publish All articles in the current folder (or subfolders) with Pause/Resume &amp; live log.</div>
+        <div class="card"><b>Update from Excel</b>Load an updated <code>.xlsx</code>, verify Body HTML &amp; Body Text match, and push edits back to eGain (Check-In, Publish, or Save Only).</div>
+      </div>
+
+      <h2>Alternative Install (Manual Bookmark or DevTools Console)</h2>
+      <p style="font-size:13.5px;color:#4b5563;margin:4px 0 8px;">
+        If dragging doesn't work or your Windows work laptop restricts bookmarklets, use one of the copy buttons below:
+      </p>
+      <div class="btn-row">
+        <button class="copy-btn" id="copy-bm">Copy Auto-Update Bookmarklet</button>
+        <button class="copy-btn secondary" id="copy-off">Copy Offline Bookmarklet</button>
+        <button class="copy-btn secondary" id="copy-js">Copy DevTools Console Script</button>
+        <span class="toast" id="toast"></span>
+      </div>
+      <ul>
+        <li><b>Manual Bookmark:</b> Right-click your Bookmarks Bar → <i>Add page / Add favorite</i> → Name it <code>ePilot</code> → Paste the Bookmarklet URL into the URL field.</li>
+        <li><b>DevTools Console (Fallback):</b> On eGain, press <code>F12</code> (Windows) or <code>Cmd + Option + J</code> (Mac) → Console tab → Paste the Console Script → Press Enter.</li>
+      </ul>
+    </div>
+  </div>
+
+  <textarea id="raw-bm" style="display:none;">${escapeHtmlAttr(autoLoaderUri)}</textarea>
+  <textarea id="raw-off" style="display:none;">${escapeHtmlAttr(offlineBookmarkletUri)}</textarea>
+  <textarea id="raw-js" style="display:none;">${escapeHtmlAttr(rawCode)}</textarea>
+  <script>
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      setTimeout(() => { if (t.textContent === msg) t.textContent = ''; }, 2500);
+    }
+    async function copyFrom(id, label) {
+      const val = document.getElementById(id).value;
+      try {
+        await navigator.clipboard.writeText(val);
+        showToast('Copied ' + label + '!');
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = val;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('Copied ' + label + '!');
+      }
+    }
+    document.getElementById('copy-bm').addEventListener('click', () => copyFrom('raw-bm', 'Auto-Update Bookmarklet'));
+    document.getElementById('copy-off').addEventListener('click', () => copyFrom('raw-off', 'Offline Bookmarklet'));
+    document.getElementById('copy-js').addEventListener('click', () => copyFrom('raw-js', 'DevTools Console Script'));
+  </script>
+</body>
+</html>
+`;
+
+fs.writeFileSync(path.join(dir, 'install-epilot.html'), installerHtml, 'utf8');
+fs.writeFileSync(path.join(dir, 'index.html'), installerHtml, 'utf8');
+console.log('Built install-epilot.html, index.html, epilot-bookmarklet.txt, and version.json');
+console.log('Auto-Update Bookmarklet length:', autoLoaderUri.length, 'chars (Chrome Sync safe!)');
+console.log('Offline Bookmarklet length:', offlineBookmarkletUri.length, 'chars');

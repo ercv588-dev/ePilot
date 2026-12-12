@@ -1,0 +1,3117 @@
+/**
+ * ePilot — eGain Knowledge Hub Automation & Scanner Suite
+ * Works in any modern browser (Chrome, Edge, Firefox, Safari) on macOS & Windows.
+ *
+ * Capabilities:
+ * - Scan: Recursively scans folders & articles and exports formatted Excel (.xlsx), HTML, JSON, or Markdown.
+ * - Live Tree: Real-time visual folder hierarchy progress during Scan, Actions, and Upload.
+ * - Actions: Bulk Check-In All or Publish All with Pause/Resume/Stop.
+ * - Update: Load an updated Excel (.xlsx), verify Body HTML vs Body Text, and apply changes back to eGain.
+ */
+(function () {
+  'use strict';
+
+  const VERSION = '3.1';
+  const LIVE_SCRIPT_URL = 'https://ercv588-dev.github.io/ePilot/epilot.js';
+  const PANEL_ID = 'egain-kb-scanner-panel';
+
+  // Always replace any older panel version on click so upgrading bookmarklets takes effect immediately
+  const existing = document.getElementById(PANEL_ID);
+  if (existing) {
+    try {
+      if (window.__egainScanner && window.__egainScanner.state) {
+        window.__egainScanner.state.stopRequested = true;
+      }
+    } catch (_) {}
+    existing.remove();
+  }
+  // Ensure Chrome/Edge/Firefox don't cap the PerformanceResourceTiming buffer at 250 entries during large scans
+  try {
+    if (performance.setResourceTimingBufferSize) {
+      performance.setResourceTimingBufferSize(10000);
+    }
+  } catch (_) {}
+
+  // Native PerformanceResourceTiming tracker (sees ALL XHR/fetch requests even if axios captured XHR before bookmarklet ran)
+  function getRecentApiResources(sincePerfTime) {
+    return performance.getEntriesByType('resource').filter(
+      (e) =>
+        (e.initiatorType === 'xmlhttprequest' || e.initiatorType === 'fetch') &&
+        e.startTime >= sincePerfTime - 50
+    );
+  }
+
+  async function waitForApiSettle(sincePerfTime, matchSubstrings = [], quietMs = 600, maxWaitMs = 10000, earlyExitFn = null) {
+    const needles = Array.isArray(matchSubstrings) ? matchSubstrings.filter(Boolean) : [matchSubstrings].filter(Boolean);
+    let found = false;
+    const waitStart = Date.now();
+    while (Date.now() - waitStart < maxWaitMs) {
+      if (state.stopRequested) return false;
+      if (earlyExitFn && earlyExitFn()) return true;
+      const entries = getRecentApiResources(sincePerfTime);
+      if (needles.length > 0) {
+        if (entries.some((e) => needles.every((n) => e.name.toLowerCase().includes(String(n).toLowerCase())))) {
+          found = true;
+          break;
+        }
+        if (Date.now() - waitStart > 2200 && entries.length > 0) {
+          found = true;
+          break;
+        }
+        if (Date.now() - waitStart > 2800 && entries.length === 0) break;
+      } else {
+        if (entries.length > 0) {
+          found = true;
+          break;
+        }
+        if (Date.now() - waitStart > 1800) break;
+      }
+      await sleep(60);
+    }
+
+    // Wait for a quiet window where no new XHR/fetch completes for quietMs (exiting immediately if earlyExitFn becomes true)
+    let lastCount = getRecentApiResources(sincePerfTime).length;
+    let lastChangeAt = Date.now();
+    while (Date.now() - lastChangeAt < quietMs) {
+      if (state.stopRequested) return found;
+      if (earlyExitFn && earlyExitFn()) return true;
+      await sleep(70);
+      const curCount = getRecentApiResources(sincePerfTime).length;
+      if (curCount !== lastCount) {
+        lastCount = curCount;
+        lastChangeAt = Date.now();
+      }
+    }
+    return found;
+  }
+
+  // ---------- Helpers ----------
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  function cleanText(str) {
+    return (str || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function getLevel(tr) {
+    if (!tr || !tr.className) return -1;
+    const m = tr.className.match(/\blevel-(\d+)\b/);
+    return m ? parseInt(m[1], 10) : -1;
+  }
+
+  function getFolderRows() {
+    return Array.from(document.querySelectorAll('table[data-testid="grid-folders"] tbody tr'));
+  }
+
+  function getFolderInfo(tr) {
+    if (!tr) return null;
+    const level = getLevel(tr);
+    const labelEl = tr.querySelector('.listViewForTree .common-ellipses');
+    const titleHost =
+      tr.querySelector('.listViewForTree > div[title]:not(.expand-icon)') ||
+      tr.querySelector('.listViewForTree div[title]:not(.expand-icon):not([role="button"])');
+    const name = cleanText(
+      (titleHost && titleHost.getAttribute('title')) ||
+      (labelEl && labelEl.textContent) ||
+      ''
+    );
+    const expandBtn = tr.querySelector('[role="button"].expand-icon');
+    const expandState = expandBtn ? expandBtn.getAttribute('title') : 'Leaf'; // 'Expand' | 'Collapse' | 'Leaf'
+    let folderId = '';
+    if (expandBtn && expandBtn.id) {
+      const m = expandBtn.id.match(/-(?:expand|collapse)-(\d+)-folder-tree-comp/);
+      if (m) folderId = m[1];
+    }
+    return { tr, level, name, expandBtn, expandState, folderId };
+  }
+
+  function findLiveFolderRow(folderObj) {
+    const rows = getFolderRows();
+    // 1. Exact folderId match if known
+    if (folderObj.folderId) {
+      for (const tr of rows) {
+        const info = getFolderInfo(tr);
+        if (info.folderId && info.folderId === folderObj.folderId) return tr;
+      }
+    }
+    // 2. Exact full path match
+    for (const tr of rows) {
+      if (computeFolderPath(tr) === folderObj.path) return tr;
+    }
+    // 3. Fallback: level + name match
+    for (const tr of rows) {
+      const info = getFolderInfo(tr);
+      if (info.level === folderObj.level && info.name === folderObj.name) return tr;
+    }
+    return null;
+  }
+
+  function getSelectedFolderRow() {
+    return document.querySelector('table[data-testid="grid-folders"] tbody tr.selected-table-row');
+  }
+
+  function computeFolderPath(targetTr) {
+    const rows = getFolderRows();
+    const idx = rows.indexOf(targetTr);
+    if (idx === -1) return '';
+    const info = getFolderInfo(targetTr);
+    const parts = [info.name];
+    let wantLevel = info.level - 1;
+    for (let i = idx - 1; i >= 0 && wantLevel >= 0; i--) {
+      const rInfo = getFolderInfo(rows[i]);
+      if (rInfo.level === wantLevel) {
+        parts.unshift(rInfo.name);
+        wantLevel--;
+      }
+    }
+    return parts.join(' > ');
+  }
+
+  function parseFolderIdFromUrl() {
+    const m = window.location.pathname.match(/\/folder\/(\d+)/);
+    return m ? m[1] : '';
+  }
+
+  function parseArticleIdFromUrl() {
+    const m = window.location.pathname.match(/\/article\/(\d+)/);
+    return m ? m[1] : '';
+  }
+
+  function formatDuration(ms) {
+    const sec = Math.floor(ms / 1000);
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return m > 0 ? `${m}m ${s}s` : `${s}s`;
+  }
+
+  function sanitizeFilename(name) {
+    return (name || 'egain-export')
+      .replace(/[<>:"/\\|?*\x00-\x1F]+/g, '_')
+      .replace(/\s+/g, '_')
+      .replace(/_+/g, '_')
+      .slice(0, 80);
+  }
+
+  function timestampSlug() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
+  }
+
+  function triggerDownload(content, filename, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 500);
+  }
+
+  // ---------- Scanner State ----------
+  const state = {
+    running: false,
+    paused: false,
+    stopRequested: false,
+    stoppedMidScan: false,
+    resumeIndex: 0,
+    seenArticleKeys: new Set(),
+    startedAt: 0,
+    rootName: '',
+    rootPath: '',
+    folders: [],
+    articles: [],
+    errors: [],
+    stats: {
+      foldersTotal: 0,
+      foldersDone: 0,
+      articlesDone: 0,
+      emptyArticles: 0,
+      checkedOutArticles: 0,
+    },
+  };
+
+  async function waitWhilePaused() {
+    while (state.paused && !state.stopRequested) {
+      await sleep(200);
+    }
+  }
+
+  async function waitFor(predicate, timeoutMs = 10000, intervalMs = 120) {
+    const start = Date.now();
+    while (Date.now() - start < timeoutMs) {
+      if (state.stopRequested) return false;
+      try {
+        const res = predicate();
+        if (res) return res;
+      } catch (_) {}
+      await sleep(intervalMs);
+    }
+    return false;
+  }
+
+  // ---------- Tree Expansion ----------
+  async function expandSubtree(rootTr) {
+    const rootInfo = getFolderInfo(rootTr);
+    const rootLevel = rootInfo.level;
+    const rootFolderObj = {
+      name: rootInfo.name,
+      level: rootInfo.level,
+      path: computeFolderPath(rootTr),
+      folderId: rootInfo.folderId || parseFolderIdFromUrl(),
+    };
+
+    // Expand root if collapsed
+    if (rootInfo.expandBtn && rootInfo.expandState === 'Expand') {
+      rootInfo.tr.scrollIntoView({ block: 'nearest' });
+      rootInfo.expandBtn.click();
+      await waitFor(() => {
+        const cur = findLiveFolderRow(rootFolderObj);
+        const btn = cur && cur.querySelector('[role="button"].expand-icon');
+        return btn && btn.getAttribute('title') === 'Collapse';
+      }, 8000, 60);
+      await sleep(80);
+    }
+
+    // Iteratively expand any collapsed descendant
+    let expandedSomething = true;
+    let safetyPasses = 0;
+    while (expandedSomething && safetyPasses < 100 && !state.stopRequested) {
+      await waitWhilePaused();
+      expandedSomething = false;
+      safetyPasses++;
+
+      const rows = getFolderRows();
+      const liveRoot = findLiveFolderRow(rootFolderObj);
+      const rootIdx = liveRoot ? rows.indexOf(liveRoot) : -1;
+      if (rootIdx === -1) break;
+
+      for (let i = rootIdx + 1; i < rows.length; i++) {
+        if (state.stopRequested) break;
+        const rInfo = getFolderInfo(rows[i]);
+        if (rInfo.level <= rootLevel) break;
+
+        if (rInfo.expandBtn && rInfo.expandState === 'Expand') {
+          const targetObj = {
+            name: rInfo.name,
+            level: rInfo.level,
+            path: computeFolderPath(rows[i]),
+            folderId: rInfo.folderId,
+          };
+          setStatus(`Expanding folder: ${rInfo.name}...`);
+          rInfo.tr.scrollIntoView({ block: 'nearest' });
+          rInfo.expandBtn.click();
+          await waitFor(() => {
+            const cur = findLiveFolderRow(targetObj);
+            const btn = cur && cur.querySelector('[role="button"].expand-icon');
+            return btn && btn.getAttribute('title') === 'Collapse';
+          }, 8000, 60);
+          await sleep(80);
+          expandedSomething = true;
+          break; // Re-read rows since DOM updated
+        }
+      }
+    }
+
+    // Collect full subtree in order (store stable identifiers, not DOM nodes)
+    const finalRows = getFolderRows();
+    const liveRoot = findLiveFolderRow(rootFolderObj);
+    const finalRootIdx = liveRoot ? finalRows.indexOf(liveRoot) : -1;
+    if (finalRootIdx === -1) return [];
+
+    const collected = [];
+    for (let i = finalRootIdx; i < finalRows.length; i++) {
+      const rInfo = getFolderInfo(finalRows[i]);
+      if (i > finalRootIdx && rInfo.level <= rootLevel) break;
+      collected.push({
+        name: rInfo.name,
+        level: rInfo.level,
+        relativeDepth: rInfo.level - rootLevel,
+        path: computeFolderPath(finalRows[i]),
+        folderId: rInfo.folderId || '',
+        isLeaf: rInfo.expandState === 'Leaf',
+        articleCount: 0,
+        status: 'pending',
+        currentArticle: '',
+      });
+    }
+    return collected;
+  }
+
+  // ---------- Folder Selection & Article List ----------
+  function getArticleRows() {
+    return Array.from(
+      document.querySelectorAll('table#table-article_list tbody[data-testid="grid-body-articles"] tr')
+    ).filter((tr) => tr.querySelector('.article-name, [data-testid^="label-articles-alternate-id-"]'));
+  }
+
+  function isArticleListEmpty() {
+    const tbody = document.querySelector('tbody[data-testid="grid-body-articles"]');
+    if (!tbody) return false;
+    return tbody.querySelectorAll('tr').length === 0 && tbody.textContent.includes('No article to display');
+  }
+
+  function getPaginationInfo() {
+    const input = document.querySelector('#in-eg-paginator-pg-no, [data-testid="text-input-field-articles-current-page"]');
+    const totalEl = document.querySelector('[data-testid="label-articles-total-pages"]');
+    const nextBtn = document.querySelector('a#ic-eg-paginator-next-page-articles, [data-testid="button-articles-next-page"]');
+    const current = input ? parseInt(input.value, 10) || 1 : 1;
+    let total = 1;
+    if (totalEl) {
+      const m = totalEl.textContent.match(/(\d+)/);
+      if (m) total = parseInt(m[1], 10) || 1;
+    }
+    return { current, total, nextBtn };
+  }
+
+  function getArticleListSignature() {
+    if (isArticleListEmpty()) return '__EMPTY__';
+    const rows = getArticleRows();
+    if (rows.length === 0) return '__LOADING__';
+    return rows
+      .map((tr) => {
+        const m = parseArticleRowMetadata(tr);
+        return `${m.articleId}|${m.title}`;
+      })
+      .join('||');
+  }
+
+  function hasVisibleLoader(root) {
+    const scope = root || document;
+    const loaders = scope.querySelectorAll('.spinner, .loading, [role="progressbar"], [aria-busy="true"], [class*="loader" i]');
+    for (const el of loaders) {
+      const style = window.getComputedStyle(el);
+      if (style.display !== 'none' && style.visibility !== 'hidden' && el.offsetParent !== null) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  async function selectFolderAndWait(folderObj) {
+    const prevFolderId = parseFolderIdFromUrl();
+    const prevSig = getArticleListSignature();
+    const clickPerfTime = performance.now();
+
+    let liveTr = findLiveFolderRow(folderObj);
+    if (!liveTr) {
+      throw new Error(`Could not locate folder row in DOM: ${folderObj.path}`);
+    }
+
+    liveTr.scrollIntoView({ block: 'center' });
+    await sleep(40);
+
+    const alreadySelected = liveTr.classList.contains('selected-table-row');
+    if (!alreadySelected) {
+      const clickTarget =
+        liveTr.querySelector('.listViewForTree .common-ellipses') ||
+        liveTr.querySelector('.listViewForTree > div[title]:not(.expand-icon)') ||
+        liveTr.querySelector('td.listViewForTreeContainer') ||
+        liveTr;
+
+      clickTarget.click();
+
+      let selected = await waitFor(() => {
+        const cur = findLiveFolderRow(folderObj);
+        return cur && cur.classList.contains('selected-table-row');
+      }, 3500, 50);
+
+      // Retry click on the <td> cell if the inner span didn't trigger selection
+      if (!selected) {
+        liveTr = findLiveFolderRow(folderObj);
+        const td = liveTr && (liveTr.querySelector('td.listViewForTreeContainer') || liveTr);
+        if (td) td.click();
+        selected = await waitFor(() => {
+          const cur = findLiveFolderRow(folderObj);
+          return cur && cur.classList.contains('selected-table-row');
+        }, 3500, 50);
+      }
+
+      if (!selected) {
+        throw new Error(`Failed to select folder: ${folderObj.path}`);
+      }
+
+      // Wait for URL folder ID to change
+      await waitFor(() => {
+        const curId = parseFolderIdFromUrl();
+        return curId && curId !== prevFolderId;
+      }, 5000, 50);
+
+      const newFolderId = parseFolderIdFromUrl() || folderObj.folderId || '';
+      const articleListWrap = document.querySelector('div.article_list_css') || document;
+
+      const hasNewRowsNow = () => {
+        const curSig = getArticleListSignature();
+        return (
+          curSig !== '__LOADING__' &&
+          curSig !== '__EMPTY__' &&
+          curSig !== prevSig &&
+          !hasVisibleLoader(articleListWrap)
+        );
+      };
+
+      const speedMode = ui.optSpeed ? ui.optSpeed.value : 'balanced';
+      const quietWait = speedMode === 'thorough' ? 1200 : speedMode === 'fast' ? 400 : 750;
+      const emptyExtraWait = speedMode === 'thorough' ? 1400 : speedMode === 'fast' ? 400 : 800;
+
+      await waitForApiSettle(clickPerfTime, [newFolderId, 'article'], quietWait, 12000, hasNewRowsNow);
+
+      // If previous folder had articles, ensure the DOM list actually updated away from prevSig
+      if (prevSig !== '__EMPTY__' && prevSig !== '__LOADING__') {
+        await waitFor(() => {
+          const curSig = getArticleListSignature();
+          return curSig !== '__LOADING__' && curSig !== prevSig && !hasVisibleLoader(articleListWrap);
+        }, 8000, 60);
+      } else {
+        await waitFor(() => !hasVisibleLoader(articleListWrap), 6000, 60);
+        // When moving from an empty folder to another folder, wait briefly in case the article-list XHR was queued after folder metadata
+        if (isArticleListEmpty()) {
+          await waitFor(hasNewRowsNow, emptyExtraWait, 60);
+        }
+      }
+
+      await sleep(120);
+    }
+
+    // Final check: wait for either real article rows or "No article to display"
+    await waitFor(() => isArticleListEmpty() || getArticleRows().length > 0, 6000, 60);
+
+    // Always capture the live folder ID from the URL
+    const urlFolderId = parseFolderIdFromUrl();
+    if (urlFolderId) {
+      folderObj.folderId = urlFolderId;
+    }
+  }
+
+  function parseArticleRowMetadata(tr) {
+    const nameEl = tr.querySelector('.article-name, [data-testid^="label-articles-article-name-"]');
+    const altIdEl = tr.querySelector('[data-testid^="label-articles-alternate-id-"]');
+    const checkedOutEl = tr.querySelector('span[data-testid^="label-articles-article-checked-out-by-"]');
+    const availEl = tr.querySelector('span[data-testid^="label-articles-article-available-"]');
+    const modByEl = tr.querySelector('[data-testid^="label-articles-article-last-modified-by-"]');
+    const modDateEl = tr.querySelector('span.list-time-cell, [data-testid^="label-articles-last-modified-date-"]');
+
+    const checkedOutTitle = checkedOutEl ? checkedOutEl.getAttribute('title') || 'Checked out' : '';
+    const checkedOutBy = checkedOutTitle.replace(/^Checked out by\s*/i, '').trim();
+
+    return {
+      clickEl: nameEl || tr.querySelector('.article-list-tile-row') || tr,
+      title: cleanText(nameEl ? nameEl.textContent : ''),
+      articleId: cleanText(altIdEl ? altIdEl.textContent : ''),
+      isCheckedOut: Boolean(checkedOutEl),
+      checkedOutBy,
+      isAvailable: Boolean(availEl),
+      listModifiedBy: cleanText(modByEl ? modByEl.textContent : ''),
+      listModifiedDate: cleanText(modDateEl ? modDateEl.textContent : ''),
+    };
+  }
+
+  // ---------- Article Preview / Body Extraction ----------
+  async function openAndExtractArticle(rowMeta) {
+    const prevArticleId = parseArticleIdFromUrl();
+    const prevIframe = document.querySelector('iframe.cke_wysiwyg_frame');
+    const prevIframeTitle = prevIframe ? prevIframe.getAttribute('title') || '' : '';
+
+    rowMeta.clickEl.scrollIntoView({ block: 'nearest' });
+    rowMeta.clickEl.click();
+
+    // Fast, exact readiness check: poll every 50ms until the new article's CKEditor iframe mounts with its exact ID
+    await waitFor(() => {
+      const curArtId = parseArticleIdFromUrl();
+      const titleEl = document.querySelector('.article-name-component_input-span');
+      const shownTitle = titleEl ? cleanText(titleEl.getAttribute('title') || titleEl.textContent) : '';
+      const iframe = document.querySelector('iframe.cke_wysiwyg_frame');
+      const iframeTitle = iframe ? iframe.getAttribute('title') || '' : '';
+
+      const idChanged = curArtId && curArtId !== prevArticleId;
+      const titleMatches = shownTitle && shownTitle === rowMeta.title;
+      const iframeReady =
+        iframe &&
+        iframe.contentDocument &&
+        iframe.contentDocument.body &&
+        (curArtId ? iframeTitle.includes(curArtId) : iframeTitle !== prevIframeTitle || titleMatches);
+
+      return (idChanged || titleMatches) && iframeReady;
+    }, 8000, 50);
+
+    // Wait for CKEditor body HTML to populate (exits immediately once non-empty; caps at 1.2s for genuinely empty drafts)
+    await waitFor(() => {
+      const f = document.querySelector('iframe.cke_wysiwyg_frame');
+      if (!f || !f.contentDocument || !f.contentDocument.body) return false;
+      const html = (f.contentDocument.body.innerHTML || '').trim();
+      return html.length > 0 && html !== '<p><br></p>' && html !== '<p></p>' && html !== '<br>';
+    }, 1200, 50);
+    await sleep(60);
+
+    const url = window.location.href;
+    const numericId = parseArticleIdFromUrl();
+
+    // Stage & availability badges
+    const stageEl = document.querySelector('[data-testid="button-article-stage"] #article-workflow-stage .article_stage');
+    const availBadgeEl = document.querySelector('[data-testid="button-article-stage"] .availability-badge');
+    const stage = cleanText((stageEl && (stageEl.getAttribute('title') || stageEl.textContent)) || '');
+    const availabilityBadge = cleanText((availBadgeEl && (availBadgeEl.getAttribute('title') || availBadgeEl.textContent)) || '');
+
+    // Properties panel
+    const propModByEl = document.querySelector('#summary-last-modified-by, [data-testid="label-article-properties-additional-details-last-modified-by-value"]');
+    const propModOnEl = document.querySelector('#summary-last-modified-on, [data-testid="label-article-properties-additional-details-last-modified-on-value"]');
+    const propLangEl = document.querySelector('#summary-language, [data-testid="label-article-properties-additional-details-language-value"]');
+    const availDateEl = document.querySelector('[data-testid="label-article-publishing-dates-availability-date-value"]');
+    const artTypeEl = document.querySelector('[data-testid="label-article-article-type-value"]');
+
+    let aiInstantAnswer = '';
+    const aiQuestionEl = document.querySelector('[data-testid="label-article-ai-value"]');
+    if (aiQuestionEl && aiQuestionEl.parentElement) {
+      const siblingVal = aiQuestionEl.parentElement.querySelector('div.d-focus[title]');
+      aiInstantAnswer = cleanText((siblingVal && (siblingVal.getAttribute('title') || siblingVal.textContent)) || '');
+    }
+
+    // Custom attributes
+    const attrTitles = Array.from(document.querySelectorAll('[data-testid="label-article-custom-attribute-title"]'));
+    const attrValues = Array.from(document.querySelectorAll('[data-testid="label-article-custom-attribute-value"]'));
+    const customAttrs = [];
+    for (let i = 0; i < Math.max(attrTitles.length, attrValues.length); i++) {
+      const k = cleanText(attrTitles[i] ? attrTitles[i].textContent : '');
+      const v = cleanText(attrValues[i] ? attrValues[i].textContent : '');
+      if (k || v) customAttrs.push(`${k}: ${v}`);
+    }
+
+    // Body HTML & Text from same-origin CKEditor iframe
+    let bodyHtml = '';
+    let bodyText = '';
+    let imageCount = 0;
+    let linkCount = 0;
+    let tableCount = 0;
+    let editorMode = 'unknown';
+
+    const iframe = document.querySelector('iframe.cke_wysiwyg_frame');
+    if (iframe && iframe.contentDocument && iframe.contentDocument.body) {
+      const doc = iframe.contentDocument;
+      const body = doc.body;
+      editorMode = body.getAttribute('contenteditable') === 'true' ? 'draft-editor' : 'read-only-preview';
+      bodyHtml = (body.innerHTML || '').trim();
+      bodyText = (body.innerText || '').replace(/\u00a0/g, ' ').trim();
+      imageCount = body.querySelectorAll('img').length;
+      linkCount = body.querySelectorAll('a[href]').length;
+      tableCount = body.querySelectorAll('table').length;
+    } else {
+      // Fallback: check if CKEditor is in raw Source mode
+      const sourceArea = document.querySelector('textarea.cke_source');
+      if (sourceArea) {
+        editorMode = 'source-mode';
+        bodyHtml = (sourceArea.value || '').trim();
+        const tmp = document.createElement('div');
+        tmp.innerHTML = bodyHtml;
+        bodyText = (tmp.innerText || tmp.textContent || '').trim();
+        imageCount = tmp.querySelectorAll('img').length;
+        linkCount = tmp.querySelectorAll('a[href]').length;
+        tableCount = tmp.querySelectorAll('table').length;
+      }
+    }
+
+    const words = bodyText ? bodyText.split(/\s+/).filter(Boolean).length : 0;
+    const isEmpty = words === 0 && imageCount === 0 && tableCount === 0;
+
+    return {
+      url,
+      numericId,
+      stage: stage || (rowMeta.isCheckedOut ? 'Draft' : rowMeta.isAvailable ? 'Published' : ''),
+      availabilityBadge,
+      editorMode,
+      lastModifiedBy: cleanText(propModByEl ? propModByEl.textContent : '') || rowMeta.listModifiedBy,
+      lastModifiedOn: cleanText(propModOnEl ? propModOnEl.textContent : '') || rowMeta.listModifiedDate,
+      language: cleanText(propLangEl ? propLangEl.textContent : ''),
+      availabilityDate: cleanText(availDateEl ? availDateEl.textContent : ''),
+      articleType: cleanText(artTypeEl ? artTypeEl.textContent : ''),
+      aiInstantAnswer,
+      customAttributes: customAttrs.join(' | '),
+      wordCount: words,
+      isEmpty,
+      imageCount,
+      linkCount,
+      tableCount,
+      bodyText,
+      bodyHtml,
+    };
+  }
+
+  // ---------- Main Scan Loop ----------
+  async function runScan(resume = false) {
+    const canResume = resume && state.stoppedMidScan && state.folders.length > 0 && state.resumeIndex < state.folders.length;
+    const rootTr = getSelectedFolderRow();
+    if (!canResume && !rootTr) {
+      setStatus('Please click a folder in the Folders tree first, then click Start Scan.', true);
+      return;
+    }
+
+    const optIncludeBody = ui.optBody.checked;
+    const optIncludeEmptyFolders = ui.optEmptyFolders.checked;
+
+    state.running = true;
+    state.paused = false;
+    state.stopRequested = false;
+
+    if (!canResume) {
+      state.stoppedMidScan = false;
+      state.resumeIndex = 0;
+      state.seenArticleKeys = new Set();
+      state.startedAt = Date.now();
+      state.folders = [];
+      state.articles = [];
+      state.errors = [];
+      state.stats = {
+        foldersTotal: 0,
+        foldersDone: 0,
+        articlesDone: 0,
+        emptyArticles: 0,
+        checkedOutArticles: 0,
+      };
+      const rootInfo = getFolderInfo(rootTr);
+      state.rootName = rootInfo.name;
+      state.rootPath = computeFolderPath(rootTr);
+      ui.accuracy.style.display = 'none';
+      updateButtons();
+      updateStatsUI();
+      setStatus(`Expanding all subfolders under "${state.rootName}"...`);
+    } else {
+      state.stoppedMidScan = false;
+      updateButtons();
+      updateStatsUI();
+      setStatus(`Continuing scan of "${state.rootName}" from folder ${state.resumeIndex + 1}/${state.folders.length}...`);
+    }
+
+    // Clear old resource timings at scan start/resume so buffer stays clean
+    try {
+      if (performance.clearResourceTimings) performance.clearResourceTimings();
+    } catch (_) {}
+
+    const seenArticleKeys = state.seenArticleKeys;
+
+    try {
+      const folders = canResume ? state.folders : await expandSubtree(rootTr);
+      state.folders = folders;
+      state.stats.foldersTotal = folders.length;
+      updateStatsUI();
+      renderLiveTree(true);
+
+      for (let fIdx = canResume ? state.resumeIndex : 0; fIdx < folders.length; fIdx++) {
+        if (state.stopRequested) {
+          state.resumeIndex = fIdx;
+          break;
+        }
+        await waitWhilePaused();
+        if (state.stopRequested) {
+          state.resumeIndex = fIdx;
+          break;
+        }
+
+        const folder = folders[fIdx];
+        folder.status = 'scanning';
+        folder.currentArticle = '';
+        renderLiveTree(true);
+        setStatus(`Folder ${fIdx + 1}/${folders.length}: ${folder.name}`);
+
+        try {
+          await selectFolderAndWait(folder);
+
+          if (isArticleListEmpty()) {
+            folder.articleCount = 0;
+            if (optIncludeEmptyFolders) {
+              state.articles.push({
+                recordType: 'Empty Folder',
+                folderPath: folder.path,
+                folderName: folder.name,
+                folderId: folder.folderId,
+                title: '',
+                articleId: '',
+                numericId: '',
+                stage: '',
+                availabilityBadge: '',
+                isAvailable: '',
+                isCheckedOut: '',
+                checkedOutBy: '',
+                lastModifiedBy: '',
+                lastModifiedOn: '',
+                language: '',
+                availabilityDate: '',
+                articleType: '',
+                aiInstantAnswer: '',
+                customAttributes: '',
+                articleUrl: window.location.href,
+                isEmpty: '',
+                wordCount: 0,
+                imageCount: 0,
+                linkCount: 0,
+                tableCount: 0,
+                bodyText: '',
+                bodyHtml: '',
+              });
+            }
+          } else {
+            let pageNum = 1;
+            let totalPages = 1;
+
+            do {
+              if (state.stopRequested) break;
+              await waitWhilePaused();
+
+              const pag = getPaginationInfo();
+              pageNum = pag.current;
+              totalPages = pag.total;
+
+              // Snapshot the articles on this page by stable ID/title so React re-renders can't shift indices
+              const pageTargets = getArticleRows()
+                .map((tr) => parseArticleRowMetadata(tr))
+                .filter((m) => m.title || m.articleId);
+
+              for (let rIdx = 0; rIdx < pageTargets.length; rIdx++) {
+                if (state.stopRequested) break;
+                await waitWhilePaused();
+                if (state.stopRequested) break;
+
+                const target = pageTargets[rIdx];
+                // Re-query the live row matching this articleId (or title)
+                const liveTr = getArticleRows().find((tr) => {
+                  const m = parseArticleRowMetadata(tr);
+                  return (target.articleId && m.articleId === target.articleId) || m.title === target.title;
+                });
+                if (!liveTr) continue;
+
+                const rowMeta = parseArticleRowMetadata(liveTr);
+                if (!rowMeta.title && !rowMeta.articleId) continue;
+                folder.articleCount++;
+                folder.currentArticle = rowMeta.title;
+                renderLiveTree(false);
+                setStatus(
+                  `Folder ${fIdx + 1}/${folders.length} (${folder.name}) · Article ${rIdx + 1}/${pageTargets.length}: ${rowMeta.title}`
+                );
+
+                let detail = {
+                  url: window.location.href,
+                  numericId: '',
+                  stage: rowMeta.isCheckedOut ? 'Draft/Checked Out' : rowMeta.isAvailable ? 'Published' : '',
+                  availabilityBadge: rowMeta.isAvailable ? 'Available' : '',
+                  editorMode: 'metadata-only',
+                  lastModifiedBy: rowMeta.listModifiedBy,
+                  lastModifiedOn: rowMeta.listModifiedDate,
+                  language: '',
+                  availabilityDate: '',
+                  articleType: '',
+                  aiInstantAnswer: '',
+                  customAttributes: '',
+                  wordCount: '',
+                  isEmpty: '',
+                  imageCount: '',
+                  linkCount: '',
+                  tableCount: '',
+                  bodyText: '',
+                  bodyHtml: '',
+                };
+
+                if (optIncludeBody) {
+                  try {
+                    detail = await openAndExtractArticle(rowMeta);
+                  } catch (err) {
+                    state.errors.push({
+                      folderPath: folder.path,
+                      articleTitle: rowMeta.title,
+                      articleId: rowMeta.articleId,
+                      error: String(err && err.message ? err.message : err),
+                    });
+                  }
+                }
+
+                // Cross-check true owning folder from the opened article's URL so an article is NEVER misfiled under the wrong folder
+                const urlOwnerFolderId = detail.url ? (detail.url.match(/\/folder\/(\d+)/) || [])[1] || '' : '';
+                let resolvedFolder = folder;
+                if (urlOwnerFolderId && folder.folderId && urlOwnerFolderId !== folder.folderId) {
+                  const matchedFolder = state.folders.find((f) => f.folderId === urlOwnerFolderId);
+                  if (matchedFolder) {
+                    resolvedFolder = matchedFolder;
+                    // Remove any false "Empty Folder" placeholder previously recorded for that true folder
+                    for (let k = state.articles.length - 1; k >= 0; k--) {
+                      if (
+                        state.articles[k].recordType === 'Empty Folder' &&
+                        state.articles[k].folderId === resolvedFolder.folderId
+                      ) {
+                        state.articles.splice(k, 1);
+                      }
+                    }
+                  }
+                }
+
+                // Deduplicate so the same article is never written twice
+                const dedupeKey = detail.numericId || rowMeta.articleId || `${resolvedFolder.folderId}::${rowMeta.title}`;
+                if (seenArticleKeys.has(dedupeKey)) {
+                  continue;
+                }
+                seenArticleKeys.add(dedupeKey);
+
+                const record = {
+                  recordType: 'Article',
+                  folderPath: resolvedFolder.path,
+                  folderName: resolvedFolder.name,
+                  folderId: resolvedFolder.folderId || urlOwnerFolderId,
+                  title: rowMeta.title,
+                  articleId: rowMeta.articleId,
+                  numericId: detail.numericId,
+                  stage: detail.stage,
+                  availabilityBadge: detail.availabilityBadge,
+                  isAvailable: rowMeta.isAvailable ? 'Yes' : 'No',
+                  isCheckedOut: rowMeta.isCheckedOut ? 'Yes' : 'No',
+                  checkedOutBy: rowMeta.checkedOutBy,
+                  lastModifiedBy: detail.lastModifiedBy,
+                  lastModifiedOn: detail.lastModifiedOn,
+                  language: detail.language,
+                  availabilityDate: detail.availabilityDate,
+                  articleType: detail.articleType,
+                  aiInstantAnswer: detail.aiInstantAnswer,
+                  customAttributes: detail.customAttributes,
+                  articleUrl: detail.url,
+                  isEmpty: detail.isEmpty === '' ? '' : detail.isEmpty ? 'TRUE' : 'FALSE',
+                  wordCount: detail.wordCount,
+                  imageCount: detail.imageCount,
+                  linkCount: detail.linkCount,
+                  tableCount: detail.tableCount,
+                  bodyText: detail.bodyText,
+                  bodyHtml: detail.bodyHtml,
+                };
+
+                state.articles.push(record);
+                state.stats.articlesDone++;
+                if (record.isEmpty === 'TRUE') state.stats.emptyArticles++;
+                if (rowMeta.isCheckedOut) state.stats.checkedOutArticles++;
+                updateStatsUI();
+              }
+
+              // Move to next page if needed
+              if (pageNum < totalPages && !state.stopRequested) {
+                const nextPag = getPaginationInfo();
+                if (nextPag.nextBtn) {
+                  const targetPage = pageNum + 1;
+                  nextPag.nextBtn.click();
+                  await waitFor(() => getPaginationInfo().current === targetPage, 8000);
+                  await sleep(500);
+                } else {
+                  break;
+                }
+              }
+            } while (pageNum < totalPages && !state.stopRequested);
+          }
+          if (state.stopRequested) {
+            folder.status = 'pending';
+            folder.currentArticle = '';
+            state.resumeIndex = fIdx;
+            renderLiveTree(false);
+            break;
+          }
+          folder.status = 'done';
+          folder.currentArticle = '';
+        } catch (err) {
+          folder.status = 'error';
+          folder.currentArticle = '';
+          state.errors.push({
+            folderPath: folder.path,
+            articleTitle: '',
+            articleId: '',
+            error: String(err && err.message ? err.message : err),
+          });
+        }
+
+        state.stats.foldersDone = fIdx + 1;
+        state.resumeIndex = fIdx + 1;
+        updateStatsUI();
+        renderLiveTree(false);
+      }
+
+      const elapsed = formatDuration(Date.now() - state.startedAt);
+      const acc = computeScanAccuracy();
+      if (state.stopRequested && state.resumeIndex < state.folders.length) {
+        state.stoppedMidScan = true;
+        setStatus(`Stopped at folder ${state.resumeIndex}/${state.stats.foldersTotal} (${state.stats.articlesDone} articles · ${acc.pct}% accuracy). Click Resume Scan to continue or export partial results below.`);
+      } else {
+        state.stoppedMidScan = false;
+        setStatus(`Done in ${elapsed}! Scanned ${state.stats.foldersDone} folders and ${state.stats.articlesDone} articles (${acc.pct}% accuracy).`);
+      }
+      updateAccuracyUI();
+    } catch (err) {
+      setStatus(`Error: ${err.message || err}`, true);
+    } finally {
+      state.running = false;
+      state.paused = false;
+      updateButtons();
+    }
+  }
+
+  // ---------- Exporters (Excel .xlsx, JSON, HTML, Markdown) ----------
+  function xmlEsc(val, maxLen = 32000) {
+    let s = val === null || val === undefined ? '' : String(val);
+    if (maxLen && s.length > maxLen) {
+      s = s.slice(0, maxLen) + ' ... [TRUNCATED FOR EXCEL 32K LIMIT — SEE JSON/HTML EXPORT]';
+    }
+    return s
+      .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function colLetter(idx) {
+    let s = '';
+    let n = idx + 1;
+    while (n > 0) {
+      const r = (n - 1) % 26;
+      s = String.fromCharCode(65 + r) + s;
+      n = Math.floor((n - 1) / 26);
+    }
+    return s;
+  }
+
+  function buildWorksheetXml(rows, colWidths, options = {}) {
+    const freezeHeader = options.freezeHeader !== false;
+    const autoFilter = Boolean(options.autoFilter && rows.length > 0 && rows[0].length > 0);
+    const maxCols = rows.reduce((m, r) => Math.max(m, r.length), 0);
+    const lastCol = colLetter(Math.max(0, maxCols - 1));
+
+    const colsXml = colWidths && colWidths.length
+      ? '<cols>' + colWidths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>'
+      : '';
+
+    const viewsXml = freezeHeader
+      ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+      : '<sheetViews><sheetView workbookViewId="0"/></sheetViews>';
+
+    const rowXmls = [];
+    for (let rIdx = 0; rIdx < rows.length; rIdx++) {
+      const r = rows[rIdx];
+      const rNum = rIdx + 1;
+      const isHeader = rIdx === 0 && options.headerRow !== false;
+      const cells = [];
+      for (let cIdx = 0; cIdx < r.length; cIdx++) {
+        const ref = colLetter(cIdx) + rNum;
+        const cell = r[cIdx];
+        const styleId = isHeader ? 1 : (cell && typeof cell === 'object' && cell.s !== undefined ? cell.s : 0);
+
+        if (cell && typeof cell === 'object' && cell.link) {
+          const urlSafe = xmlEsc(cell.link, 2000).replace(/"/g, '""');
+          const labelSafe = xmlEsc(cell.text || cell.link, 2000);
+          cells.push(`<c r="${ref}" t="str" s="${styleId || 2}"><f>HYPERLINK("${urlSafe}","${labelSafe.replace(/"/g, '""')}")</f><v>${labelSafe}</v></c>`);
+        } else {
+          const val = cell && typeof cell === 'object' && 'v' in cell ? cell.v : cell;
+          if (val === '' || val === null || val === undefined) {
+            if (styleId) cells.push(`<c r="${ref}" s="${styleId}"/>`);
+          } else if (typeof val === 'number' && Number.isFinite(val)) {
+            cells.push(`<c r="${ref}" t="n" s="${styleId}"><v>${val}</v></c>`);
+          } else {
+            cells.push(`<c r="${ref}" t="inlineStr" s="${styleId}"><is><t xml:space="preserve">${xmlEsc(val)}</t></is></c>`);
+          }
+        }
+      }
+      rowXmls.push(`<row r="${rNum}"${isHeader ? ' ht="22" customHeight="1"' : ''}>${cells.join('')}</row>`);
+    }
+
+    const filterXml = autoFilter ? `<autoFilter ref="A1:${lastCol}${rows.length}"/>` : '';
+    return (
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      viewsXml +
+      colsXml +
+      '<sheetData>' + rowXmls.join('') + '</sheetData>' +
+      filterXml +
+      '</worksheet>'
+    );
+  }
+
+  function makeZipUint8(entries) {
+    const enc = new TextEncoder();
+    const crcTable = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      crcTable[i] = c >>> 0;
+    }
+    const crc32 = (bytes) => {
+      let c = 0xFFFFFFFF;
+      for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+      return (c ^ 0xFFFFFFFF) >>> 0;
+    };
+
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+
+    for (const entry of entries) {
+      const nameBytes = enc.encode(entry.name);
+      const dataBytes = enc.encode(entry.content);
+      const crc = crc32(dataBytes);
+      const size = dataBytes.length;
+
+      const lh = new Uint8Array(30 + nameBytes.length);
+      const lv = new DataView(lh.buffer);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0x0800, true);
+      lv.setUint16(8, 0, true);
+      lv.setUint16(10, 0, true);
+      lv.setUint16(12, 0x5421, true);
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, size, true);
+      lv.setUint32(22, size, true);
+      lv.setUint16(26, nameBytes.length, true);
+      lv.setUint16(28, 0, true);
+      lh.set(nameBytes, 30);
+      localParts.push(lh, dataBytes);
+
+      const ch = new Uint8Array(46 + nameBytes.length);
+      const cv = new DataView(ch.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint16(12, 0, true);
+      cv.setUint16(14, 0x5421, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, size, true);
+      cv.setUint32(24, size, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint16(30, 0, true);
+      cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true);
+      cv.setUint16(36, 0, true);
+      cv.setUint32(38, 0, true);
+      cv.setUint32(42, offset, true);
+      ch.set(nameBytes, 46);
+      centralParts.push(ch);
+
+      offset += lh.length + size;
+    }
+
+    const centralSize = centralParts.reduce((s, p) => s + p.length, 0);
+    const eocd = new Uint8Array(22);
+    const ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(4, 0, true);
+    ev.setUint16(6, 0, true);
+    ev.setUint16(8, entries.length, true);
+    ev.setUint16(10, entries.length, true);
+    ev.setUint32(12, centralSize, true);
+    ev.setUint32(16, offset, true);
+    ev.setUint16(20, 0, true);
+
+    const out = new Uint8Array(offset + centralSize + 22);
+    let pos = 0;
+    for (const p of localParts) { out.set(p, pos); pos += p.length; }
+    for (const p of centralParts) { out.set(p, pos); pos += p.length; }
+    out.set(eocd, pos);
+    return out;
+  }
+
+  function exportExcel() {
+    const includeHtml = ui.optHtmlInCsv.checked;
+    const onlyArticles = state.articles.filter((r) => r.recordType === 'Article');
+    const foldersWithArticles = state.folders.filter((f) => f.articleCount > 0).length;
+    const emptyFolderCount = state.folders.length - foldersWithArticles;
+
+    // Sheet 1: Summary
+    const acc = computeScanAccuracy();
+    const summaryRows = [
+      ['Metric', 'Value'],
+      ['Product / Root Folder', state.rootName],
+      ['Full Path', state.rootPath],
+      ['Exported At', new Date().toLocaleString()],
+      ['Scanner Version', 'ePilot v' + VERSION],
+      ['Scan Accuracy (%)', acc.pct + '% (' + acc.checksPassed + '/' + acc.totalChecks + ' checks passed)'],
+      ['Total Folders Scanned', state.folders.length],
+      ['Folders With Articles', foldersWithArticles],
+      ['Empty Structural Folders', emptyFolderCount],
+      ['Total Articles', onlyArticles.length],
+      ['Checked Out (Locked)', state.stats.checkedOutArticles],
+      ['Empty Body Articles', state.stats.emptyArticles],
+      ['Errors', state.errors.length],
+      ['', ''],
+      [{ v: 'Folder Path', s: 1 }, { v: 'Article Count', s: 1 }],
+      ...state.folders.map((f) => [f.path, f.articleCount]),
+    ];
+    const sheetSummary = buildWorksheetXml(summaryRows, [65, 28], { freezeHeader: true });
+
+    // Sheet 2: Articles
+    const headers = [
+      'Record Type', 'Folder Path', 'Folder Name', 'Folder ID',
+      'Article Title', 'Article ID', 'Numeric ID', 'Workflow Stage',
+      'Availability Badge', 'Available', 'Checked Out', 'Checked Out By',
+      'Last Modified By', 'Last Modified On', 'Language', 'Availability Date',
+      'Article Type', 'AI Instant Answer', 'Custom Attributes', 'Article URL',
+      'Is Empty', 'Word Count', 'Images', 'Links', 'Tables', 'Body Text',
+    ];
+    const widths = [
+      14, 52, 28, 18,
+      36, 15, 18, 15,
+      16, 10, 12, 18,
+      18, 20, 14, 20,
+      14, 18, 36, 46,
+      10, 12, 9, 9, 9, 70,
+    ];
+    if (includeHtml) {
+      headers.push('Body HTML');
+      widths.push(70);
+    }
+
+    const articleRows = [headers];
+    for (const r of state.articles) {
+      const toNum = (v) => (v === '' || v === null || v === undefined ? '' : Number(v));
+      const row = [
+        r.recordType,
+        r.folderPath,
+        r.folderName,
+        String(r.folderId || ''),
+        r.title,
+        r.articleId,
+        String(r.numericId || ''),
+        r.stage,
+        r.availabilityBadge,
+        r.isAvailable,
+        r.isCheckedOut,
+        r.checkedOutBy,
+        r.lastModifiedBy,
+        r.lastModifiedOn,
+        r.language,
+        r.availabilityDate,
+        r.articleType,
+        r.aiInstantAnswer,
+        r.customAttributes,
+        r.articleUrl ? { link: r.articleUrl, text: r.articleUrl, s: 2 } : '',
+        r.isEmpty,
+        toNum(r.wordCount),
+        toNum(r.imageCount),
+        toNum(r.linkCount),
+        toNum(r.tableCount),
+        { v: r.bodyText || '', s: 3 },
+      ];
+      if (includeHtml) row.push({ v: r.bodyHtml || '', s: 3 });
+      articleRows.push(row);
+    }
+    const sheetArticles = buildWorksheetXml(articleRows, widths, { freezeHeader: true, autoFilter: true });
+
+    // Sheet 3: Folders
+    const folderRows = [
+      ['Folder Path', 'Folder Name', 'Folder ID', 'Depth', 'Leaf Folder', 'Article Count', 'Status'],
+      ...state.folders.map((f) => [
+        f.path,
+        f.name,
+        String(f.folderId || ''),
+        f.relativeDepth,
+        f.isLeaf ? 'Yes' : 'No',
+        f.articleCount,
+        f.articleCount > 0 ? 'Has Articles' : 'Empty',
+      ]),
+    ];
+    const sheetFolders = buildWorksheetXml(folderRows, [62, 32, 18, 10, 12, 14, 15], { freezeHeader: true, autoFilter: true });
+
+    const stylesXml =
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<fonts count="3">' +
+        '<font><sz val="11"/><name val="Calibri"/></font>' +
+        '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>' +
+        '<font><u/><sz val="11"/><color rgb="FF0563C1"/><name val="Calibri"/></font>' +
+      '</fonts>' +
+      '<fills count="3">' +
+        '<fill><patternFill patternType="none"/></fill>' +
+        '<fill><patternFill patternType="gray125"/></fill>' +
+        '<fill><patternFill patternType="solid"><fgColor rgb="FF1E3A8A"/><bgColor indexed="64"/></patternFill></fill>' +
+      '</fills>' +
+      '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="4">' +
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+        '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>' +
+        '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>' +
+      '</cellXfs>' +
+      '</styleSheet>';
+
+    const contentTypesXml =
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+      '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+      '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+      '<Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+      '</Types>';
+
+    const rootRelsXml =
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+      '</Relationships>';
+
+    const workbookXml =
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<sheets>' +
+        '<sheet name="Summary" sheetId="1" r:id="rId1"/>' +
+        '<sheet name="Articles" sheetId="2" r:id="rId2"/>' +
+        '<sheet name="Folders" sheetId="3" r:id="rId3"/>' +
+      '</sheets>' +
+      '</workbook>';
+
+    const workbookRelsXml =
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+      '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>' +
+      '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>' +
+      '<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+      '</Relationships>';
+
+    const xlsxBytes = makeZipUint8([
+      { name: '[Content_Types].xml', content: contentTypesXml },
+      { name: '_rels/.rels', content: rootRelsXml },
+      { name: 'xl/workbook.xml', content: workbookXml },
+      { name: 'xl/_rels/workbook.xml.rels', content: workbookRelsXml },
+      { name: 'xl/styles.xml', content: stylesXml },
+      { name: 'xl/worksheets/sheet1.xml', content: sheetSummary },
+      { name: 'xl/worksheets/sheet2.xml', content: sheetArticles },
+      { name: 'xl/worksheets/sheet3.xml', content: sheetFolders },
+    ]);
+
+    const filename = `${sanitizeFilename(state.rootName)}_v${VERSION}_${timestampSlug()}.xlsx`;
+    triggerDownload(
+      xlsxBytes,
+      filename,
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+  }
+
+  function exportJSON() {
+    const payload = {
+      scannerVersion: VERSION,
+      exportedAt: new Date().toISOString(),
+      sourceHost: window.location.origin,
+      rootFolder: state.rootName,
+      rootPath: state.rootPath,
+      summary: {
+        totalFolders: state.folders.length,
+        totalArticles: state.stats.articlesDone,
+        emptyArticles: state.stats.emptyArticles,
+        checkedOutArticles: state.stats.checkedOutArticles,
+        errors: state.errors.length,
+      },
+      folders: state.folders.map((f) => ({
+        path: f.path,
+        name: f.name,
+        folderId: f.folderId,
+        level: f.level,
+        relativeDepth: f.relativeDepth,
+        isLeaf: f.isLeaf,
+        articleCount: f.articleCount,
+      })),
+      articles: state.articles,
+      errors: state.errors,
+    };
+    const filename = `${sanitizeFilename(state.rootName)}_${timestampSlug()}.json`;
+    triggerDownload(JSON.stringify(payload, null, 2), filename, 'application/json;charset=utf-8;');
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function exportHTMLReport() {
+    const dataJson = JSON.stringify({
+      rootName: state.rootName,
+      rootPath: state.rootPath,
+      exportedAt: new Date().toLocaleString(),
+      stats: state.stats,
+      articles: state.articles.filter((a) => a.recordType === 'Article'),
+    }).replace(/<\/script/gi, '<\\/script');
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>ePilot Report — ${escapeHtml(state.rootName)}</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f4f6f9; color: #1a1f2c; }
+  header { background: #111827; color: #fff; padding: 18px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+  header h1 { margin: 0; font-size: 18px; }
+  header .sub { font-size: 12px; color: #9ca3af; margin-top: 4px; }
+  .stats { display: flex; gap: 12px; flex-wrap: wrap; }
+  .stat { background: #1f2937; padding: 8px 14px; border-radius: 8px; text-align: center; }
+  .stat b { display: block; font-size: 18px; color: #60a5fa; }
+  .stat span { font-size: 11px; color: #d1d5db; }
+  .toolbar { padding: 14px 24px; background: #fff; border-bottom: 1px solid #e5e7eb; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; position: sticky; top: 0; z-index: 5; }
+  .toolbar input { flex: 1; min-width: 240px; padding: 8px 12px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; }
+  .toolbar select { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; background: #fff; }
+  .container { padding: 18px 24px; max-width: 1400px; margin: 0 auto; }
+  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; margin-bottom: 12px; overflow: hidden; }
+  .card-head { padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer; background: #fafbfc; }
+  .card-head:hover { background: #f3f4f6; }
+  .card-title { font-weight: 600; font-size: 14px; }
+  .card-path { font-size: 12px; color: #6b7280; margin-top: 2px; }
+  .badges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+  .b-id { background: #e0f2fe; color: #0369a1; }
+  .b-ok { background: #dcfce7; color: #166534; }
+  .b-warn { background: #fef3c7; color: #92400e; }
+  .b-err { background: #fee2e2; color: #991b1b; }
+  .card-body { display: none; padding: 16px; border-top: 1px solid #e5e7eb; }
+  .card.open .card-body { display: block; }
+  .meta-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; font-size: 12px; background: #f9fafb; padding: 10px; border-radius: 6px; margin-bottom: 12px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 8px; }
+  .tab { padding: 5px 10px; font-size: 12px; border: 1px solid #d1d5db; background: #fff; border-radius: 6px; cursor: pointer; }
+  .tab.active { background: #111827; color: #fff; border-color: #111827; }
+  .rendered { border: 1px solid #e5e7eb; padding: 14px; border-radius: 6px; background: #fff; overflow-x: auto; font-size: 13px; }
+  .rendered img { max-width: 100%; height: auto; }
+  pre.raw { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 12px; white-space: pre-wrap; word-break: break-word; margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>ePilot Report — <span id="r-name"></span></h1>
+    <div class="sub"><span id="r-path"></span> · Exported <span id="r-date"></span></div>
+  </div>
+  <div class="stats" id="r-stats"></div>
+</header>
+<div class="toolbar">
+  <input id="q" placeholder="Search title, article ID, folder path, author, or body text..." />
+  <select id="filter">
+    <option value="all">All Articles</option>
+    <option value="checkedout">Checked Out Only</option>
+    <option value="empty">Empty Body Only</option>
+    <option value="nonempty">Has Body Content</option>
+  </select>
+  <span id="count" style="font-size:12px;color:#6b7280;"></span>
+</div>
+<div class="container" id="list"></div>
+<script>
+const REPORT = ${dataJson};
+document.getElementById('r-name').textContent = REPORT.rootName;
+document.getElementById('r-path').textContent = REPORT.rootPath;
+document.getElementById('r-date').textContent = REPORT.exportedAt;
+document.getElementById('r-stats').innerHTML =
+  '<div class="stat"><b>' + REPORT.stats.foldersDone + '</b><span>Folders</span></div>' +
+  '<div class="stat"><b>' + REPORT.articles.length + '</b><span>Articles</span></div>' +
+  '<div class="stat"><b>' + REPORT.stats.checkedOutArticles + '</b><span>Checked Out</span></div>' +
+  '<div class="stat"><b>' + REPORT.stats.emptyArticles + '</b><span>Empty</span></div>';
+
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+function render() {
+  const q = document.getElementById('q').value.toLowerCase().trim();
+  const f = document.getElementById('filter').value;
+  const items = REPORT.articles.filter(a => {
+    if (f === 'checkedout' && a.isCheckedOut !== 'Yes') return false;
+    if (f === 'empty' && a.isEmpty !== 'TRUE') return false;
+    if (f === 'nonempty' && a.isEmpty === 'TRUE') return false;
+    if (!q) return true;
+    return [a.title, a.articleId, a.folderPath, a.lastModifiedBy, a.checkedOutBy, a.bodyText].join(' ').toLowerCase().includes(q);
+  });
+  document.getElementById('count').textContent = items.length + ' of ' + REPORT.articles.length + ' shown';
+  const list = document.getElementById('list');
+  list.innerHTML = items.map((a, idx) => {
+    const badges = [
+      '<span class="badge b-id">' + esc(a.articleId || 'No ID') + '</span>',
+      a.isCheckedOut === 'Yes' ? '<span class="badge b-warn">Checked Out: ' + esc(a.checkedOutBy) + '</span>' : '<span class="badge b-ok">' + esc(a.stage || 'Available') + '</span>',
+      a.isEmpty === 'TRUE' ? '<span class="badge b-err">Empty Body</span>' : '<span class="badge" style="background:#f3f4f6;color:#374151;">' + esc(a.wordCount) + ' words</span>'
+    ].join('');
+    return '<div class="card" id="c-' + idx + '">' +
+      '<div class="card-head" onclick="this.parentElement.classList.toggle(\\'open\\')">' +
+        '<div><div class="card-title">' + esc(a.title) + '</div><div class="card-path">' + esc(a.folderPath) + '</div></div>' +
+        '<div class="badges">' + badges + '</div>' +
+      '</div>' +
+      '<div class="card-body">' +
+        '<div class="meta-grid">' +
+          '<div><b>Modified By:</b> ' + esc(a.lastModifiedBy) + '</div>' +
+          '<div><b>Modified On:</b> ' + esc(a.lastModifiedOn) + '</div>' +
+          '<div><b>Type:</b> ' + esc(a.articleType) + '</div>' +
+          '<div><b>Language:</b> ' + esc(a.language) + '</div>' +
+          '<div><b>AI Instant Answer:</b> ' + esc(a.aiInstantAnswer) + '</div>' +
+          '<div><b>Media:</b> ' + esc(a.imageCount) + ' imgs · ' + esc(a.linkCount) + ' links · ' + esc(a.tableCount) + ' tables</div>' +
+          '<div style="grid-column:1/-1;"><b>URL:</b> <a href="' + esc(a.articleUrl) + '" target="_blank" rel="noopener">' + esc(a.articleUrl) + '</a></div>' +
+        '</div>' +
+        '<div class="tabs">' +
+          '<button class="tab active" onclick="showTab(this,' + idx + ',\\'text\\')">Plain Text</button>' +
+          '<button class="tab" onclick="showTab(this,' + idx + ',\\'html\\')">Raw HTML</button>' +
+          '<button class="tab" onclick="showTab(this,' + idx + ',\\'preview\\')">Rendered HTML</button>' +
+        '</div>' +
+        '<div class="pane-text"><pre class="raw">' + esc(a.bodyText || '(empty)') + '</pre></div>' +
+        '<div class="pane-html" style="display:none;"><pre class="raw">' + esc(a.bodyHtml || '(empty)') + '</pre></div>' +
+        '<div class="pane-preview" style="display:none;"><div class="rendered">' + (a.bodyHtml || '<em>(empty)</em>') + '</div></div>' +
+      '</div></div>';
+  }).join('');
+}
+
+function showTab(btn, idx, mode) {
+  const card = document.getElementById('c-' + idx);
+  card.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  card.querySelector('.pane-text').style.display = mode === 'text' ? 'block' : 'none';
+  card.querySelector('.pane-html').style.display = mode === 'html' ? 'block' : 'none';
+  card.querySelector('.pane-preview').style.display = mode === 'preview' ? 'block' : 'none';
+}
+
+document.getElementById('q').addEventListener('input', render);
+document.getElementById('filter').addEventListener('change', render);
+render();
+</script>
+</body>
+</html>`;
+
+    const filename = `${sanitizeFilename(state.rootName)}_${timestampSlug()}_report.html`;
+    triggerDownload(html, filename, 'text/html;charset=utf-8;');
+  }
+
+  async function copyMarkdownSummary() {
+    const lines = [
+      `# ePilot Scan: ${state.rootName}`,
+      `- **Path:** ${state.rootPath}`,
+      `- **Folders:** ${state.stats.foldersDone} | **Articles:** ${state.stats.articlesDone} | **Checked Out:** ${state.stats.checkedOutArticles} | **Empty:** ${state.stats.emptyArticles}`,
+      '',
+      '| Folder Path | Article Title | Article ID | Status | Checked Out By | Modified By | Modified On | Words | Empty |',
+      '| :--- | :--- | :--- | :--- | :--- | :--- | :--- | ---: | :--- |',
+    ];
+    for (const a of state.articles.filter((r) => r.recordType === 'Article')) {
+      const escPipe = (v) => String(v || '').replace(/\|/g, '\\|');
+      lines.push(
+        `| ${escPipe(a.folderPath)} | ${escPipe(a.title)} | \`${escPipe(a.articleId)}\` | ${escPipe(a.stage)} | ${escPipe(a.checkedOutBy)} | ${escPipe(a.lastModifiedBy)} | ${escPipe(a.lastModifiedOn)} | ${a.wordCount} | ${a.isEmpty} |`
+      );
+    }
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setStatus('Copied Markdown summary to clipboard!');
+    } catch (_) {
+      triggerDownload(lines.join('\n'), `${sanitizeFilename(state.rootName)}_${timestampSlug()}.md`, 'text/markdown;charset=utf-8;');
+      setStatus('Clipboard blocked — downloaded Markdown summary instead.');
+    }
+  }
+
+  // ---------- Floating UI ----------
+  const panel = document.createElement('div');
+  panel.id = PANEL_ID;
+  panel.style.cssText = [
+    'position:fixed',
+    'top:16px',
+    'right:16px',
+    'width:360px',
+    'max-width:calc(100vw - 32px)',
+    'background:#ffffff',
+    'color:#111827',
+    'border:1px solid #d1d5db',
+    'border-radius:12px',
+    'box-shadow:0 12px 32px rgba(0,0,0,0.18)',
+    'z-index:2147483647',
+    'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif',
+    'font-size:13px',
+    'display:flex',
+    'flex-direction:column',
+    'max-height:calc(100vh - 28px)',
+    'overflow:hidden',
+  ].join(';');
+
+  panel.innerHTML = `
+    <div id="egs-header" style="background:#111827;color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none;flex-shrink:0;">
+      <div style="font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px;">
+        <span>&#129517; ePilot</span>
+        <span style="font-size:10px;background:#374151;color:#e5e7eb;padding:2px 6px;border-radius:999px;">v${VERSION}</span>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button id="egs-refresh" title="Pull latest ePilot update" style="background:none;border:none;color:#93c5fd;cursor:pointer;font-size:14px;line-height:1;padding:0 2px;">&#8635;</button>
+        <button id="egs-min" title="Minimize" style="background:none;border:none;color:#9ca3af;cursor:pointer;font-size:15px;line-height:1;">&#8211;</button>
+        <button id="egs-close" title="Close" style="background:none;border:none;color:#9ca3af;cursor:pointer;font-size:16px;line-height:1;">&times;</button>
+      </div>
+    </div>
+    <div id="egs-body" style="padding:10px 14px 12px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;flex:1;min-height:0;">
+      <div style="display:flex;gap:3px;background:#f3f4f6;padding:3px;border-radius:8px;">
+        <button id="egs-tab-overview" style="flex:1;border:none;border-radius:6px;padding:5px 4px;font-size:11px;font-weight:600;cursor:pointer;background:#fff;color:#111827;box-shadow:0 1px 2px rgba(0,0,0,0.08);">Scan</button>
+        <button id="egs-tab-tree" style="flex:1;border:none;border-radius:6px;padding:5px 4px;font-size:11px;font-weight:600;cursor:pointer;background:transparent;color:#6b7280;">Live Tree</button>
+        <button id="egs-tab-actions" style="flex:1;border:none;border-radius:6px;padding:5px 4px;font-size:11px;font-weight:600;cursor:pointer;background:transparent;color:#6b7280;">Actions</button>
+        <button id="egs-tab-upload" style="flex:1;border:none;border-radius:6px;padding:5px 4px;font-size:11px;font-weight:600;cursor:pointer;background:transparent;color:#6b7280;">Update</button>
+      </div>
+
+      <div style="background:#e5e7eb;height:5px;border-radius:999px;overflow:hidden;">
+        <div id="egs-bar" style="height:100%;width:0%;background:#2563eb;transition:width 0.2s;"></div>
+      </div>
+
+      <div id="egs-pane-overview" style="display:flex;flex-direction:column;gap:9px;">
+      <div style="background:#f3f4f6;border-radius:8px;padding:8px 10px;">
+        <div style="font-size:11px;color:#6b7280;margin-bottom:2px;">Selected Folder to Scan</div>
+        <div id="egs-selected" style="font-weight:600;color:#111827;word-break:break-word;">(Click a folder in eGain)</div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:5px;font-size:12px;">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" id="egs-opt-body" checked />
+          <span>Include Article Body &amp; Properties (slower, full detail)</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" id="egs-opt-html" checked />
+          <span>Include Raw HTML column in Excel</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="checkbox" id="egs-opt-empty-folders" />
+          <span>Include empty folders as rows in Excel</span>
+        </label>
+        <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;">
+          <span>Scan Speed:</span>
+          <select id="egs-opt-speed" style="font-size:12px;padding:3px 6px;border:1px solid #d1d5db;border-radius:5px;background:#fff;">
+            <option value="fast">Fast (fast network)</option>
+            <option value="balanced" selected>Balanced (recommended)</option>
+            <option value="thorough">Thorough (slow network)</option>
+          </select>
+        </label>
+      </div>
+
+      <div style="display:flex;gap:6px;">
+        <button id="egs-start" style="flex:1;background:#2563eb;color:#fff;border:none;border-radius:7px;padding:8px 10px;font-weight:600;cursor:pointer;">Start Scan</button>
+        <button id="egs-reset" style="display:none;background:#4b5563;color:#fff;border:none;border-radius:7px;padding:8px 9px;font-weight:600;cursor:pointer;" title="Clear progress and start fresh">Reset</button>
+        <button id="egs-pause" disabled style="background:#f59e0b;color:#fff;border:none;border-radius:7px;padding:8px 10px;font-weight:600;cursor:pointer;opacity:0.5;">Pause</button>
+        <button id="egs-stop" disabled style="background:#dc2626;color:#fff;border:none;border-radius:7px;padding:8px 10px;font-weight:600;cursor:pointer;opacity:0.5;">Stop</button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;">
+        <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:5px 4px;">
+          <div id="egs-s-folders" style="font-weight:700;font-size:13px;">0/0</div>
+          <div style="font-size:10px;color:#6b7280;">Folders</div>
+        </div>
+        <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:5px 4px;">
+          <div id="egs-s-articles" style="font-weight:700;font-size:13px;">0</div>
+          <div style="font-size:10px;color:#6b7280;">Articles</div>
+        </div>
+        <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:5px 4px;">
+          <div id="egs-s-locked" style="font-weight:700;font-size:13px;color:#b45309;">0</div>
+          <div style="font-size:10px;color:#6b7280;">Locked</div>
+        </div>
+        <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:5px 4px;">
+          <div id="egs-s-empty" style="font-weight:700;font-size:13px;color:#b91c1c;">0</div>
+          <div style="font-size:10px;color:#6b7280;">Empty</div>
+        </div>
+      </div>
+
+      <div id="egs-accuracy" style="display:none;border-radius:7px;padding:7px 10px;font-size:12px;border:1px solid #d1fae5;background:#ecfdf5;color:#065f46;"></div>
+
+      <div id="egs-status" style="font-size:11.5px;color:#374151;min-height:28px;line-height:1.35;word-break:break-word;">
+        Select any folder in eGain and click <b>Start Scan</b>.
+      </div>
+
+      <div id="egs-exports" style="display:none;flex-direction:column;gap:6px;border-top:1px solid #e5e7eb;padding-top:10px;">
+        <div style="font-size:11px;font-weight:600;color:#6b7280;">Export Results</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <button id="egs-exp-xlsx" style="background:#059669;color:#fff;border:none;border-radius:6px;padding:7px 8px;font-size:12px;font-weight:600;cursor:pointer;">&#128202; Download Excel</button>
+          <button id="egs-exp-html" style="background:#7c3aed;color:#fff;border:none;border-radius:6px;padding:7px 8px;font-size:12px;font-weight:600;cursor:pointer;">&#127760; HTML Report</button>
+          <button id="egs-exp-json" style="background:#374151;color:#fff;border:none;border-radius:6px;padding:7px 8px;font-size:12px;font-weight:600;cursor:pointer;">&#123;&#125; Full JSON</button>
+          <button id="egs-exp-md" style="background:#0284c7;color:#fff;border:none;border-radius:6px;padding:7px 8px;font-size:12px;font-weight:600;cursor:pointer;">&#128203; Copy Markdown</button>
+        </div>
+      </div>
+      </div>
+
+      <div id="egs-pane-tree" style="display:none;flex-direction:column;gap:6px;">
+        <div id="egs-tree-summary" style="font-size:11px;color:#4b5563;display:flex;justify-content:space-between;">
+          <span>Folder Progress</span>
+          <span id="egs-tree-count">0/0</span>
+        </div>
+        <div id="egs-tree-list" style="max-height:330px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px;padding:6px;background:#fafafa;font-size:11.5px;display:flex;flex-direction:column;gap:2px;">
+          <div style="color:#6b7280;padding:12px;text-align:center;">Start a scan to watch live folder progress.</div>
+        </div>
+      </div>
+
+      <div id="egs-pane-actions" style="display:none;flex-direction:column;gap:8px;">
+        <div style="background:#f3f4f6;border-radius:8px;padding:8px 10px;">
+          <div style="font-size:11px;color:#6b7280;margin-bottom:2px;">Target Folder</div>
+          <div id="egs-act-selected" style="font-weight:600;color:#111827;word-break:break-word;">(Click a folder in eGain)</div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:5px;font-size:12px;">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="egs-act-subfolders" />
+            <span>Include subfolders (otherwise current folder only)</span>
+          </label>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <button id="egs-act-checkin" style="background:#0284c7;color:#fff;border:none;border-radius:7px;padding:8px 8px;font-size:12px;font-weight:600;cursor:pointer;">&#128229; Check-In All</button>
+          <button id="egs-act-publish" style="background:#059669;color:#fff;border:none;border-radius:7px;padding:8px 8px;font-size:12px;font-weight:600;cursor:pointer;">&#128640; Publish All</button>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button id="egs-act-resume" style="display:none;flex:1;background:#059669;color:#fff;border:none;border-radius:7px;padding:7px 8px;font-size:12px;font-weight:600;cursor:pointer;">Resume Action</button>
+          <button id="egs-act-reset" style="display:none;background:#4b5563;color:#fff;border:none;border-radius:7px;padding:7px 9px;font-size:12px;font-weight:600;cursor:pointer;" title="Clear stopped progress">Reset</button>
+          <button id="egs-act-pause" disabled style="flex:1;background:#f59e0b;color:#fff;border:none;border-radius:7px;padding:7px 8px;font-size:12px;font-weight:600;cursor:pointer;opacity:0.5;">Pause</button>
+          <button id="egs-act-stop" disabled style="flex:1;background:#dc2626;color:#fff;border:none;border-radius:7px;padding:7px 8px;font-size:12px;font-weight:600;cursor:pointer;opacity:0.5;">Stop</button>
+        </div>
+
+        <div id="egs-act-status" style="font-size:11.5px;color:#374151;line-height:1.35;">Select a folder and choose an action above.</div>
+        <div id="egs-act-log" style="max-height:185px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px;padding:6px;background:#fafafa;font-size:11px;display:flex;flex-direction:column;gap:3px;">
+          <div style="color:#9ca3af;text-align:center;padding:8px;">Action log will appear here.</div>
+        </div>
+      </div>
+
+      <div id="egs-pane-upload" style="display:none;flex-direction:column;gap:8px;">
+        <div style="background:#f3f4f6;border-radius:8px;padding:8px 10px;">
+          <div style="font-size:11px;color:#6b7280;margin-bottom:2px;">Target Folder in eGain</div>
+          <div id="egs-up-selected" style="font-weight:600;color:#111827;word-break:break-word;">(Click a folder in eGain)</div>
+        </div>
+
+        <input type="file" id="egs-up-file" accept=".xlsx" style="display:none;" />
+        <button id="egs-up-pick" style="background:#1e293b;color:#fff;border:none;border-radius:7px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;">&#128194; Choose Updated Excel (.xlsx)</button>
+        <div id="egs-up-file-info" style="display:none;border-radius:7px;padding:7px 9px;font-size:11.5px;line-height:1.35;border:1px solid #d1fae5;background:#ecfdf5;color:#065f46;"></div>
+
+        <div style="display:flex;flex-direction:column;gap:5px;font-size:12px;">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="egs-up-subfolders" checked />
+            <span>Include subfolders (otherwise current folder only)</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="egs-up-only-changed" checked />
+            <span>Only update changed articles (skip unchanged)</span>
+          </label>
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;">
+            <span>After edit:</span>
+            <select id="egs-up-mode" style="font-size:11.5px;padding:3px 6px;border:1px solid #d1d5db;border-radius:5px;background:#fff;">
+              <option value="checkin" selected>Save &amp; Check-In</option>
+              <option value="publish">Save &amp; Publish</option>
+              <option value="save">Save Only (keep Checked Out)</option>
+            </select>
+          </label>
+        </div>
+
+        <div style="display:flex;gap:6px;">
+          <button id="egs-up-apply" disabled style="flex:1;background:#2563eb;color:#fff;border:none;border-radius:7px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;opacity:0.5;">&#128640; Apply Excel to eGain</button>
+          <button id="egs-up-reset" style="display:none;background:#4b5563;color:#fff;border:none;border-radius:7px;padding:8px 9px;font-size:12px;font-weight:600;cursor:pointer;" title="Clear stopped progress">Reset</button>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button id="egs-up-pause" disabled style="flex:1;background:#f59e0b;color:#fff;border:none;border-radius:7px;padding:7px 8px;font-size:12px;font-weight:600;cursor:pointer;opacity:0.5;">Pause</button>
+          <button id="egs-up-stop" disabled style="flex:1;background:#dc2626;color:#fff;border:none;border-radius:7px;padding:7px 8px;font-size:12px;font-weight:600;cursor:pointer;opacity:0.5;">Stop</button>
+        </div>
+
+        <div id="egs-up-status" style="font-size:11.5px;color:#374151;line-height:1.35;">Choose an updated ePilot Excel (.xlsx) to apply edits back to eGain.</div>
+        <div id="egs-up-log" style="max-height:140px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px;padding:6px;background:#fafafa;font-size:11px;display:flex;flex-direction:column;gap:3px;">
+          <div style="color:#9ca3af;text-align:center;padding:8px;">Update log will appear here.</div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(panel);
+
+  const ui = {
+    header: panel.querySelector('#egs-header'),
+    body: panel.querySelector('#egs-body'),
+    selected: panel.querySelector('#egs-selected'),
+    optBody: panel.querySelector('#egs-opt-body'),
+    optHtmlInCsv: panel.querySelector('#egs-opt-html'),
+    optEmptyFolders: panel.querySelector('#egs-opt-empty-folders'),
+    optSpeed: panel.querySelector('#egs-opt-speed'),
+    btnStart: panel.querySelector('#egs-start'),
+    btnReset: panel.querySelector('#egs-reset'),
+    btnPause: panel.querySelector('#egs-pause'),
+    btnStop: panel.querySelector('#egs-stop'),
+    btnRefresh: panel.querySelector('#egs-refresh'),
+    btnMin: panel.querySelector('#egs-min'),
+    btnClose: panel.querySelector('#egs-close'),
+    bar: panel.querySelector('#egs-bar'),
+    sFolders: panel.querySelector('#egs-s-folders'),
+    sArticles: panel.querySelector('#egs-s-articles'),
+    sLocked: panel.querySelector('#egs-s-locked'),
+    sEmpty: panel.querySelector('#egs-s-empty'),
+    status: panel.querySelector('#egs-status'),
+    accuracy: panel.querySelector('#egs-accuracy'),
+    exports: panel.querySelector('#egs-exports'),
+    btnXlsx: panel.querySelector('#egs-exp-xlsx'),
+    btnHtml: panel.querySelector('#egs-exp-html'),
+    btnJson: panel.querySelector('#egs-exp-json'),
+    btnMd: panel.querySelector('#egs-exp-md'),
+    tabOverview: panel.querySelector('#egs-tab-overview'),
+    tabTree: panel.querySelector('#egs-tab-tree'),
+    tabActions: panel.querySelector('#egs-tab-actions'),
+    tabUpload: panel.querySelector('#egs-tab-upload'),
+    paneOverview: panel.querySelector('#egs-pane-overview'),
+    paneTree: panel.querySelector('#egs-pane-tree'),
+    paneActions: panel.querySelector('#egs-pane-actions'),
+    paneUpload: panel.querySelector('#egs-pane-upload'),
+    treeList: panel.querySelector('#egs-tree-list'),
+    treeCount: panel.querySelector('#egs-tree-count'),
+    actSelected: panel.querySelector('#egs-act-selected'),
+    actSubfolders: panel.querySelector('#egs-act-subfolders'),
+    actCheckIn: panel.querySelector('#egs-act-checkin'),
+    actPublish: panel.querySelector('#egs-act-publish'),
+    actResume: panel.querySelector('#egs-act-resume'),
+    actReset: panel.querySelector('#egs-act-reset'),
+    actPause: panel.querySelector('#egs-act-pause'),
+    actStop: panel.querySelector('#egs-act-stop'),
+    actStatus: panel.querySelector('#egs-act-status'),
+    actLog: panel.querySelector('#egs-act-log'),
+    upSelected: panel.querySelector('#egs-up-selected'),
+    upFile: panel.querySelector('#egs-up-file'),
+    upPick: panel.querySelector('#egs-up-pick'),
+    upFileInfo: panel.querySelector('#egs-up-file-info'),
+    upSubfolders: panel.querySelector('#egs-up-subfolders'),
+    upOnlyChanged: panel.querySelector('#egs-up-only-changed'),
+    upMode: panel.querySelector('#egs-up-mode'),
+    upApply: panel.querySelector('#egs-up-apply'),
+    upReset: panel.querySelector('#egs-up-reset'),
+    upPause: panel.querySelector('#egs-up-pause'),
+    upStop: panel.querySelector('#egs-up-stop'),
+    upStatus: panel.querySelector('#egs-up-status'),
+    upLog: panel.querySelector('#egs-up-log'),
+  };
+
+  function switchTab(name) {
+    const tabs = [
+      ['overview', ui.tabOverview, ui.paneOverview],
+      ['tree', ui.tabTree, ui.paneTree],
+      ['actions', ui.tabActions, ui.paneActions],
+      ['upload', ui.tabUpload, ui.paneUpload],
+    ];
+    for (const [key, btn, pane] of tabs) {
+      const active = key === name;
+      pane.style.display = active ? 'flex' : 'none';
+      btn.style.background = active ? '#fff' : 'transparent';
+      btn.style.color = active ? '#111827' : '#6b7280';
+      btn.style.boxShadow = active ? '0 1px 2px rgba(0,0,0,0.08)' : 'none';
+    }
+    if (name === 'tree') renderLiveTree(true);
+  }
+
+  // ---------- Bulk Actions (Check-In / Publish) ----------
+  function isElVisible(el) {
+    if (!el || panel.contains(el) || el.disabled) return false;
+    const style = window.getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }
+
+  function findVisibleButton(label, root = document) {
+    if (label === 'Edit' && root === document) {
+      const byTestId = document.querySelector('[data-testid="button-article-content-edit"]');
+      if (isElVisible(byTestId)) return byTestId;
+    }
+    const want = label.toLowerCase();
+    const els = Array.from(root.querySelectorAll('button, [role="button"]'));
+    for (const el of els) {
+      if (!isElVisible(el)) continue;
+      const txt = cleanText(el.textContent).toLowerCase();
+      const title = cleanText(el.getAttribute('title')).toLowerCase();
+      const aria = cleanText(el.getAttribute('aria-label')).toLowerCase();
+      if (txt === want || title === want || aria === want) return el;
+    }
+    return null;
+  }
+
+  function setReactInputValue(el, value) {
+    const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+    if (setter) setter.call(el, value);
+    else el.value = value;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function addActionLog(icon, text, color = '#374151') {
+    const row = document.createElement('div');
+    row.style.cssText = `color:${color};line-height:1.3;word-break:break-word;`;
+    row.textContent = `${icon} ${text}`;
+    ui.actLog.appendChild(row);
+    ui.actLog.scrollTop = ui.actLog.scrollHeight;
+  }
+
+  const actionState = {
+    stoppedMidRun: false,
+    mode: '',
+    startedAt: 0,
+    folders: [],
+    resumeIndex: 0,
+    doneKeys: new Set(),
+    counts: { checkedIn: 0, published: 0, skipped: 0, errors: 0 },
+  };
+
+  function setActionStatus(msg, tone = 'info') {
+    ui.actStatus.textContent = msg;
+    if (tone === 'done') {
+      ui.actStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.35;padding:8px 10px;border-radius:8px;background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46;';
+    } else if (tone === 'warn') {
+      ui.actStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.35;padding:8px 10px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;';
+    } else if (tone === 'error') {
+      ui.actStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.35;padding:8px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;';
+    } else {
+      ui.actStatus.style.cssText = 'font-size:11.5px;font-weight:400;line-height:1.35;padding:0;border:none;background:transparent;color:#374151;';
+    }
+  }
+
+  function updateActionButtons() {
+    const busy = state.running;
+    const canResume = !busy && actionState.stoppedMidRun && actionState.resumeIndex < actionState.folders.length;
+    for (const b of [ui.actCheckIn, ui.actPublish]) {
+      b.disabled = busy;
+      b.style.opacity = busy ? '0.5' : '1';
+    }
+    ui.actResume.style.display = canResume ? 'inline-block' : 'none';
+    ui.actResume.textContent = canResume ? `Resume ${actionState.mode === 'checkin' ? 'Check-In' : 'Publish'}` : 'Resume';
+    ui.actReset.style.display = canResume ? 'inline-block' : 'none';
+    ui.actPause.disabled = !busy;
+    ui.actPause.style.opacity = busy ? '1' : '0.5';
+    ui.actPause.textContent = state.paused ? 'Resume' : 'Pause';
+    ui.actStop.disabled = !busy;
+    ui.actStop.style.opacity = busy ? '1' : '0.5';
+  }
+
+  async function openArticleForAction(rowMeta) {
+    const prevArtId = parseArticleIdFromUrl();
+    rowMeta.clickEl.scrollIntoView({ block: 'nearest' });
+    rowMeta.clickEl.click();
+    // Wait until the NEW article itself has mounted (title or iframe ID matches) AND its toolbar is visible
+    await waitFor(() => {
+      const curArtId = parseArticleIdFromUrl();
+      const titleEl = document.querySelector('.article-name-component_input-span');
+      const shownTitle = titleEl ? cleanText(titleEl.getAttribute('title') || titleEl.textContent) : '';
+      const iframe = document.querySelector('iframe.cke_wysiwyg_frame');
+      const iframeTitle = iframe ? iframe.getAttribute('title') || '' : '';
+      const contentMatched =
+        (shownTitle && shownTitle === rowMeta.title) ||
+        (curArtId && curArtId !== prevArtId && iframeTitle.includes(curArtId));
+      const hasToolbar = Boolean(
+        findVisibleButton('Edit') || findVisibleButton('Check-In') || findVisibleButton('Publish')
+      );
+      return contentMatched && hasToolbar;
+    }, 10000, 80);
+    await sleep(350);
+  }
+
+  async function handlePublishDialog() {
+    const modal = await waitFor(
+      () => document.querySelector('[role="dialog"], .modal-dialog, .modal-content'),
+      2500,
+      60
+    );
+    if (!modal) return true; // Published immediately without dialog
+    await sleep(150);
+    const doneBtn = findVisibleButton('Done', modal) || findVisibleButton('Publish', modal) || findVisibleButton('OK', modal);
+    if (!doneBtn) return false;
+    doneBtn.click();
+    await waitFor(() => !findVisibleButton('Done', document), 10000, 100);
+    return true;
+  }
+
+  async function ensureEditModeFor(targetBtnLabel) {
+    // Wait briefly in case toolbar is still settling
+    await waitFor(
+      () => Boolean(findVisibleButton(targetBtnLabel) || findVisibleButton('Edit')),
+      4000,
+      80
+    );
+    let btn = findVisibleButton(targetBtnLabel);
+    if (btn) return btn;
+    const editBtn = findVisibleButton('Edit');
+    if (!editBtn) return null;
+    editBtn.click();
+    await waitFor(() => Boolean(findVisibleButton(targetBtnLabel)), 12000, 100);
+    await sleep(350);
+    return findVisibleButton(targetBtnLabel);
+  }
+
+  async function performCheckIn() {
+    const btn = await ensureEditModeFor('Check-In');
+    if (!btn) return 'skipped';
+    btn.click();
+    await sleep(300);
+    const modal = document.querySelector('[role="dialog"], .modal-dialog, .modal-content');
+    if (modal) {
+      const okBtn = findVisibleButton('Check-In', modal) || findVisibleButton('OK', modal) || findVisibleButton('Yes', modal) || findVisibleButton('Done', modal);
+      if (okBtn) okBtn.click();
+    }
+    await waitFor(() => !findVisibleButton('Check-In') || Boolean(findVisibleButton('Edit')), 12000, 100);
+    await sleep(350);
+    return 'done';
+  }
+
+  async function performPublish() {
+    const btn = await ensureEditModeFor('Publish');
+    if (!btn) return 'skipped';
+    btn.click();
+    const ok = await handlePublishDialog();
+    if (!ok) return 'error';
+    await waitFor(() => !findVisibleButton('Publish') || Boolean(findVisibleButton('Edit')), 12000, 120);
+    await sleep(400);
+    return 'done';
+  }
+
+  async function runBulkAction(mode, resume = false) {
+    if (state.running) return;
+    const canResume = resume && actionState.stoppedMidRun && actionState.folders.length > 0 && actionState.resumeIndex < actionState.folders.length;
+    const activeMode = canResume ? actionState.mode : mode;
+    const rootTr = getSelectedFolderRow();
+    if (!canResume && !rootTr) {
+      ui.actStatus.textContent = 'Please click a folder in eGain first.';
+      return;
+    }
+    const includeSub = ui.actSubfolders.checked;
+    const rootPath = rootTr ? (computeFolderPath(rootTr) || getFolderInfo(rootTr).name) : '';
+    const modeLabel = activeMode === 'checkin' ? 'Check-In' : 'Publish';
+
+    if (!canResume) {
+      if (!window.confirm(`ePilot: ${modeLabel} all applicable articles in:\n\n${rootPath}${includeSub ? ' (and all subfolders)' : ' (this folder only)'}?\n\nClick OK to proceed.`)) {
+        return;
+      }
+      actionState.stoppedMidRun = false;
+      actionState.mode = activeMode;
+      actionState.startedAt = Date.now();
+      actionState.folders = [];
+      actionState.resumeIndex = 0;
+      actionState.doneKeys = new Set();
+      actionState.counts = { checkedIn: 0, published: 0, skipped: 0, errors: 0 };
+      ui.actLog.innerHTML = '';
+      setActionStatus(`Preparing ${modeLabel}...`, 'info');
+    } else {
+      actionState.stoppedMidRun = false;
+      setActionStatus(`Resuming ${modeLabel} from folder ${actionState.resumeIndex + 1}/${actionState.folders.length}...`, 'info');
+    }
+
+    state.running = true;
+    state.paused = false;
+    state.stopRequested = false;
+    updateButtons();
+    updateActionButtons();
+
+    const c = actionState.counts;
+
+    try {
+      const folders = canResume
+        ? actionState.folders
+        : (includeSub
+            ? await expandSubtree(rootTr)
+            : [{
+                name: getFolderInfo(rootTr).name,
+                level: getFolderInfo(rootTr).level,
+                relativeDepth: 0,
+                path: rootPath,
+                folderId: getFolderInfo(rootTr).folderId || parseFolderIdFromUrl(),
+                isLeaf: getFolderInfo(rootTr).expandState === 'Leaf',
+                articleCount: 0,
+                status: 'pending',
+                currentArticle: '',
+              }]);
+      actionState.folders = folders;
+      state.folders = folders;
+      state.stats.foldersTotal = folders.length;
+      if (!canResume) state.stats.foldersDone = 0;
+      renderLiveTree(true);
+
+      for (let fIdx = canResume ? actionState.resumeIndex : 0; fIdx < folders.length; fIdx++) {
+        if (state.stopRequested) { actionState.resumeIndex = fIdx; break; }
+        await waitWhilePaused();
+        if (state.stopRequested) { actionState.resumeIndex = fIdx; break; }
+        const folder = folders[fIdx];
+        folder.status = 'scanning';
+        folder.currentArticle = '';
+        renderLiveTree(true);
+        ui.bar.style.width = `${Math.round((fIdx / Math.max(1, folders.length)) * 100)}%`;
+        ui.actStatus.textContent = `Folder ${fIdx + 1}/${folders.length}: ${folder.name}`;
+
+        await selectFolderAndWait(folder);
+        if (isArticleListEmpty()) {
+          folder.status = 'done';
+          folder.currentArticle = '';
+          state.stats.foldersDone = fIdx + 1;
+          actionState.resumeIndex = fIdx + 1;
+          renderLiveTree(false);
+          continue;
+        }
+
+        let pageNum = 1, totalPages = 1;
+        do {
+          if (state.stopRequested) break;
+          await waitWhilePaused();
+          if (state.stopRequested) break;
+          const pag = getPaginationInfo();
+          pageNum = pag.current;
+          totalPages = pag.total;
+
+          const pageTargets = getArticleRows()
+            .map((tr) => parseArticleRowMetadata(tr))
+            .filter((m) => m.title || m.articleId);
+
+          for (let rIdx = 0; rIdx < pageTargets.length; rIdx++) {
+            if (state.stopRequested) break;
+            await waitWhilePaused();
+            if (state.stopRequested) break;
+            const target = pageTargets[rIdx];
+            const artKey = target.articleId || `${folder.folderId}::${target.title}`;
+            if (actionState.doneKeys.has(artKey)) continue;
+
+            // Wait for the live row (and self-heal by re-clicking the folder if eGain cleared/drifted the list after Check-In/Publish)
+            const findTargetRow = () => getArticleRows().find((tr) => {
+              const m = parseArticleRowMetadata(tr);
+              return (target.articleId && m.articleId === target.articleId) || m.title === target.title;
+            });
+            let liveTr = await waitFor(findTargetRow, 2500, 80);
+            if (!liveTr) {
+              const listWrap = document.querySelector('div.article_list_css');
+              if (listWrap) listWrap.scrollTop = 0;
+              const fRow = findLiveFolderRow(folder);
+              if (fRow) {
+                const clickTarget = fRow.querySelector('.listViewForTree .common-ellipses') || fRow.querySelector('td.listViewForTreeContainer') || fRow;
+                clickTarget.click();
+                await sleep(700);
+                await waitFor(() => getArticleRows().length > 0, 5000, 80);
+              }
+              liveTr = await waitFor(findTargetRow, 4000, 80);
+            }
+            if (!liveTr) {
+              c.errors++;
+              addActionLog('⚠️', `Row not found in list: ${target.articleId || target.title}`, '#b91c1c');
+              continue;
+            }
+            const rowMeta = parseArticleRowMetadata(liveTr);
+            const label = rowMeta.articleId ? `${rowMeta.articleId} — ${rowMeta.title}` : rowMeta.title;
+
+            folder.currentArticle = `${modeLabel}: ${rowMeta.title}`;
+            renderLiveTree(false);
+            ui.actStatus.textContent = `${modeLabel}: ${rowMeta.title} (${rIdx + 1}/${pageTargets.length})`;
+            try {
+              await openArticleForAction(rowMeta);
+              let didAny = false;
+
+              if (activeMode === 'checkin') {
+                let res = await performCheckIn();
+                if (res === 'skipped') { await sleep(800); res = await performCheckIn(); }
+                if (res === 'done') { c.checkedIn++; folder.articleCount++; didAny = true; addActionLog('✅', `Checked In: ${label}`, '#0369a1'); }
+              } else {
+                let res = await performPublish();
+                if (res === 'skipped') { await sleep(800); res = await performPublish(); }
+                if (res === 'done') { c.published++; folder.articleCount++; didAny = true; addActionLog('✅', `Published: ${label}`, '#047857'); }
+                else if (res === 'error') { c.errors++; didAny = true; addActionLog('⚠️', `Publish failed: ${label}`, '#b91c1c'); }
+              }
+
+              if (!didAny) {
+                c.skipped++;
+                addActionLog('⏭️', `Skipped (no button found): ${label}`, '#6b7280');
+              }
+              actionState.doneKeys.add(artKey);
+            } catch (err) {
+              c.errors++;
+              addActionLog('⚠️', `Error on ${label}: ${err.message || err}`, '#b91c1c');
+            }
+          }
+
+          if (pageNum < totalPages && !state.stopRequested) {
+            const nextPag = getPaginationInfo();
+            if (nextPag.nextBtn) {
+              const targetPage = pageNum + 1;
+              nextPag.nextBtn.click();
+              await waitFor(() => getPaginationInfo().current === targetPage, 8000);
+              await sleep(500);
+            } else break;
+          }
+        } while (pageNum < totalPages && !state.stopRequested);
+
+        if (state.stopRequested) {
+          folder.status = 'pending';
+          folder.currentArticle = '';
+          actionState.resumeIndex = fIdx;
+          renderLiveTree(false);
+          break;
+        }
+        folder.status = 'done';
+        folder.currentArticle = '';
+        state.stats.foldersDone = fIdx + 1;
+        actionState.resumeIndex = fIdx + 1;
+        renderLiveTree(false);
+      }
+
+      const elapsed = formatDuration(Date.now() - (actionState.startedAt || Date.now()));
+      if (state.stopRequested && actionState.resumeIndex < actionState.folders.length) {
+        actionState.stoppedMidRun = true;
+        setActionStatus(`⏸ Stopped at folder ${actionState.resumeIndex}/${actionState.folders.length} · Published: ${c.published} · Checked-In: ${c.checkedIn} · Skipped: ${c.skipped} · Errors: ${c.errors}`, 'warn');
+      } else {
+        actionState.stoppedMidRun = false;
+        ui.bar.style.width = '100%';
+        const hasIssues = c.errors > 0 || c.skipped > 0;
+        setActionStatus(
+          `${hasIssues ? '⚠️' : '✅'} Done in ${elapsed}! Published: ${c.published} · Checked-In: ${c.checkedIn} · Skipped: ${c.skipped} · Errors: ${c.errors}`,
+          hasIssues ? 'warn' : 'done'
+        );
+      }
+    } catch (err) {
+      setActionStatus(`⚠️ Error: ${err.message || err}`, 'error');
+    } finally {
+      state.running = false;
+      state.paused = false;
+      updateButtons();
+      updateActionButtons();
+      updateUploadButtons();
+    }
+  }
+
+  // ---------- Upload & Apply Excel (.xlsx) ----------
+  const uploadState = {
+    fileName: '',
+    rows: [],
+    byId: new Map(),
+    byFolderTitle: new Map(),
+    mismatches: [],
+    stoppedMidRun: false,
+    startedAt: 0,
+    folders: [],
+    resumeIndex: 0,
+    doneKeys: new Set(),
+    counts: { updated: 0, unchanged: 0, notInExcel: 0, errors: 0 },
+  };
+
+  function colLettersToIdx(ref) {
+    const letters = (ref || '').replace(/[^A-Za-z]/g, '').toUpperCase();
+    let n = 0;
+    for (let i = 0; i < letters.length; i++) n = n * 26 + (letters.charCodeAt(i) - 64);
+    return n - 1;
+  }
+
+  async function readZipEntryText(bytes, dv, entry) {
+    const off = entry.localOff;
+    if (dv.getUint32(off, true) !== 0x04034b50) throw new Error('Invalid ZIP entry header');
+    const nameLen = dv.getUint16(off + 26, true);
+    const extraLen = dv.getUint16(off + 28, true);
+    const start = off + 30 + nameLen + extraLen;
+    const slice = bytes.subarray(start, start + entry.compSize);
+    if (entry.method === 0) {
+      return new TextDecoder('utf-8').decode(slice);
+    }
+    if (entry.method === 8) {
+      if (typeof DecompressionStream === 'undefined') {
+        throw new Error('Browser does not support DecompressionStream for compressed .xlsx files.');
+      }
+      const ds = new DecompressionStream('deflate-raw');
+      const stream = new Blob([slice]).stream().pipeThrough(ds);
+      return await new Response(stream).text();
+    }
+    throw new Error(`Unsupported ZIP compression method: ${entry.method}`);
+  }
+
+  async function parseXlsxBuffer(arrayBuffer) {
+    const bytes = new Uint8Array(arrayBuffer);
+    const dv = new DataView(arrayBuffer);
+    let eocd = -1;
+    const minPos = Math.max(0, bytes.length - 65557);
+    for (let i = bytes.length - 22; i >= minPos; i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd === -1) throw new Error('Not a valid .xlsx (ZIP) file.');
+
+    const cdCount = dv.getUint16(eocd + 10, true);
+    const cdOffset = dv.getUint32(eocd + 16, true);
+    const dec = new TextDecoder('utf-8');
+    const entries = new Map();
+    let p = cdOffset;
+    for (let i = 0; i < cdCount; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const method = dv.getUint16(p + 10, true);
+      const compSize = dv.getUint32(p + 20, true);
+      const nameLen = dv.getUint16(p + 28, true);
+      const extraLen = dv.getUint16(p + 30, true);
+      const commentLen = dv.getUint16(p + 32, true);
+      const localOff = dv.getUint32(p + 42, true);
+      const name = dec.decode(bytes.subarray(p + 46, p + 46 + nameLen));
+      entries.set(name, { name, method, compSize, localOff });
+      p += 46 + nameLen + extraLen + commentLen;
+    }
+
+    const parser = new DOMParser();
+    const parseXml = (txt) => parser.parseFromString(txt, 'application/xml');
+
+    // Shared strings
+    const sharedStrings = [];
+    if (entries.has('xl/sharedStrings.xml')) {
+      const ssDoc = parseXml(await readZipEntryText(bytes, dv, entries.get('xl/sharedStrings.xml')));
+      const sis = ssDoc.getElementsByTagName('si');
+      for (let i = 0; i < sis.length; i++) {
+        const ts = sis[i].getElementsByTagName('t');
+        let s = '';
+        for (let j = 0; j < ts.length; j++) s += ts[j].textContent || '';
+        sharedStrings.push(s);
+      }
+    }
+
+    // Locate Articles worksheet
+    let sheetPath = 'xl/worksheets/sheet1.xml';
+    if (entries.has('xl/workbook.xml') && entries.has('xl/_rels/workbook.xml.rels')) {
+      const wbDoc = parseXml(await readZipEntryText(bytes, dv, entries.get('xl/workbook.xml')));
+      const relDoc = parseXml(await readZipEntryText(bytes, dv, entries.get('xl/_rels/workbook.xml.rels')));
+      const relMap = new Map();
+      const rels = relDoc.getElementsByTagName('Relationship');
+      for (let i = 0; i < rels.length; i++) {
+        relMap.set(rels[i].getAttribute('Id'), rels[i].getAttribute('Target'));
+      }
+      const sheets = wbDoc.getElementsByTagName('sheet');
+      let chosen = sheets[0] || null;
+      for (let i = 0; i < sheets.length; i++) {
+        if ((sheets[i].getAttribute('name') || '').trim().toLowerCase() === 'articles') {
+          chosen = sheets[i];
+          break;
+        }
+      }
+      if (chosen) {
+        const rid = chosen.getAttribute('r:id') || chosen.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+        let target = (relMap.get(rid) || '').replace(/^\/+/, '');
+        if (target && !target.startsWith('xl/')) target = 'xl/' + target;
+        if (target && entries.has(target)) sheetPath = target;
+      }
+    }
+    if (!entries.has(sheetPath)) throw new Error('Could not find Articles worksheet in .xlsx file.');
+
+    const wsDoc = parseXml(await readZipEntryText(bytes, dv, entries.get(sheetPath)));
+    const rowEls = wsDoc.getElementsByTagName('row');
+    const matrix = [];
+    for (let i = 0; i < rowEls.length; i++) {
+      const cells = rowEls[i].getElementsByTagName('c');
+      const rowMap = {};
+      for (let j = 0; j < cells.length; j++) {
+        const c = cells[j];
+        const idx = colLettersToIdx(c.getAttribute('r'));
+        const t = c.getAttribute('t') || '';
+        let val = '';
+        if (t === 's') {
+          const vEl = c.getElementsByTagName('v')[0];
+          if (vEl && vEl.textContent !== '') val = sharedStrings[parseInt(vEl.textContent, 10)] || '';
+        } else if (t === 'inlineStr') {
+          const ts = c.getElementsByTagName('t');
+          for (let k = 0; k < ts.length; k++) val += ts[k].textContent || '';
+        } else {
+          const vEl = c.getElementsByTagName('v')[0];
+          if (vEl) val = vEl.textContent || '';
+        }
+        rowMap[idx] = val;
+      }
+      matrix.push(rowMap);
+    }
+    if (matrix.length < 2) throw new Error('Articles sheet has no data rows.');
+
+    const headerRow = matrix[0];
+    const colByName = {};
+    for (const k of Object.keys(headerRow)) {
+      colByName[cleanText(headerRow[k]).toLowerCase()] = Number(k);
+    }
+    const colId = colByName['article id'];
+    const colName = colByName['article title'] !== undefined ? colByName['article title'] : colByName['article name'];
+    const colFolder = colByName['folder path'];
+    const colRec = colByName['record type'];
+    const colHtml = colByName['body html'];
+    const colText = colByName['body text'];
+    if (colHtml === undefined) {
+      throw new Error('Missing "Body HTML" column in Articles sheet.');
+    }
+
+    const parsed = [];
+    for (let r = 1; r < matrix.length; r++) {
+      const row = matrix[r];
+      const recType = colRec !== undefined ? cleanText(row[colRec] || '') : 'Article';
+      if (recType.toLowerCase() === 'empty folder') continue;
+      const articleId = colId !== undefined ? cleanText(row[colId] || '') : '';
+      const title = colName !== undefined ? cleanText(row[colName] || '') : '';
+      const folderPath = colFolder !== undefined ? cleanText(row[colFolder] || '') : '';
+      const bodyHtml = String(row[colHtml] || '').trim();
+      const bodyText = colText !== undefined ? String(row[colText] || '').trim() : '';
+      if (!articleId && !title) continue;
+      parsed.push({ articleId, title, folderPath, bodyHtml, bodyText });
+    }
+    return parsed;
+  }
+
+  function htmlToPlainNormalized(htmlStr) {
+    const cleaned = String(htmlStr || '')
+      .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ');
+    const ta = document.createElement('textarea');
+    ta.innerHTML = cleaned;
+    return cleanText(ta.value);
+  }
+
+  function normalizeHtmlForCompare(htmlStr) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = String(htmlStr || '');
+    return (tmp.innerHTML || '')
+      .replace(/\r\n/g, '\n')
+      .replace(/\u00a0/g, '&nbsp;')
+      .replace(/>\s+</g, '><')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function addUploadLog(icon, text, color = '#374151') {
+    const row = document.createElement('div');
+    row.style.cssText = `color:${color};line-height:1.3;word-break:break-word;`;
+    row.textContent = `${icon} ${text}`;
+    ui.upLog.appendChild(row);
+    ui.upLog.scrollTop = ui.upLog.scrollHeight;
+  }
+
+  function setUploadStatus(msg, tone = 'info') {
+    ui.upStatus.textContent = msg;
+    if (tone === 'done') {
+      ui.upStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.35;padding:8px 10px;border-radius:8px;background:#ecfdf5;border:1px solid #6ee7b7;color:#065f46;';
+    } else if (tone === 'warn') {
+      ui.upStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.35;padding:8px 10px;border-radius:8px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;';
+    } else if (tone === 'error') {
+      ui.upStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.35;padding:8px 10px;border-radius:8px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;';
+    } else {
+      ui.upStatus.style.cssText = 'font-size:11.5px;font-weight:400;line-height:1.35;padding:0;border:none;background:transparent;color:#374151;';
+    }
+  }
+
+  function updateUploadButtons() {
+    const busy = state.running;
+    const hasFile = uploadState.rows.length > 0;
+    const canResume = !busy && uploadState.stoppedMidRun && uploadState.resumeIndex < uploadState.folders.length;
+    ui.upPick.disabled = busy;
+    ui.upPick.style.opacity = busy ? '0.5' : '1';
+    ui.upApply.disabled = busy || !hasFile;
+    ui.upApply.style.opacity = (busy || !hasFile) ? '0.5' : '1';
+    ui.upApply.textContent = canResume ? 'Resume Update' : '🚀 Apply Excel to eGain';
+    ui.upApply.style.background = canResume ? '#059669' : '#2563eb';
+    ui.upReset.style.display = canResume ? 'inline-block' : 'none';
+    ui.upPause.disabled = !busy;
+    ui.upPause.style.opacity = busy ? '1' : '0.5';
+    ui.upPause.textContent = state.paused ? 'Resume' : 'Pause';
+    ui.upStop.disabled = !busy;
+    ui.upStop.style.opacity = busy ? '1' : '0.5';
+  }
+
+  function findSaveButton() {
+    const byTestId = document.querySelector('[data-testid="button-article-content-save"], [data-testid="button-article-save"]');
+    if (isElVisible(byTestId)) return byTestId;
+    return findVisibleButton('Save');
+  }
+
+  async function setEditorBodyHtml(newHtml) {
+    // Wait for editor surface (WYSIWYG editable iframe or Source textarea)
+    await waitFor(() => {
+      const f = document.querySelector('iframe.cke_wysiwyg_frame');
+      if (f && f.contentDocument && f.contentDocument.body && f.contentDocument.body.getAttribute('contenteditable') === 'true') return true;
+      return Boolean(document.querySelector('textarea.cke_source'));
+    }, 8000, 80);
+
+    // Tier 1: CKEditor 4 JS API (cleanest — updates model & fires change)
+    try {
+      const cke = window.CKEDITOR;
+      if (cke && cke.instances) {
+        const insts = Object.values(cke.instances).filter((inst) => inst && !inst.readOnly);
+        if (insts.length > 0) {
+          const iframe = document.querySelector('iframe.cke_wysiwyg_frame');
+          const iframeTitle = iframe ? (iframe.getAttribute('title') || '') : '';
+          const inst = insts.find((it) => it.name && iframeTitle.includes(it.name)) || insts[0];
+          await new Promise((resolve) => {
+            let done = false;
+            const finish = () => { if (!done) { done = true; resolve(); } };
+            inst.setData(newHtml, {
+              callback: () => {
+                try { inst.updateElement(); inst.fire('change'); } catch (_) {}
+                finish();
+              },
+            });
+            setTimeout(finish, 1000);
+          });
+          await sleep(180);
+          return 'ckeditor-api';
+        }
+      }
+    } catch (_) {}
+
+    // Tier 2: CKEditor Source mode toggle
+    const sourceBtn = document.querySelector('a.cke_button__source, [role="button"][title="Source"], [role="button"][aria-label="Source"]');
+    if (isElVisible(sourceBtn)) {
+      let ta = document.querySelector('textarea.cke_source');
+      let toggled = false;
+      if (!ta) {
+        sourceBtn.click();
+        ta = await waitFor(() => document.querySelector('textarea.cke_source'), 4000, 60);
+        toggled = Boolean(ta);
+      }
+      if (ta) {
+        setReactInputValue(ta, newHtml);
+        ta.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
+        await sleep(150);
+        if (toggled) {
+          sourceBtn.click();
+          await waitFor(() => Boolean(document.querySelector('iframe.cke_wysiwyg_frame')), 4000, 60);
+          await sleep(200);
+        }
+        return 'source-mode';
+      }
+    }
+
+    // Tier 3: Direct editable iframe DOM fallback
+    const iframe = document.querySelector('iframe.cke_wysiwyg_frame');
+    if (iframe && iframe.contentDocument && iframe.contentDocument.body) {
+      const body = iframe.contentDocument.body;
+      body.innerHTML = newHtml;
+      body.dispatchEvent(new Event('input', { bubbles: true }));
+      body.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
+      body.dispatchEvent(new Event('change', { bubbles: true }));
+      body.dispatchEvent(new Event('blur', { bubbles: true }));
+      await sleep(250);
+      return 'iframe-dom';
+    }
+    throw new Error('Could not access CKEditor in Edit mode.');
+  }
+
+  async function performSave() {
+    const saveBtn = findSaveButton();
+    if (!saveBtn) return false;
+    const t0 = performance.now();
+    saveBtn.click();
+    await waitForApiSettle(t0, [], 350, 3500);
+    await sleep(220);
+    return true;
+  }
+
+  function findExcelRowForArticle(rowMeta, folderPath) {
+    if (rowMeta.articleId) {
+      const hit = uploadState.byId.get(rowMeta.articleId.toLowerCase());
+      if (hit) return hit;
+    }
+    const key = `${cleanText(folderPath).toLowerCase()}::${cleanText(rowMeta.title).toLowerCase()}`;
+    return uploadState.byFolderTitle.get(key) || null;
+  }
+
+  async function runUploadApply(resume = false) {
+    if (state.running || uploadState.rows.length === 0) return;
+    const canResume = resume && uploadState.stoppedMidRun && uploadState.folders.length > 0 && uploadState.resumeIndex < uploadState.folders.length;
+    const rootTr = getSelectedFolderRow();
+    if (!canResume && !rootTr) {
+      setUploadStatus('Please click a target folder in eGain first.', 'error');
+      return;
+    }
+    const includeSub = ui.upSubfolders.checked;
+    const onlyChanged = ui.upOnlyChanged.checked;
+    const postMode = ui.upMode.value; // 'checkin' | 'publish' | 'save'
+    const postLabel = postMode === 'publish' ? 'Save & Publish' : postMode === 'save' ? 'Save Only (keep Checked Out)' : 'Save & Check-In';
+    const rootPath = rootTr ? (computeFolderPath(rootTr) || getFolderInfo(rootTr).name) : '';
+
+    if (!canResume) {
+      const warnLine = uploadState.mismatches.length > 0
+        ? `\n\n⚠️ Note: ${uploadState.mismatches.length} article(s) in Excel have Body Text ≠ Body HTML (ePilot applies Body HTML).`
+        : '';
+      if (!window.confirm(
+        `ePilot: Apply "${uploadState.fileName}" (${uploadState.rows.length} articles) to:\n\n${rootPath}${includeSub ? ' (and all subfolders)' : ' (this folder only)'}\n\nMode: ${postLabel}\nSkip unchanged: ${onlyChanged ? 'Yes' : 'No'}${warnLine}\n\nClick OK to proceed.`
+      )) {
+        return;
+      }
+      uploadState.stoppedMidRun = false;
+      uploadState.startedAt = Date.now();
+      uploadState.folders = [];
+      uploadState.resumeIndex = 0;
+      uploadState.doneKeys = new Set();
+      uploadState.counts = { updated: 0, unchanged: 0, notInExcel: 0, errors: 0 };
+      ui.upLog.innerHTML = '';
+      setUploadStatus('Preparing folder tree...', 'info');
+    } else {
+      uploadState.stoppedMidRun = false;
+      setUploadStatus(`Resuming update from folder ${uploadState.resumeIndex + 1}/${uploadState.folders.length}...`, 'info');
+    }
+
+    state.running = true;
+    state.paused = false;
+    state.stopRequested = false;
+    updateButtons();
+    updateActionButtons();
+    updateUploadButtons();
+
+    const c = uploadState.counts;
+
+    try {
+      const folders = canResume
+        ? uploadState.folders
+        : (includeSub
+            ? await expandSubtree(rootTr)
+            : [{
+                name: getFolderInfo(rootTr).name,
+                level: getFolderInfo(rootTr).level,
+                relativeDepth: 0,
+                path: rootPath,
+                folderId: getFolderInfo(rootTr).folderId || parseFolderIdFromUrl(),
+                isLeaf: getFolderInfo(rootTr).expandState === 'Leaf',
+                articleCount: 0,
+                status: 'pending',
+                currentArticle: '',
+              }]);
+      uploadState.folders = folders;
+      state.folders = folders;
+      state.stats.foldersTotal = folders.length;
+      if (!canResume) state.stats.foldersDone = 0;
+      renderLiveTree(true);
+
+      const erroredKeys = new Set();
+
+      const processFolderArticles = async (folder, onlyIdsSet = null) => {
+        await selectFolderAndWait(folder);
+
+        // If Excel expects articles in this folder but the list looks momentarily empty, wait & retry once
+        const expectedInFolder = uploadState.rows.filter(
+          (r) => r.folderPath && cleanText(r.folderPath).toLowerCase() === cleanText(folder.path).toLowerCase()
+        );
+        if (isArticleListEmpty() && expectedInFolder.length > 0) {
+          await waitFor(() => getArticleRows().length > 0, 4500, 100);
+        }
+        if (isArticleListEmpty()) return;
+
+        const findRowWithScroll = async (target) => {
+          const matchRow = () => getArticleRows().find((tr) => {
+            const m = parseArticleRowMetadata(tr);
+            return (target.articleId && m.articleId === target.articleId) || m.title === target.title;
+          });
+          let liveTr = await waitFor(matchRow, 3500, 100);
+          if (liveTr) return liveTr;
+          const listWrap = document.querySelector('div.article_list_css');
+          if (listWrap) {
+            for (const pos of [0, Math.floor(listWrap.scrollHeight / 2), listWrap.scrollHeight]) {
+              listWrap.scrollTop = pos;
+              await sleep(200);
+              liveTr = matchRow();
+              if (liveTr) return liveTr;
+            }
+            listWrap.scrollTop = 0;
+          }
+          return await waitFor(matchRow, 2500, 100);
+        };
+
+        let pageNum = 1, totalPages = 1;
+        do {
+          if (state.stopRequested) break;
+          await waitWhilePaused();
+          if (state.stopRequested) break;
+          const pag = getPaginationInfo();
+          pageNum = pag.current;
+          totalPages = pag.total;
+
+          const pageTargets = getArticleRows()
+            .map((tr) => parseArticleRowMetadata(tr))
+            .filter((m) => m.title || m.articleId);
+
+          const deferred = [];
+          const runTarget = async (target, idx, total, isRetry) => {
+            const artKey = (target.articleId || `${folder.folderId}::${target.title}`).toLowerCase();
+            if (uploadState.doneKeys.has(artKey)) return;
+            if (onlyIdsSet && target.articleId && !onlyIdsSet.has(target.articleId.toLowerCase())) return;
+
+            const excelRow = findExcelRowForArticle(target, folder.path);
+            const label = target.articleId ? `${target.articleId} — ${target.title}` : target.title;
+            if (!excelRow) {
+              c.notInExcel++;
+              uploadState.doneKeys.add(artKey);
+              addUploadLog('⏭️', `Not in Excel: ${label}`, '#6b7280');
+              return;
+            }
+
+            let liveTr = await findRowWithScroll(target);
+            if (!liveTr) {
+              if (!isRetry) {
+                deferred.push(target);
+                return;
+              }
+              if (!erroredKeys.has(artKey)) { c.errors++; erroredKeys.add(artKey); }
+              addUploadLog('⚠️', `Row not found in list: ${label}`, '#b91c1c');
+              return;
+            }
+
+            const rowMeta = parseArticleRowMetadata(liveTr);
+            folder.currentArticle = `Updating: ${rowMeta.title}`;
+            renderLiveTree(false);
+            setUploadStatus(`Checking ${rowMeta.title} (${idx + 1}/${total})...`, 'info');
+
+            try {
+              const liveDetail = await openAndExtractArticle(rowMeta);
+              if (onlyChanged && normalizeHtmlForCompare(liveDetail.bodyHtml) === normalizeHtmlForCompare(excelRow.bodyHtml)) {
+                c.unchanged++;
+                uploadState.doneKeys.add(artKey);
+                if (erroredKeys.delete(artKey)) c.errors = Math.max(0, c.errors - 1);
+                addUploadLog('⏭️', `Unchanged: ${label}`, '#6b7280');
+                return;
+              }
+
+              setUploadStatus(`Editing ${rowMeta.title}...`, 'info');
+              const targetBtn = postMode === 'publish' ? 'Publish' : 'Check-In';
+              const readyBtn = await ensureEditModeFor(targetBtn);
+              if (!readyBtn && !findSaveButton()) {
+                if (!erroredKeys.has(artKey)) { c.errors++; erroredKeys.add(artKey); }
+                addUploadLog('⚠️', `Could not enter Edit mode: ${label}`, '#b91c1c');
+                return;
+              }
+
+              await setEditorBodyHtml(excelRow.bodyHtml);
+              await performSave();
+
+              if (postMode === 'checkin') {
+                let res = await performCheckIn();
+                if (res === 'skipped') { await sleep(800); res = await performCheckIn(); }
+                if (res === 'done') {
+                  c.updated++;
+                  folder.articleCount++;
+                  uploadState.doneKeys.add(artKey);
+                  if (erroredKeys.delete(artKey)) c.errors = Math.max(0, c.errors - 1);
+                  addUploadLog('✅', `Updated & Checked In: ${label}`, '#0369a1');
+                } else {
+                  if (!erroredKeys.has(artKey)) { c.errors++; erroredKeys.add(artKey); }
+                  addUploadLog('⚠️', `Saved, but Check-In failed: ${label}`, '#b91c1c');
+                }
+              } else if (postMode === 'publish') {
+                let res = await performPublish();
+                if (res === 'skipped') { await sleep(800); res = await performPublish(); }
+                if (res === 'done') {
+                  c.updated++;
+                  folder.articleCount++;
+                  uploadState.doneKeys.add(artKey);
+                  if (erroredKeys.delete(artKey)) c.errors = Math.max(0, c.errors - 1);
+                  addUploadLog('✅', `Updated & Published: ${label}`, '#047857');
+                } else {
+                  if (!erroredKeys.has(artKey)) { c.errors++; erroredKeys.add(artKey); }
+                  addUploadLog('⚠️', `Saved, but Publish failed: ${label}`, '#b91c1c');
+                }
+              } else {
+                c.updated++;
+                folder.articleCount++;
+                uploadState.doneKeys.add(artKey);
+                if (erroredKeys.delete(artKey)) c.errors = Math.max(0, c.errors - 1);
+                addUploadLog('✅', `Updated & Saved (Checked Out): ${label}`, '#0369a1');
+              }
+            } catch (err) {
+              if (!erroredKeys.has(artKey)) { c.errors++; erroredKeys.add(artKey); }
+              addUploadLog('⚠️', `Error on ${label}: ${err.message || err}`, '#b91c1c');
+            }
+          };
+
+          for (let rIdx = 0; rIdx < pageTargets.length; rIdx++) {
+            if (state.stopRequested) break;
+            await waitWhilePaused();
+            if (state.stopRequested) break;
+            await runTarget(pageTargets[rIdx], rIdx, pageTargets.length, false);
+          }
+          // Force-reload folder once if any rows momentarily vanished after a sibling Check-In/Publish
+          if (deferred.length > 0 && !state.stopRequested) {
+            if (folders.length > 1) {
+              const other = folders.find((x) => x !== folder);
+              if (other) {
+                await selectFolderAndWait(other);
+                await selectFolderAndWait(folder);
+              }
+            } else {
+              await sleep(600);
+            }
+            for (let dIdx = 0; dIdx < deferred.length; dIdx++) {
+              if (state.stopRequested) break;
+              await waitWhilePaused();
+              if (state.stopRequested) break;
+              await runTarget(deferred[dIdx], dIdx, deferred.length, true);
+            }
+          }
+
+          if (pageNum < totalPages && !state.stopRequested) {
+            const nextPag = getPaginationInfo();
+            if (nextPag.nextBtn) {
+              const targetPage = pageNum + 1;
+              nextPag.nextBtn.click();
+              await waitFor(() => getPaginationInfo().current === targetPage, 8000);
+              await sleep(400);
+            } else break;
+          }
+        } while (pageNum < totalPages && !state.stopRequested);
+      };
+
+      for (let fIdx = canResume ? uploadState.resumeIndex : 0; fIdx < folders.length; fIdx++) {
+        if (state.stopRequested) { uploadState.resumeIndex = fIdx; break; }
+        await waitWhilePaused();
+        if (state.stopRequested) { uploadState.resumeIndex = fIdx; break; }
+
+        const folder = folders[fIdx];
+        folder.status = 'scanning';
+        folder.currentArticle = '';
+        renderLiveTree(true);
+        ui.bar.style.width = `${Math.round((fIdx / Math.max(1, folders.length)) * 100)}%`;
+        setUploadStatus(`Folder ${fIdx + 1}/${folders.length}: ${folder.name}`, 'info');
+
+        await processFolderArticles(folder, null);
+
+        if (state.stopRequested) {
+          folder.status = 'pending';
+          folder.currentArticle = '';
+          uploadState.resumeIndex = fIdx;
+          renderLiveTree(false);
+          break;
+        }
+        folder.status = 'done';
+        folder.currentArticle = '';
+        state.stats.foldersDone = fIdx + 1;
+        uploadState.resumeIndex = fIdx + 1;
+        renderLiveTree(false);
+      }
+
+      // Automatic recovery pass: if any Excel articles in the scanned folders were missed, re-visit their folders once
+      if (!state.stopRequested && includeSub) {
+        const folderPathMap = new Map(folders.map((f) => [cleanText(f.path).toLowerCase(), f]));
+        const missedByFolder = new Map();
+        for (const r of uploadState.rows) {
+          if (!r.articleId) continue;
+          const idLow = r.articleId.toLowerCase();
+          if (uploadState.doneKeys.has(idLow)) continue;
+          const fObj = folderPathMap.get(cleanText(r.folderPath).toLowerCase());
+          if (!fObj) continue;
+          if (!missedByFolder.has(fObj)) missedByFolder.set(fObj, new Set());
+          missedByFolder.get(fObj).add(idLow);
+        }
+        if (missedByFolder.size > 0) {
+          setUploadStatus(`Recovering missed articles in ${missedByFolder.size} folder(s)...`, 'info');
+          addUploadLog('🔄', `Auto-retrying missed articles across ${missedByFolder.size} folder(s)...`, '#0369a1');
+          for (const [fObj, idsSet] of missedByFolder.entries()) {
+            if (state.stopRequested) break;
+            await waitWhilePaused();
+            // Click a different folder first if fObj is currently selected so eGain forces a fresh list load
+            const curSel = getSelectedFolderRow();
+            const fRow = findLiveFolderRow(fObj);
+            if (curSel && fRow && curSel === fRow && folders.length > 1) {
+              const other = folders.find((x) => x !== fObj);
+              if (other) await selectFolderAndWait(other);
+            }
+            await processFolderArticles(fObj, idsSet);
+          }
+        }
+      }
+
+      const elapsed = formatDuration(Date.now() - (uploadState.startedAt || Date.now()));
+      if (state.stopRequested && uploadState.resumeIndex < uploadState.folders.length) {
+        uploadState.stoppedMidRun = true;
+        setUploadStatus(
+          `⏸ Stopped at folder ${uploadState.resumeIndex}/${uploadState.folders.length} · Updated: ${c.updated} · Unchanged: ${c.unchanged} · Not in Excel: ${c.notInExcel} · Errors: ${c.errors}`,
+          'warn'
+        );
+      } else {
+        uploadState.stoppedMidRun = false;
+        ui.bar.style.width = '100%';
+        const hasIssues = c.errors > 0;
+        setUploadStatus(
+          `${hasIssues ? '⚠️' : '✅'} Done in ${elapsed}! Updated: ${c.updated} · Unchanged: ${c.unchanged} · Not in Excel: ${c.notInExcel} · Errors: ${c.errors}`,
+          hasIssues ? 'warn' : 'done'
+        );
+      }
+    } catch (err) {
+      setUploadStatus(`⚠️ Error: ${err.message || err}`, 'error');
+    } finally {
+      state.running = false;
+      state.paused = false;
+      updateButtons();
+      updateActionButtons();
+      updateUploadButtons();
+    }
+  }
+
+  function renderLiveTree(autoScroll = false) {
+    ui.treeCount.textContent = `${state.stats.foldersDone}/${state.stats.foldersTotal} folders · ${state.stats.articlesDone} articles`;
+    ui.tabTree.textContent = state.stats.foldersTotal > 0 ? `Live Tree (${state.stats.foldersDone}/${state.stats.foldersTotal})` : 'Live Tree';
+    if (!state.folders.length) {
+      ui.treeList.innerHTML = '<div style="color:#6b7280;padding:12px;text-align:center;">Start a scan to watch live folder progress.</div>';
+      return;
+    }
+    ui.treeList.innerHTML = state.folders.map((f, i) => {
+      const indent = Math.min(f.relativeDepth || 0, 6) * 12;
+      const isActive = f.status === 'scanning';
+      const icon = isActive ? '&#128309;' : f.status === 'done' ? '&#9989;' : f.status === 'error' ? '&#9888;&#65039;' : '&#11036;';
+      const bg = isActive ? '#eff6ff' : 'transparent';
+      const border = isActive ? '3px solid #2563eb' : '3px solid transparent';
+      const color = isActive ? '#1d4ed8' : f.status === 'done' ? '#111827' : f.status === 'error' ? '#b91c1c' : '#9ca3af';
+      const badge = f.status === 'done' || isActive
+        ? (f.articleCount > 0
+          ? `<span style="font-size:10px;background:#dbeafe;color:#1e40af;padding:1px 6px;border-radius:999px;font-weight:600;flex-shrink:0;">${f.articleCount}</span>`
+          : (f.status === 'done' ? '<span style="font-size:10px;color:#9ca3af;flex-shrink:0;">empty</span>' : ''))
+        : '';
+      const sub = isActive && f.currentArticle
+        ? `<div style="font-size:10.5px;color:#2563eb;margin-top:2px;padding-left:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">&#8627; ${escapeHtml(f.currentArticle)}</div>`
+        : '';
+      return `<div id="egs-tr-${i}" style="padding:4px 6px 4px ${6 + indent}px;border-radius:5px;background:${bg};border-left:${border};color:${color};">` +
+        `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">` +
+          `<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:${isActive ? '700' : '500'};">${icon} ${escapeHtml(f.name)}</div>` +
+          badge +
+        `</div>${sub}</div>`;
+    }).join('');
+
+    if (autoScroll && ui.paneTree.style.display !== 'none') {
+      const activeIdx = state.folders.findIndex((f) => f.status === 'scanning');
+      if (activeIdx >= 0) {
+        const el = ui.treeList.querySelector(`#egs-tr-${activeIdx}`);
+        if (el) el.scrollIntoView({ block: 'nearest' });
+      }
+    }
+  }
+
+  function computeScanAccuracy() {
+    const totalChecks = state.stats.foldersTotal + state.stats.articlesDone;
+    if (totalChecks === 0) return { pct: 0, checksPassed: 0, totalChecks: 0, issues: [] };
+    const issues = [];
+    let deductions = 0;
+    const unscanned = Math.max(0, state.stats.foldersTotal - state.stats.foldersDone);
+    if (unscanned > 0) { deductions += unscanned; issues.push(`${unscanned} folder(s) not scanned`); }
+    if (state.errors.length > 0) { deductions += state.errors.length; issues.push(`${state.errors.length} error(s)`); }
+    const onlyArticles = state.articles.filter((r) => r.recordType === 'Article');
+    const urlMismatches = onlyArticles.filter((a) => {
+      const uFid = a.articleUrl ? (a.articleUrl.match(/\/folder\/(\d+)/) || [])[1] || '' : '';
+      return uFid && a.folderId && uFid !== a.folderId;
+    }).length;
+    if (urlMismatches > 0) { deductions += urlMismatches; issues.push(`${urlMismatches} folder-ID mismatch(es)`); }
+    const missingMeta = onlyArticles.filter((a) => !a.title || (ui.optBody.checked && !a.numericId)).length;
+    if (missingMeta > 0) { deductions += missingMeta; issues.push(`${missingMeta} incomplete article(s)`); }
+    const checksPassed = Math.max(0, totalChecks - deductions);
+    const pct = Math.round((checksPassed / totalChecks) * 1000) / 10;
+    return { pct, checksPassed, totalChecks, issues };
+  }
+
+  function updateAccuracyUI() {
+    if (state.stats.foldersTotal === 0) {
+      ui.accuracy.style.display = 'none';
+      return;
+    }
+    const acc = computeScanAccuracy();
+    const ok = acc.pct === 100;
+    const warn = acc.pct >= 80 && acc.pct < 100;
+    ui.accuracy.style.display = 'block';
+    ui.accuracy.style.background = ok ? '#ecfdf5' : warn ? '#fffbeb' : '#fef2f2';
+    ui.accuracy.style.borderColor = ok ? '#a7f3d0' : warn ? '#fde68a' : '#fecaca';
+    ui.accuracy.style.color = ok ? '#065f46' : warn ? '#92400e' : '#991b1b';
+    const icon = ok ? '&#9989;' : '&#9888;&#65039;';
+    const detail = ok
+      ? `All ${state.stats.foldersDone} folders & ${state.stats.articlesDone} articles verified (0 errors, 0 mismatches)`
+      : acc.issues.join(' · ');
+    ui.accuracy.innerHTML = `<div style="font-weight:700;">${icon} Scan Accuracy: ${acc.pct}%</div><div style="font-size:11px;margin-top:2px;opacity:0.9;">${escapeHtml(detail)}</div>`;
+  }
+
+  function setStatus(msg, isError = false) {
+    ui.status.style.color = isError ? '#b91c1c' : '#374151';
+    ui.status.textContent = msg;
+  }
+
+  function updateStatsUI() {
+    ui.sFolders.textContent = `${state.stats.foldersDone}/${state.stats.foldersTotal}`;
+    ui.sArticles.textContent = String(state.stats.articlesDone);
+    ui.sLocked.textContent = String(state.stats.checkedOutArticles);
+    ui.sEmpty.textContent = String(state.stats.emptyArticles);
+    const pct = state.stats.foldersTotal > 0 ? Math.round((state.stats.foldersDone / state.stats.foldersTotal) * 100) : 0;
+    ui.bar.style.width = `${pct}%`;
+    if (state.articles.length > 0) {
+      ui.exports.style.display = 'flex';
+    }
+  }
+
+  function updateButtons() {
+    const canResume = !state.running && state.stoppedMidScan && state.resumeIndex < state.folders.length;
+    ui.btnStart.disabled = state.running;
+    ui.btnStart.style.opacity = state.running ? '0.5' : '1';
+    ui.btnStart.textContent = canResume ? 'Resume Scan' : 'Start Scan';
+    ui.btnStart.style.background = canResume ? '#059669' : '#2563eb';
+    ui.btnReset.style.display = canResume ? 'inline-block' : 'none';
+    ui.btnPause.disabled = !state.running;
+    ui.btnPause.style.opacity = state.running ? '1' : '0.5';
+    ui.btnPause.textContent = state.paused ? 'Resume' : 'Pause';
+    ui.btnStop.disabled = !state.running;
+    ui.btnStop.style.opacity = state.running ? '1' : '0.5';
+    if (state.articles.length > 0) {
+      ui.exports.style.display = 'flex';
+    }
+  }
+
+  // Keep selected folder label synced while idle
+  const syncTimer = setInterval(() => {
+    if (state.running) return;
+    const sel = getSelectedFolderRow();
+    const txt = sel ? (computeFolderPath(sel) || getFolderInfo(sel).name) : '(Click a folder in eGain)';
+    ui.selected.textContent = txt;
+    ui.actSelected.textContent = txt;
+    ui.upSelected.textContent = txt;
+  }, 600);
+
+  // Draggable header
+  let dragOffset = null;
+  ui.header.addEventListener('mousedown', (e) => {
+    if (e.target.tagName === 'BUTTON') return;
+    const rect = panel.getBoundingClientRect();
+    dragOffset = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!dragOffset) return;
+    panel.style.left = `${Math.max(0, e.clientX - dragOffset.x)}px`;
+    panel.style.top = `${Math.max(0, e.clientY - dragOffset.y)}px`;
+    panel.style.right = 'auto';
+  });
+  window.addEventListener('mouseup', () => {
+    dragOffset = null;
+  });
+
+  // Button listeners
+  ui.btnStart.addEventListener('click', () => runScan(state.stoppedMidScan));
+  ui.btnReset.addEventListener('click', () => {
+    state.stoppedMidScan = false;
+    state.resumeIndex = 0;
+    state.seenArticleKeys = new Set();
+    state.folders = [];
+    state.articles = [];
+    state.errors = [];
+    state.stats = { foldersTotal: 0, foldersDone: 0, articlesDone: 0, emptyArticles: 0, checkedOutArticles: 0 };
+    ui.exports.style.display = 'none';
+    ui.accuracy.style.display = 'none';
+    updateStatsUI();
+    updateButtons();
+    renderLiveTree(false);
+    setStatus('Progress cleared. Select any folder in eGain and click Start Scan.');
+  });
+  ui.btnPause.addEventListener('click', () => {
+    state.paused = !state.paused;
+    updateButtons();
+    setStatus(state.paused ? 'Paused. Click Resume to continue.' : 'Resuming scan...');
+  });
+  ui.btnStop.addEventListener('click', () => {
+    state.stopRequested = true;
+    state.paused = false;
+    setStatus('Stopping after current step...');
+  });
+  ui.btnRefresh.addEventListener('click', () => {
+    if (state.running && !window.confirm('ePilot is currently running. Stop and pull the latest update?')) return;
+    state.stopRequested = true;
+    ui.btnRefresh.disabled = true;
+    ui.btnRefresh.style.opacity = '0.4';
+    const sc = document.createElement('script');
+    sc.src = `${LIVE_SCRIPT_URL}?t=${Date.now()}`;
+    sc.onerror = () => {
+      ui.btnRefresh.disabled = false;
+      ui.btnRefresh.style.opacity = '1';
+      window.alert('Could not pull latest ePilot update from GitHub Pages (network/firewall blocked). You can still download the latest install-epilot.html from Google Drive.');
+    };
+    document.head.appendChild(sc);
+  });
+  ui.btnMin.addEventListener('click', () => {
+    const collapsed = ui.body.style.display === 'none';
+    ui.body.style.display = collapsed ? 'flex' : 'none';
+    ui.btnMin.innerHTML = collapsed ? '&#8211;' : '+';
+  });
+  ui.btnClose.addEventListener('click', () => {
+    state.stopRequested = true;
+    clearInterval(syncTimer);
+    panel.remove();
+  });
+
+  ui.btnXlsx.addEventListener('click', exportExcel);
+  ui.btnHtml.addEventListener('click', exportHTMLReport);
+  ui.btnJson.addEventListener('click', exportJSON);
+  ui.btnMd.addEventListener('click', copyMarkdownSummary);
+  ui.tabOverview.addEventListener('click', () => switchTab('overview'));
+  ui.tabTree.addEventListener('click', () => switchTab('tree'));
+  ui.tabActions.addEventListener('click', () => switchTab('actions'));
+  ui.tabUpload.addEventListener('click', () => switchTab('upload'));
+  ui.upPick.addEventListener('click', () => ui.upFile.click());
+  ui.upFile.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      setUploadStatus(`Reading ${file.name}...`, 'info');
+      const buf = await file.arrayBuffer();
+      const rows = await parseXlsxBuffer(buf);
+      uploadState.fileName = file.name;
+      uploadState.rows = rows;
+      uploadState.byId = new Map();
+      uploadState.byFolderTitle = new Map();
+      uploadState.mismatches = [];
+      uploadState.stoppedMidRun = false;
+      uploadState.resumeIndex = 0;
+      uploadState.doneKeys = new Set();
+
+      for (const r of rows) {
+        if (r.articleId) uploadState.byId.set(r.articleId.toLowerCase(), r);
+        if (r.title) uploadState.byFolderTitle.set(`${cleanText(r.folderPath).toLowerCase()}::${cleanText(r.title).toLowerCase()}`, r);
+        if (r.bodyHtml && r.bodyText) {
+          const fromHtml = htmlToPlainNormalized(r.bodyHtml);
+          const plainCol = cleanText(r.bodyText);
+          if (fromHtml !== plainCol) {
+            uploadState.mismatches.push(r.articleId || r.title);
+          }
+        }
+      }
+
+      ui.upFileInfo.style.display = 'block';
+      if (uploadState.mismatches.length === 0) {
+        ui.upFileInfo.style.background = '#ecfdf5';
+        ui.upFileInfo.style.borderColor = '#a7f3d0';
+        ui.upFileInfo.style.color = '#065f46';
+        ui.upFileInfo.innerHTML = `<div style="font-weight:700;">&#9989; ${escapeHtml(file.name)}</div><div style="font-size:11px;margin-top:2px;">Loaded ${rows.length} articles · Body HTML &amp; Body Text 100% matched (${rows.length}/${rows.length})</div>`;
+      } else {
+        ui.upFileInfo.style.background = '#fffbeb';
+        ui.upFileInfo.style.borderColor = '#fcd34d';
+        ui.upFileInfo.style.color = '#92400e';
+        const sample = uploadState.mismatches.slice(0, 5).join(', ') + (uploadState.mismatches.length > 5 ? ` +${uploadState.mismatches.length - 5} more` : '');
+        ui.upFileInfo.innerHTML = `<div style="font-weight:700;">&#9888;&#65039; ${escapeHtml(file.name)} (${rows.length} articles)</div><div style="font-size:11px;margin-top:2px;">${uploadState.mismatches.length} article(s) have Body HTML &ne; Body Text: ${escapeHtml(sample)}. ePilot applies Body HTML.</div>`;
+      }
+      setUploadStatus(`Ready to apply ${rows.length} articles to the selected eGain folder.`, 'info');
+      updateUploadButtons();
+    } catch (err) {
+      uploadState.rows = [];
+      ui.upFileInfo.style.display = 'none';
+      setUploadStatus(`⚠️ Could not read Excel: ${err.message || err}`, 'error');
+      updateUploadButtons();
+    }
+    e.target.value = '';
+  });
+  ui.upApply.addEventListener('click', () => runUploadApply(uploadState.stoppedMidRun));
+  ui.upReset.addEventListener('click', () => {
+    uploadState.stoppedMidRun = false;
+    uploadState.folders = [];
+    uploadState.resumeIndex = 0;
+    uploadState.doneKeys = new Set();
+    uploadState.counts = { updated: 0, unchanged: 0, notInExcel: 0, errors: 0 };
+    ui.upLog.innerHTML = '<div style="color:#9ca3af;text-align:center;padding:8px;">Update log will appear here.</div>';
+    setUploadStatus('Progress cleared. Click Apply Excel to start fresh.', 'info');
+    ui.bar.style.width = '0%';
+    updateUploadButtons();
+  });
+  ui.upPause.addEventListener('click', () => {
+    state.paused = !state.paused;
+    updateUploadButtons();
+    setUploadStatus(state.paused ? 'Paused. Click Resume to continue.' : 'Resuming update...', 'info');
+  });
+  ui.upStop.addEventListener('click', () => {
+    state.stopRequested = true;
+    state.paused = false;
+    setUploadStatus('Stopping after current article...', 'info');
+  });
+  ui.actCheckIn.addEventListener('click', () => runBulkAction('checkin', false));
+  ui.actPublish.addEventListener('click', () => runBulkAction('publish', false));
+  ui.actResume.addEventListener('click', () => runBulkAction(actionState.mode, true));
+  ui.actReset.addEventListener('click', () => {
+    actionState.stoppedMidRun = false;
+    actionState.folders = [];
+    actionState.resumeIndex = 0;
+    actionState.doneKeys = new Set();
+    actionState.counts = { checkedIn: 0, published: 0, skipped: 0, errors: 0 };
+    ui.actLog.innerHTML = '<div style="color:#9ca3af;text-align:center;padding:8px;">Action log will appear here.</div>';
+    setActionStatus('Progress cleared. Select a folder and choose an action above.', 'info');
+    ui.bar.style.width = '0%';
+    updateActionButtons();
+  });
+  ui.actPause.addEventListener('click', () => {
+    state.paused = !state.paused;
+    updateActionButtons();
+    ui.actStatus.textContent = state.paused ? 'Paused. Click Resume to continue.' : 'Resuming...';
+  });
+  ui.actStop.addEventListener('click', () => {
+    state.stopRequested = true;
+    state.paused = false;
+    ui.actStatus.textContent = 'Stopping after current article...';
+  });
+
+  // Expose API on window for debugging/testing if needed
+  window.__egainScanner = { state, uploadState, runScan, runUploadApply, parseXlsxBuffer, exportExcel, exportJSON, exportHTMLReport };
+})();
