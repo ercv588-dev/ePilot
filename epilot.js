@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '4.1.1';
+  const VERSION = '4.1.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4401,14 +4401,51 @@ renderList();
     await waitForApiSettle(tSave, [], 300, 3000);
     await sleep(250);
 
-    // If eGain stayed on the full-page Edit Folder view (hiding the Folders tree), click Close to return to the tree!
-    if (getFolderRows().length === 0 || /\/folder\/(edit|create)/i.test(window.location.pathname)) {
-      const closeBtn = findVisibleButton('Close') || document.querySelector('[data-testid*="close" i], [title="Close"], a[aria-label*="Back" i]');
-      if (closeBtn && !panel.contains(closeBtn)) {
-        closeBtn.click();
+    // If eGain stayed on the full-page Edit Folder view (hiding the Folders tree), exit cleanly back to the tree!
+    const isOnFolderEditPage = () => getFolderRows().length === 0 || /\/folder\/(edit|create)/i.test(window.location.pathname);
+    const fireClick = (el) => {
+      if (!el) return;
+      try {
+        el.scrollIntoView({ block: 'center' });
+        el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+        el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
+        el.click();
+      } catch (_) {
+        el.click();
       }
-      await waitFor(() => getFolderRows().length > 0 && !/\/folder\/(edit|create)/i.test(window.location.pathname), 10000, 100);
-      await sleep(300);
+    };
+
+    if (isOnFolderEditPage()) {
+      // Attempt 1: Click visible "Close" button (outside ePilot panel)
+      const closeBtns = Array.from(document.querySelectorAll('button, [role="button"], a')).filter((el) => {
+        if (!isElVisible(el) || panel.contains(el)) return false;
+        const txt = cleanText(el.textContent).toLowerCase();
+        const ti = cleanText(el.getAttribute('title') || el.getAttribute('aria-label') || '').toLowerCase();
+        return txt === 'close' || ti === 'close';
+      });
+      if (closeBtns.length) {
+        fireClick(closeBtns[closeBtns.length - 1]);
+        await waitFor(() => !isOnFolderEditPage(), 3500, 100);
+      }
+      // Attempt 2: Click the "< Edit Folder:" back arrow
+      if (isOnFolderEditPage()) {
+        const backBtn = Array.from(document.querySelectorAll('button, [role="button"], a, span')).find((el) => {
+          if (!isElVisible(el) || panel.contains(el)) return false;
+          const ti = cleanText(el.getAttribute('title') || el.getAttribute('aria-label') || '').toLowerCase();
+          const txt = cleanText(el.textContent);
+          return ti.includes('back') || txt === '<' || /^<\s*Edit Folder/i.test(txt);
+        });
+        if (backBtn) {
+          fireClick(backBtn);
+          await waitFor(() => !isOnFolderEditPage(), 3500, 100);
+        }
+      }
+      // Attempt 3: Browser history back fallback
+      if (isOnFolderEditPage()) {
+        window.history.back();
+        await waitFor(() => !isOnFolderEditPage(), 6000, 100);
+      }
+      await sleep(350);
     }
 
     // Re-expand parent if eGain collapsed it on returning from Edit Folder
