@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '4.2.2';
+  const VERSION = '4.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2281,6 +2281,10 @@ renderList();
             <input type="checkbox" id="egs-imp-skip-existing" checked />
             <span>Skip existing articles (uncheck to update body)</span>
           </label>
+          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
+            <input type="checkbox" id="egs-imp-auto-ctype" checked />
+            <span>Auto-select Content Type per article</span>
+          </label>
           <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;padding-top:5px;border-top:1px solid rgba(148,163,184,0.12);">
             <span style="color:#94a3b8;">After create</span>
             <select id="egs-imp-mode">
@@ -2410,6 +2414,7 @@ renderList();
     impContinue: panel.querySelector('#egs-imp-continue'),
     impIncludeRoot: panel.querySelector('#egs-imp-include-root'),
     impSkipExisting: panel.querySelector('#egs-imp-skip-existing'),
+    impAutoCtype: panel.querySelector('#egs-imp-auto-ctype'),
     impMode: panel.querySelector('#egs-imp-mode'),
     impStart: panel.querySelector('#egs-imp-start'),
     impReset: panel.querySelector('#egs-imp-reset'),
@@ -4832,6 +4837,18 @@ renderList();
     }
   }
 
+  function inferContentType(folderPath, title, fallback = 'General') {
+    const fp = cleanText(folderPath).toLowerCase();
+    const t = cleanText(title).toLowerCase();
+    const both = `${fp} ${t}`;
+    if (/\b(manual|manuals|datasheet|user guide|quick start|literature)\b/.test(both)) return 'Product Manuals';
+    if (/\b(schematic|schematics|drawing|drawings|wiring|diagram|diagrams|pinout|blueprint)\b/.test(both)) return 'Schematics';
+    if (/\b(firmware|bios|flash|software update|software download)\b/.test(both)) return 'Firmware';
+    if (/\b(procedure|procedures|installation|pre-installation|maintenance|preventive|\bpm\b|commissioning|startup|shutdown|disassembly|reassembly|replacement|repair|troubleshooting|faults|alarms|checklist|inspection|calibration|conveying|unpacking|cable connections|tools, fittings)\b/.test(both)) return 'Service Procedures';
+    if (/^home$/i.test(cleanText(title))) return 'Home';
+    return fallback || 'General';
+  }
+
   async function runImportFolder(resume = false) {
     if (state.running || importState.items.length === 0) return;
     const canResume = resume && importState.stoppedMidRun && importState.resumeIndex < importState.items.length;
@@ -4843,6 +4860,7 @@ renderList();
 
     const includeRoot = ui.impIncludeRoot.checked;
     const skipExisting = ui.impSkipExisting.checked;
+    const autoCtype = ui.impAutoCtype && ui.impAutoCtype.checked;
     const titleSrc = 'filename';
     const postMode = ui.impMode.value;
     const postLabel = postMode === 'publish' ? 'Save & Publish' : postMode === 'save' ? 'Save Only (Checked Out)' : 'Save & Check-In';
@@ -5080,13 +5098,23 @@ renderList();
             }
 
             await setEditorBodyHtml(bodyHtml);
+            let chosenCtype = '';
             if (!importState.capturedTemplate) {
               await pauseForUserTemplateAttributes();
               if (state.stopRequested) break;
             } else {
-              await applyCustomAttributes(importState.capturedTemplate, true);
+              const attrsToApply = importState.capturedTemplate.map((a) => ({ ...a }));
+              if (autoCtype) {
+                const tplCtype = (attrsToApply.find((a) => a.name.toLowerCase() === 'content type') || {}).value || 'General';
+                chosenCtype = inferContentType(targetFolderObj.path, title, tplCtype);
+                const idx = attrsToApply.findIndex((a) => a.name.toLowerCase() === 'content type');
+                if (idx >= 0) attrsToApply[idx].value = chosenCtype;
+                else attrsToApply.push({ name: 'Content Type', value: chosenCtype });
+              }
+              await applyCustomAttributes(attrsToApply, true);
             }
             await performSave();
+            const ctypeTag = chosenCtype ? ` [${chosenCtype}]` : '';
 
             if (postMode === 'checkin') {
               let res = await performCheckIn();
@@ -5095,7 +5123,7 @@ renderList();
                 c.created++;
                 if (treeEntry) { treeEntry.articleCount++; setTreeArticleStatus(treeEntry, itemKey, title, 'done'); }
                 importState.doneKeys.add(itemKey);
-                addImportLog('✅', `${existingTr ? 'Updated' : 'Created'} & Checked In: ${title}`, '#0369a1');
+                addImportLog('✅', `${existingTr ? 'Updated' : 'Created'} & Checked In: ${title}${ctypeTag}`, '#0369a1');
               } else {
                 c.errors++;
                 if (treeEntry) setTreeArticleStatus(treeEntry, itemKey, title, 'error');
@@ -5108,7 +5136,7 @@ renderList();
                 c.created++;
                 if (treeEntry) { treeEntry.articleCount++; setTreeArticleStatus(treeEntry, itemKey, title, 'done'); }
                 importState.doneKeys.add(itemKey);
-                addImportLog('✅', `${existingTr ? 'Updated' : 'Created'} & Published: ${title}`, '#047857');
+                addImportLog('✅', `${existingTr ? 'Updated' : 'Created'} & Published: ${title}${ctypeTag}`, '#047857');
               } else {
                 c.errors++;
                 if (treeEntry) setTreeArticleStatus(treeEntry, itemKey, title, 'error');
@@ -5118,7 +5146,7 @@ renderList();
               c.created++;
               if (treeEntry) { treeEntry.articleCount++; setTreeArticleStatus(treeEntry, itemKey, title, 'done'); }
               importState.doneKeys.add(itemKey);
-              addImportLog('✅', `${existingTr ? 'Updated' : 'Created'} & Saved (Checked Out): ${title}`, '#0369a1');
+              addImportLog('✅', `${existingTr ? 'Updated' : 'Created'} & Saved (Checked Out): ${title}${ctypeTag}`, '#0369a1');
             }
           }
         } catch (err) {
