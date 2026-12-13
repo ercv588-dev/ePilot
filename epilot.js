@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '5.5';
+  const VERSION = '5.6';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2503,13 +2503,14 @@ renderList();
     'position:fixed',
     'top:16px',
     'right:16px',
-    'width:368px',
+    'width:396px',
     'max-width:calc(100vw - 32px)',
-    'background:#1e2433',
+    'background:#131823',
     'color:#f1f5f9',
-    'border:1px solid rgba(148,163,184,0.2)',
-    'border-radius:14px',
-    'box-shadow:0 18px 44px rgba(0,0,0,0.45),0 0 0 1px rgba(255,255,255,0.04) inset',
+    'color-scheme:dark',
+    'border:1px solid rgba(148,163,184,0.18)',
+    'border-radius:15px',
+    'box-shadow:0 22px 54px rgba(0,0,0,0.56),0 1px 0 rgba(255,255,255,0.06) inset',
     'z-index:2147483647',
     'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif',
     'font-size:12.5px',
@@ -2517,39 +2518,45 @@ renderList();
     'flex-direction:column',
     'max-height:calc(100vh - 28px)',
     'overflow:hidden',
+    '-webkit-font-smoothing:antialiased',
   ].join(';');
 
   panel.innerHTML = `
     <style>
       #${PANEL_ID} *{box-sizing:border-box;}
-      #${PANEL_ID} button{transition:background 0.15s,border-color 0.15s,opacity 0.15s,transform 0.08s;font-family:inherit;}
-      #${PANEL_ID} button:not(:disabled):hover{filter:brightness(1.12);}
+      #${PANEL_ID} button{transition:background 0.15s,border-color 0.15s,opacity 0.15s,transform 0.08s,box-shadow 0.15s;font-family:inherit;}
+      #${PANEL_ID} button:not(:disabled):hover{filter:brightness(1.09);}
       #${PANEL_ID} button:not(:disabled):active{transform:translateY(0.5px);}
-      #${PANEL_ID} .egs-icon-btn{width:26px;height:26px;border-radius:7px;background:transparent;border:none;color:#94a3b8;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}
-      #${PANEL_ID} .egs-icon-btn:hover{background:rgba(148,163,184,0.14);color:#f8fafc;}
-      #${PANEL_ID} .egs-card{background:#262e40;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:7px 10px;}
-      #${PANEL_ID} .egs-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid transparent;line-height:1.1;}
-      #${PANEL_ID} .egs-btn-primary{background:linear-gradient(180deg,#6366f1 0%,#4f46e5 100%);color:#fff;box-shadow:0 2px 10px rgba(99,102,241,0.32);}
-      #${PANEL_ID} .egs-btn-sky{background:linear-gradient(180deg,#0ea5e9 0%,#0284c7 100%);color:#fff;box-shadow:0 2px 8px rgba(14,165,233,0.28);}
-      #${PANEL_ID} .egs-btn-emerald{background:linear-gradient(180deg,#10b981 0%,#059669 100%);color:#fff;box-shadow:0 2px 8px rgba(16,185,129,0.28);}
-      #${PANEL_ID} .egs-btn-soft{background:#2f3950;color:#e2e8f0;border-color:rgba(148,163,184,0.22);}
-      #${PANEL_ID} .egs-btn-warn{background:rgba(245,158,11,0.15);color:#fbbf24;border-color:rgba(245,158,11,0.34);}
-      #${PANEL_ID} .egs-btn-danger{background:rgba(244,63,94,0.15);color:#fda4af;border-color:rgba(244,63,94,0.34);}
-      #${PANEL_ID} input[type="checkbox"]{accent-color:#6366f1;width:14px;height:14px;cursor:pointer;margin:0;}
-      #${PANEL_ID} select{background:#171c28;color:#f1f5f9;border:1px solid rgba(148,163,184,0.26);border-radius:7px;padding:4px 8px;font-size:11.5px;outline:none;}
-      #${PANEL_ID} select:focus{border-color:#818cf8;}
-      #${PANEL_ID} ::-webkit-scrollbar{width:6px;height:6px;}
+      #${PANEL_ID} .egs-icon-btn{width:27px;height:27px;border-radius:8px;background:transparent;border:1px solid transparent;color:#94a3b8;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}
+      #${PANEL_ID} .egs-icon-btn:hover{background:rgba(148,163,184,0.12);border-color:rgba(148,163,184,0.16);color:#f8fafc;}
+      #${PANEL_ID} .egs-card{background:#1b2232;border:1px solid rgba(148,163,184,0.14);border-radius:10px;padding:7px 10px;box-shadow:0 1px 0 rgba(255,255,255,0.03) inset;}
+      #${PANEL_ID} .egs-card > div:first-child{font-variant-numeric:tabular-nums;}
+      #${PANEL_ID} .egs-tab{flex:1;min-width:0;white-space:nowrap;border:none;border-radius:7px;padding:6px 4px;font-size:11px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;letter-spacing:-0.01em;}
+      #${PANEL_ID} .egs-tab:hover{color:#e2e8f0;}
+      #${PANEL_ID} .egs-safety-pill{display:flex;align-items:center;gap:7px;cursor:pointer;background:rgba(245,158,11,0.09);border:1px solid rgba(251,191,36,0.26);border-radius:7px;padding:5px 8px;color:#fde68a;font-size:11px;font-weight:500;margin-top:2px;}
+      #${PANEL_ID} .egs-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid transparent;line-height:1.15;letter-spacing:-0.01em;}
+      #${PANEL_ID} .egs-btn-primary{background:linear-gradient(180deg,#6366f1 0%,#4f46e5 100%);color:#fff;box-shadow:0 2px 10px rgba(99,102,241,0.34),0 1px 0 rgba(255,255,255,0.18) inset;}
+      #${PANEL_ID} .egs-btn-sky{background:linear-gradient(180deg,#0284c7 0%,#0369a1 100%);color:#f0f9ff;box-shadow:0 2px 8px rgba(2,132,199,0.26),0 1px 0 rgba(255,255,255,0.16) inset;}
+      #${PANEL_ID} .egs-btn-emerald{background:linear-gradient(180deg,#059669 0%,#047857 100%);color:#ecfdf5;box-shadow:0 2px 8px rgba(5,150,105,0.26),0 1px 0 rgba(255,255,255,0.16) inset;}
+      #${PANEL_ID} .egs-btn-soft{background:#232c40;color:#e2e8f0;border-color:rgba(148,163,184,0.2);box-shadow:0 1px 0 rgba(255,255,255,0.04) inset;}
+      #${PANEL_ID} .egs-btn-soft:not(:disabled):hover{border-color:rgba(148,163,184,0.36);background:#2a354d;}
+      #${PANEL_ID} .egs-btn-warn{background:rgba(245,158,11,0.13);color:#fbbf24;border-color:rgba(245,158,11,0.3);}
+      #${PANEL_ID} .egs-btn-danger{background:rgba(244,63,94,0.13);color:#fda4af;border-color:rgba(244,63,94,0.3);}
+      #${PANEL_ID} input[type="checkbox"]{accent-color:#6366f1;width:14px;height:14px;cursor:pointer;margin:0;flex-shrink:0;}
+      #${PANEL_ID} select{background:#0e131c;color:#f1f5f9;border:1px solid rgba(148,163,184,0.24);border-radius:7px;padding:4px 8px;font-size:11.5px;outline:none;color-scheme:dark;}
+      #${PANEL_ID} select:focus{border-color:#818cf8;box-shadow:0 0 0 2px rgba(99,102,241,0.22);}
+      #${PANEL_ID} ::-webkit-scrollbar{width:5px;height:5px;}
       #${PANEL_ID} ::-webkit-scrollbar-track{background:transparent;}
-      #${PANEL_ID} ::-webkit-scrollbar-thumb{background:rgba(148,163,184,0.28);border-radius:999px;}
-      #${PANEL_ID} ::-webkit-scrollbar-thumb:hover{background:rgba(148,163,184,0.45);}
+      #${PANEL_ID} ::-webkit-scrollbar-thumb{background:rgba(148,163,184,0.24);border-radius:999px;}
+      #${PANEL_ID} ::-webkit-scrollbar-thumb:hover{background:rgba(148,163,184,0.42);}
       @keyframes egs-pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:0.45;transform:scale(0.85);}}
       #${PANEL_ID} #egs-live-dot{display:none;width:7px;height:7px;border-radius:999px;background:#34d399;box-shadow:0 0 8px #34d399;animation:egs-pulse 1.3s ease-in-out infinite;}
     </style>
-    <div id="egs-header" style="background:linear-gradient(135deg,#171c28 0%,#232b3e 100%);color:#f8fafc;padding:10px 12px 10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none;flex-shrink:0;border-bottom:1px solid rgba(148,163,184,0.14);">
-      <div style="font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:7px;letter-spacing:-0.01em;min-width:0;">
+    <div id="egs-header" style="background:linear-gradient(135deg,#0f1420 0%,#1a2234 100%);color:#f8fafc;padding:10px 12px 10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none;flex-shrink:0;border-bottom:1px solid rgba(148,163,184,0.14);">
+      <div style="font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:7px;letter-spacing:-0.015em;min-width:0;">
         ${SVG.compass}
         <span>ePilot</span>
-        <span style="font-size:10px;font-weight:600;background:rgba(99,102,241,0.2);color:#c7d2fe;border:1px solid rgba(129,140,248,0.3);padding:1.5px 7px;border-radius:999px;">v${VERSION}</span>
+        <span style="font-size:10px;font-weight:600;background:rgba(99,102,241,0.18);color:#c7d2fe;border:1px solid rgba(129,140,248,0.32);padding:1.5px 7px;border-radius:999px;">v${VERSION}</span>
         <span id="egs-live-dot" title="Running"></span>
         <span id="egs-elapsed" style="display:none;font-size:10.5px;font-weight:600;color:#94a3b8;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
       </div>
@@ -2560,21 +2567,22 @@ renderList();
       </div>
     </div>
     <div id="egs-toast" style="display:none;padding:6px 12px;font-size:11.5px;font-weight:600;text-align:center;flex-shrink:0;"></div>
-    <div id="egs-body" style="padding:8px 12px 10px;display:flex;flex-direction:column;gap:7px;overflow-y:auto;flex:1;min-height:0;">
-      <div class="egs-card" style="padding:6px 9px;">
-        <div id="egs-selected" title="(Click a folder in eGain)" style="font-weight:600;font-size:11.5px;color:#f1f5f9;word-break:break-word;line-height:1.35;">(Click a folder in eGain)</div>
+    <div id="egs-body" style="padding:9px 12px 11px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;flex:1;min-height:0;">
+      <div class="egs-card" style="padding:6px 10px;display:flex;align-items:center;gap:7px;background:#171e2c;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        <div id="egs-selected" title="(Click a folder in eGain)" style="font-size:11.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0;line-height:1.3;">(Click a folder in eGain)</div>
       </div>
 
-      <div style="display:flex;gap:2px;background:#171c28;padding:3px;border-radius:9px;border:1px solid rgba(148,163,184,0.12);">
-        <button id="egs-tab-overview" style="flex:1;border:none;border-radius:7px;padding:6px 1px;font-size:10.5px;font-weight:600;cursor:pointer;background:#2f3950;color:#f8fafc;box-shadow:0 1px 3px rgba(0,0,0,0.3);">Scan</button>
-        <button id="egs-tab-tree" style="flex:1;border:none;border-radius:7px;padding:6px 1px;font-size:10.5px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Tree</button>
-        <button id="egs-tab-actions" style="flex:1;border:none;border-radius:7px;padding:6px 1px;font-size:10.5px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Actions</button>
-        <button id="egs-tab-upload" style="flex:1;border:none;border-radius:7px;padding:6px 1px;font-size:10.5px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Update</button>
-        <button id="egs-tab-import" style="flex:1;border:none;border-radius:7px;padding:6px 1px;font-size:10.5px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Import</button>
-        <button id="egs-tab-media" style="flex:1;border:none;border-radius:7px;padding:6px 1px;font-size:10.5px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;">Media</button>
+      <div style="display:flex;gap:2px;background:#0e131c;padding:3px;border-radius:10px;border:1px solid rgba(148,163,184,0.12);">
+        <button id="egs-tab-overview" class="egs-tab" style="background:#273248;color:#f8fafc;box-shadow:0 1px 3px rgba(0,0,0,0.35),0 1px 0 rgba(255,255,255,0.08) inset;">Scan</button>
+        <button id="egs-tab-tree" class="egs-tab">Tree</button>
+        <button id="egs-tab-actions" class="egs-tab">Actions</button>
+        <button id="egs-tab-upload" class="egs-tab">Update</button>
+        <button id="egs-tab-import" class="egs-tab">Import</button>
+        <button id="egs-tab-media" class="egs-tab">Media</button>
       </div>
 
-      <div style="background:#171c28;height:4px;border-radius:999px;overflow:hidden;">
+      <div style="background:#0e131c;height:3.5px;border-radius:999px;overflow:hidden;">
         <div id="egs-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#6366f1,#38bdf8);transition:width 0.25s ease;"></div>
       </div>
 
@@ -2654,7 +2662,7 @@ renderList();
             <input type="checkbox" id="egs-act-subfolders" />
             <span>Include subfolders (otherwise current folder only)</span>
           </label>
-          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;color:#fcd34d;font-size:11.5px;">
+          <label class="egs-safety-pill">
             <input type="checkbox" id="egs-act-test-mode" checked />
             <span>Test Mode (Zzz Archive only · block All Products &amp; Publish)</span>
           </label>
@@ -2774,9 +2782,8 @@ renderList();
         </div>
         <div id="egs-imp-med-info" style="display:none;border-radius:9px;padding:6px 10px;font-size:11px;line-height:1.35;border:1px solid rgba(56,189,248,0.32);background:rgba(14,165,233,0.14);color:#7dd3fc;"></div>
 
-        <div id="egs-imp-tpl-box" class="egs-card" style="font-size:11px;color:#cbd5e1;line-height:1.4;">
-          <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;font-weight:700;margin-bottom:3px;">Custom Attributes Template</div>
-          <div id="egs-imp-tpl-text">On Article #1, ePilot sets <b style="color:#a5b4fc;">JS Theme = fLoadTKOTheme</b> and opens eGain's Custom Attributes modal so you can pick attributes once — then copies them to every remaining article.</div>
+        <div id="egs-imp-tpl-box" class="egs-card" style="font-size:11px;color:#cbd5e1;line-height:1.35;padding:6px 10px;">
+          <div id="egs-imp-tpl-text"><span style="font-size:9.5px;text-transform:uppercase;letter-spacing:0.05em;color:#94a3b8;font-weight:700;margin-right:6px;">Attributes</span><b style="color:#a5b4fc;">fLoadTKOTheme</b> · pauses on Article #1 to capture template</div>
           <button id="egs-imp-continue" class="egs-btn egs-btn-emerald" style="display:none;width:100%;margin-top:7px;">${SVG.play}<span>Continue Import (Use These Attributes)</span></button>
         </div>
 
@@ -2797,7 +2804,7 @@ renderList();
             <input type="checkbox" id="egs-imp-auto-media" checked />
             <span id="egs-imp-auto-media-lbl">Auto-link media (load Media Map in Media tab)</span>
           </label>
-          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;color:#fcd34d;">
+          <label class="egs-safety-pill">
             <input type="checkbox" id="egs-imp-test-mode" checked />
             <span>Test Mode (Zzz Archive only · block All Products &amp; Publish)</span>
           </label>
@@ -3124,9 +3131,9 @@ renderList();
     for (const [key, btn, pane] of tabs) {
       const active = key === name;
       pane.style.display = active ? 'flex' : 'none';
-      btn.style.background = active ? '#2f3950' : 'transparent';
+      btn.style.background = active ? '#273248' : 'transparent';
       btn.style.color = active ? '#f8fafc' : '#94a3b8';
-      btn.style.boxShadow = active ? '0 1px 3px rgba(0,0,0,0.3)' : 'none';
+      btn.style.boxShadow = active ? '0 1px 3px rgba(0,0,0,0.35),0 1px 0 rgba(255,255,255,0.08) inset' : 'none';
     }
     const barKey = name === 'tree' ? (activeRunTab || 'overview') : name;
     ui.bar.style.width = `${tabProgress[barKey] || 0}%`;
@@ -4485,7 +4492,7 @@ renderList();
     }
     const artDisplay = totalArtCount > doneArtCount ? `${doneArtCount}/${totalArtCount}` : String(Math.max(doneArtCount, state.stats.articlesDone || 0));
     ui.treeCount.textContent = `${state.stats.foldersDone}/${state.stats.foldersTotal} folders · ${artDisplay} articles`;
-    ui.tabTree.textContent = state.stats.foldersTotal > 0 ? `Tree (${state.stats.foldersDone}/${state.stats.foldersTotal})` : 'Tree';
+    ui.tabTree.textContent = state.stats.foldersTotal > 0 ? `Tree ${state.stats.foldersDone}/${state.stats.foldersTotal}` : 'Tree';
     if (!state.folders.length) {
       ui.treeList.innerHTML = '<div style="color:#64748b;padding:14px;text-align:center;">Start a scan, action, update, or import to watch live folder &amp; article progress.</div>';
       return;
@@ -4652,14 +4659,25 @@ renderList();
     }
   }
 
-  // Keep selected folder label & live elapsed timer synced
+  // Keep selected folder breadcrumb & live elapsed timer synced
+  let lastSelTxt = '';
   const syncTimer = setInterval(() => {
     updateHeaderProgress();
     if (state.running) return;
     const sel = getSelectedFolderRow();
     const txt = sel ? (computeFolderPath(sel) || getFolderInfo(sel).name) : '(Click a folder in eGain)';
-    ui.selected.textContent = txt;
-    ui.selected.title = txt;
+    if (txt !== lastSelTxt) {
+      lastSelTxt = txt;
+      ui.selected.title = txt;
+      if (sel && txt.includes(' > ')) {
+        const parts = txt.split(' > ');
+        const leaf = parts.pop();
+        const prefix = parts.length > 2 ? `… › ${parts[parts.length - 1]}` : parts.join(' › ');
+        ui.selected.innerHTML = `<span style="color:#64748b;">${escapeHtml(prefix)} › </span><b style="color:#f8fafc;font-weight:600;">${escapeHtml(leaf)}</b>`;
+      } else {
+        ui.selected.innerHTML = sel ? `<b style="color:#f8fafc;font-weight:600;">${escapeHtml(txt)}</b>` : escapeHtml(txt);
+      }
+    }
     if (typeof syncImportTestModeUI === 'function') syncImportTestModeUI();
   }, 600);
 

@@ -1,6 +1,6 @@
 # 🧭 ePilot (eGain Knowledge Hub Scanner & Suite)
 
-A zero-install, cross-browser bookmarklet suite (**v5.5**) for **eGain AI Knowledge Hub** (`vertiv.egain.cloud`). Features a sleek **Soft-Slate Dark Mode** UI with crisp SVG icons, **Auto-Updating Bookmarklet + 1-click `↻` Update Check**, live elapsed timer & per-article progress, recursive folder & article scanning with **Live Tree** progress, **Resume after Stop**, **Scan Accuracy %**, **Excel (`.xlsx`) / HTML / JSON / Markdown** exports, **Bulk Actions** (**Check-In All** / **Publish All** + live counters & CSV Audit Log), and **Update from Excel** (**Preview Dry-Run**, CKEditor-aware diff, optional Article Title updates, live counters, and CSV Audit Log).
+A zero-install, cross-browser bookmarklet suite (**v5.6**) for **eGain AI Knowledge Hub** (`vertiv.egain.cloud`). Features a sleek **Soft-Slate Dark Mode** UI with crisp SVG icons, **Auto-Updating Bookmarklet + 1-click `↻` Update Check**, live elapsed timer & per-article progress, recursive folder & article scanning with **Live Tree** progress, **Resume after Stop**, **Scan Accuracy %**, **Excel (`.xlsx`) / HTML / JSON / Markdown** exports, **Bulk Actions** (**Check-In All** / **Publish All** + live counters & CSV Audit Log), and **Update from Excel** (**Preview Dry-Run**, CKEditor-aware diff, optional Article Title updates, live counters, and CSV Audit Log).
 
 Works on **Chrome, Edge, Firefox, and Safari** across both **macOS and Windows** (no Python, Node, or admin privileges required).
 
