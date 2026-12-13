@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '5.4.6';
+  const VERSION = '5.4.7';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2853,14 +2853,14 @@ renderList();
         <div id="egs-med-conn-card" class="egs-card" style="display:flex;flex-direction:column;gap:6px;font-size:11px;color:#cbd5e1;line-height:1.4;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
             <span id="egs-med-conn-badge" style="font-size:10.5px;font-weight:700;color:#fbbf24;">Media Server: Not Connected (1-time setup)</span>
-            <button id="egs-med-reconn" class="egs-btn egs-btn-soft" style="display:none;padding:3px 7px;font-size:10px;">Reconnect</button>
+            <div style="display:flex;gap:4px;align-items:center;">
+              <button id="egs-med-reconn" class="egs-btn egs-btn-soft" style="display:none;padding:3px 7px;font-size:10px;">Reconnect</button>
+            </div>
           </div>
           <div id="egs-med-conn-actions" style="display:flex;flex-direction:column;gap:5px;">
-            <div style="font-size:10.5px;color:#94a3b8;">Click <b>Open Media Server</b> → click your <b>ePilot</b> bookmarklet there → come back &amp; click <b>Connect</b> (once per session).</div>
-            <div style="display:flex;gap:5px;">
-              <button id="egs-med-open" class="egs-btn egs-btn-sky" style="flex:1;padding:6px 8px;font-size:11.5px;">Open Media Server</button>
-              <button id="egs-med-paste" class="egs-btn egs-btn-emerald" style="flex:1;padding:6px 8px;font-size:11.5px;">Connect</button>
-            </div>
+            <div id="egs-med-conn-hint" style="font-size:10.5px;color:#94a3b8;">Click <b>Open Media Server</b> → click your <b>ePilot</b> bookmarklet there (auto-connects once per session).</div>
+            <button id="egs-med-open" class="egs-btn egs-btn-sky" style="width:100%;padding:6px 8px;font-size:11.5px;">Open Media Server</button>
+            <button id="egs-med-paste" style="align-self:flex-end;background:transparent;border:none;color:#64748b;font-size:10px;cursor:pointer;padding:0;text-decoration:underline;">Paste key manually</button>
             <div id="egs-med-paste-box" style="display:none;flex-direction:column;gap:5px;margin-top:2px;">
               <textarea id="egs-med-paste-ta" rows="2" placeholder="Paste Media Server Key here (Ctrl+V)..." style="width:100%;background:#171c28;color:#f1f5f9;border:1px solid rgba(148,163,184,0.28);border-radius:7px;padding:6px 8px;font-size:11px;resize:vertical;outline:none;"></textarea>
               <button id="egs-med-paste-apply" class="egs-btn egs-btn-emerald" style="padding:5px 8px;font-size:11px;">Apply Key</button>
@@ -6646,15 +6646,29 @@ renderList();
 
   function updateMediaConnUI() {
     const connected = Boolean(mediaState.auth && mediaState.auth.token);
+    const hasMap = Boolean(mediaState.map && mediaState.map.files && Object.keys(mediaState.map.files).length > 0);
+    const hintEl = panel.querySelector('#egs-med-conn-hint');
     if (connected) {
       ui.medConnBadge.textContent = '✅ Media Server Connected';
       ui.medConnBadge.style.color = '#6ee7b7';
-      ui.medConnActions.style.display = 'none';
+      ui.medConnActions.style.display = 'flex';
+      if (hintEl) hintEl.style.display = 'none';
+      if (ui.medPaste) ui.medPaste.style.display = 'none';
+      if (ui.medPasteBox) ui.medPasteBox.style.display = 'none';
       ui.medReconn.style.display = 'inline-flex';
+    } else if (hasMap) {
+      ui.medConnBadge.textContent = '✅ Media Map Loaded (session idle)';
+      ui.medConnBadge.style.color = '#7dd3fc';
+      ui.medConnActions.style.display = 'flex';
+      if (hintEl) hintEl.style.display = 'none';
+      if (ui.medPaste) ui.medPaste.style.display = 'inline-block';
+      ui.medReconn.style.display = 'none';
     } else {
       ui.medConnBadge.textContent = 'Media Server: Not Connected (1-time setup)';
       ui.medConnBadge.style.color = '#fbbf24';
       ui.medConnActions.style.display = 'flex';
+      if (hintEl) hintEl.style.display = 'block';
+      if (ui.medPaste) ui.medPaste.style.display = 'inline-block';
       ui.medReconn.style.display = 'none';
     }
   }
