@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '5.6';
+  const VERSION = '5.6.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2531,7 +2531,7 @@ renderList();
       #${PANEL_ID} .egs-icon-btn:hover{background:rgba(148,163,184,0.12);border-color:rgba(148,163,184,0.16);color:#f8fafc;}
       #${PANEL_ID} .egs-card{background:#1b2232;border:1px solid rgba(148,163,184,0.14);border-radius:10px;padding:7px 10px;box-shadow:0 1px 0 rgba(255,255,255,0.03) inset;}
       #${PANEL_ID} .egs-card > div:first-child{font-variant-numeric:tabular-nums;}
-      #${PANEL_ID} .egs-tab{flex:1;min-width:0;white-space:nowrap;border:none;border-radius:7px;padding:6px 4px;font-size:11px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;letter-spacing:-0.01em;}
+      #${PANEL_ID} .egs-tab{flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:none;border-radius:7px;padding:6px 5px;font-size:11px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;letter-spacing:-0.01em;}
       #${PANEL_ID} .egs-tab:hover{color:#e2e8f0;}
       #${PANEL_ID} .egs-safety-pill{display:flex;align-items:center;gap:7px;cursor:pointer;background:rgba(245,158,11,0.09);border:1px solid rgba(251,191,36,0.26);border-radius:7px;padding:5px 8px;color:#fde68a;font-size:11px;font-weight:500;margin-top:2px;}
       #${PANEL_ID} .egs-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid transparent;line-height:1.15;letter-spacing:-0.01em;}
@@ -2568,9 +2568,9 @@ renderList();
     </div>
     <div id="egs-toast" style="display:none;padding:6px 12px;font-size:11.5px;font-weight:600;text-align:center;flex-shrink:0;"></div>
     <div id="egs-body" style="padding:9px 12px 11px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;flex:1;min-height:0;">
-      <div class="egs-card" style="padding:6px 10px;display:flex;align-items:center;gap:7px;background:#171e2c;">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-        <div id="egs-selected" title="(Click a folder in eGain)" style="font-size:11.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0;line-height:1.3;">(Click a folder in eGain)</div>
+      <div class="egs-card" style="padding:6px 10px;display:flex;align-items:flex-start;gap:7px;background:#171e2c;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        <div id="egs-selected" title="(Click a folder in eGain)" style="font-size:11.5px;color:#94a3b8;word-break:break-word;flex:1;min-width:0;line-height:1.35;">(Click a folder in eGain)</div>
       </div>
 
       <div style="display:flex;gap:2px;background:#0e131c;padding:3px;border-radius:10px;border:1px solid rgba(148,163,184,0.12);">
@@ -2664,7 +2664,7 @@ renderList();
           </label>
           <label class="egs-safety-pill">
             <input type="checkbox" id="egs-act-test-mode" checked />
-            <span>Test Mode (Zzz Archive only · block All Products &amp; Publish)</span>
+            <span>Test Mode (Zzz Archive only · block Publish)</span>
           </label>
         </div>
 
@@ -4672,7 +4672,7 @@ renderList();
       if (sel && txt.includes(' > ')) {
         const parts = txt.split(' > ');
         const leaf = parts.pop();
-        const prefix = parts.length > 2 ? `… › ${parts[parts.length - 1]}` : parts.join(' › ');
+        const prefix = parts.join(' › ');
         ui.selected.innerHTML = `<span style="color:#64748b;">${escapeHtml(prefix)} › </span><b style="color:#f8fafc;font-weight:600;">${escapeHtml(leaf)}</b>`;
       } else {
         ui.selected.innerHTML = sel ? `<b style="color:#f8fafc;font-weight:600;">${escapeHtml(txt)}</b>` : escapeHtml(txt);
