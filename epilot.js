@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '5.4.1';
+  const VERSION = '5.4.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2764,7 +2764,11 @@ renderList();
 
       <div id="egs-pane-import" style="display:none;flex-direction:column;gap:7px;">
         <input type="file" id="egs-imp-dir" webkitdirectory directory multiple style="display:none;" />
-        <button id="egs-imp-pick" class="egs-btn egs-btn-soft" style="width:100%;">${SVG.file}<span>Choose Local Articles Folder (.htm files)</span></button>
+        <input type="file" id="egs-imp-zip" accept=".zip" style="display:none;" />
+        <div style="display:flex;gap:5px;">
+          <button id="egs-imp-pick" class="egs-btn egs-btn-soft" style="flex:1;">${SVG.file}<span>Choose Articles Folder (.htm)</span></button>
+          <button id="egs-imp-zip-pick" class="egs-btn egs-btn-soft" style="padding:7px 9px;font-size:11.5px;" title="Import from a .zip archive (bypasses Windows 260-char MAX_PATH limit)">📦 .zip</button>
+        </div>
         <div id="egs-imp-info" style="display:none;border-radius:9px;padding:7px 10px;font-size:11.5px;line-height:1.35;border:1px solid rgba(52,211,153,0.32);background:rgba(16,185,129,0.14);color:#6ee7b7;"></div>
 
         <input type="file" id="egs-imp-med-dir" webkitdirectory directory multiple style="display:none;" />
@@ -3013,6 +3017,8 @@ renderList();
     upExportLog: panel.querySelector('#egs-up-export-log'),
     impDir: panel.querySelector('#egs-imp-dir'),
     impPick: panel.querySelector('#egs-imp-pick'),
+    impZip: panel.querySelector('#egs-imp-zip'),
+    impZipPick: panel.querySelector('#egs-imp-zip-pick'),
     impInfo: panel.querySelector('#egs-imp-info'),
     impMedDir: panel.querySelector('#egs-imp-med-dir'),
     impMedPick: panel.querySelector('#egs-imp-med-pick'),
@@ -4989,6 +4995,10 @@ renderList();
     if (ui.liveDot) ui.liveDot.style.display = busy ? 'inline-block' : 'none';
     ui.impPick.disabled = busy;
     ui.impPick.style.opacity = busy ? '0.45' : '1';
+    if (ui.impZipPick) {
+      ui.impZipPick.disabled = busy;
+      ui.impZipPick.style.opacity = busy ? '0.45' : '1';
+    }
     ui.impStart.disabled = busy || !hasItems || hasPreflightErrors;
     ui.impStart.style.opacity = (busy || !hasItems || hasPreflightErrors) ? '0.45' : '1';
     ui.impStart.innerHTML = `${SVG.apply}<span>${hasPreflightErrors ? 'Fix Preflight Errors' : (canResume ? 'Resume Import' : 'Import to eGain')}</span>`;
@@ -6248,6 +6258,129 @@ renderList();
 
   ui.tabImport.addEventListener('click', () => switchTab('import'));
   ui.impPick.addEventListener('click', () => ui.impDir.click());
+  if (ui.impZipPick && ui.impZip) ui.impZipPick.addEventListener('click', () => ui.impZip.click());
+
+  function finalizeImportPreflight(items, folderSet, preflightErrors, preflightWarnings, sourceLabel = '') {
+    items.sort((a, b) => `${a.relFolderKey}/${a.fileName}`.localeCompare(`${b.relFolderKey}/${b.fileName}`, undefined, { numeric: true }));
+    importState.rootFolderName = (items[0] && items[0].relFolderParts[0]) || sourceLabel || 'Selected Folder';
+    importState.items = items;
+    importState.folderOrder = Array.from(folderSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    importState.preflightErrors = preflightErrors;
+    importState.preflightWarnings = preflightWarnings;
+    importState.stoppedMidRun = false;
+    importState.resumeIndex = 0;
+    importState.doneKeys = new Set();
+
+    ui.impInfo.style.display = 'block';
+    if (preflightErrors.length > 0) {
+      ui.impInfo.style.background = 'rgba(244,63,94,0.14)';
+      ui.impInfo.style.borderColor = 'rgba(251,113,133,0.4)';
+      ui.impInfo.style.color = '#fda4af';
+      const errList = preflightErrors.slice(0, 6).map((x) => `• ${escapeHtml(x)}`).join('<br/>') + (preflightErrors.length > 6 ? `<br/>… +${preflightErrors.length - 6} more` : '');
+      ui.impInfo.innerHTML = `<div style="font-weight:700;">&#9940; Preflight FAILED (${preflightErrors.length} of ${items.length} files blocked)</div><div style="font-size:10.5px;margin-top:3px;line-height:1.35;">${errList}</div>`;
+      setImportStatus(`Import blocked: ${preflightErrors.length} file(s) failed preflight. Use 📦 .zip or move folder to C:\\ePilotTest\\ and re-select.`, 'error');
+    } else if (preflightWarnings.length > 0) {
+      ui.impInfo.style.background = 'rgba(245,158,11,0.14)';
+      ui.impInfo.style.borderColor = 'rgba(251,191,36,0.4)';
+      ui.impInfo.style.color = '#fcd34d';
+      const warnList = preflightWarnings.slice(0, 4).map((x) => `• ${escapeHtml(x)}`).join('<br/>') + (preflightWarnings.length > 4 ? `<br/>… +${preflightWarnings.length - 4} more` : '');
+      ui.impInfo.innerHTML = `<div style="font-weight:700;">&#9888;&#65039; ${escapeHtml(importState.rootFolderName)} — Preflight OK (${items.length}/${items.length} readable) with ${preflightWarnings.length} warning(s)</div><div style="font-size:10.5px;margin-top:3px;line-height:1.35;">${warnList}</div>`;
+      setImportStatus(`Preflight passed (${importState.folderOrder.length} folders, ${items.length} files). Select your eGain folder and click Import.`, 'warn');
+    } else {
+      ui.impInfo.style.background = 'rgba(16,185,129,0.14)';
+      ui.impInfo.style.borderColor = 'rgba(52,211,153,0.32)';
+      ui.impInfo.style.color = '#6ee7b7';
+      ui.impInfo.innerHTML = `<div style="font-weight:700;">&#9989; ${escapeHtml(importState.rootFolderName)} — Preflight 100% OK</div><div style="font-size:11px;margin-top:2px;opacity:0.9;">${importState.folderOrder.length} folder(s) &amp; ${items.length}/${items.length} .htm files verified readable &amp; wrapped</div>`;
+      setImportStatus(`Preflight passed! Select your eGain target folder and click Import.`, 'info');
+    }
+    syncImportTestModeUI();
+    updateImportButtons();
+  }
+
+  if (ui.impZip) {
+    ui.impZip.addEventListener('change', async (e) => {
+      const zipFile = e.target.files && e.target.files[0];
+      if (!zipFile) return;
+      try {
+        setImportStatus(`Reading ${zipFile.name} (ZIP)...`, 'info');
+        const buf = await zipFile.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        const dv = new DataView(buf);
+        let eocd = -1;
+        const minPos = Math.max(0, bytes.length - 65557);
+        for (let i = bytes.length - 22; i >= minPos; i--) {
+          if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+        }
+        if (eocd === -1) throw new Error('Not a valid .zip archive.');
+        const cdCount = dv.getUint16(eocd + 10, true);
+        const cdOffset = dv.getUint32(eocd + 16, true);
+        const dec = new TextDecoder('utf-8');
+        const zipEntries = [];
+        let p = cdOffset;
+        for (let i = 0; i < cdCount; i++) {
+          if (dv.getUint32(p, true) !== 0x02014b50) break;
+          const method = dv.getUint16(p + 10, true);
+          const compSize = dv.getUint32(p + 20, true);
+          const nameLen = dv.getUint16(p + 28, true);
+          const extraLen = dv.getUint16(p + 30, true);
+          const commentLen = dv.getUint16(p + 32, true);
+          const localOff = dv.getUint32(p + 42, true);
+          const name = dec.decode(bytes.subarray(p + 46, p + 46 + nameLen)).replace(/\\/g, '/');
+          p += 46 + nameLen + extraLen + commentLen;
+          if (!name || name.endsWith('/') || name.startsWith('__MACOSX/')) continue;
+          const base = name.split('/').pop() || '';
+          if (!/\.(html?|xhtml)$/i.test(base) || base.startsWith('.')) continue;
+          zipEntries.push({ name, method, compSize, localOff });
+        }
+        if (!zipEntries.length) {
+          importState.items = [];
+          importState.preflightErrors = [];
+          importState.preflightWarnings = [];
+          ui.impInfo.style.display = 'none';
+          setImportStatus(`No .htm or .html files found inside ${zipFile.name}.`, 'error');
+          updateImportButtons();
+          e.target.value = '';
+          return;
+        }
+        const folderSet = new Set();
+        const items = [];
+        const preflightErrors = [];
+        const preflightWarnings = [];
+        const zipBaseName = zipFile.name.replace(/\.zip$/i, '');
+        for (const ent of zipEntries) {
+          const segs = ent.name.split('/').filter(Boolean);
+          const fileName = segs.pop();
+          const relFolderParts = segs.length ? segs : [zipBaseName];
+          const relFolderKey = relFolderParts.join('/');
+          let rawText = '';
+          let readErr = '';
+          try { rawText = await readZipEntryText(bytes, dv, ent); } catch (err) { readErr = (err && err.message) ? err.message : String(err); }
+          if (readErr) {
+            preflightErrors.push(`${fileName} — ZIP extract failed (${readErr})`);
+          } else if (!rawText || !rawText.trim()) {
+            preflightErrors.push(`${fileName} — File inside ZIP is empty`);
+          } else if (!/id\s*=\s*["']custom-article-div["']/i.test(rawText)) {
+            preflightErrors.push(`${fileName} — Missing expected eGain wrapper (#custom-article-div)`);
+          }
+          items.push({ relFolderParts, relFolderKey, fileName, file: null, rawText });
+          let acc = [];
+          for (const seg of relFolderParts) {
+            acc.push(seg);
+            folderSet.add(acc.join('/'));
+          }
+        }
+        finalizeImportPreflight(items, folderSet, preflightErrors, preflightWarnings, zipBaseName);
+      } catch (err) {
+        importState.items = [];
+        importState.preflightErrors = [];
+        importState.preflightWarnings = [];
+        ui.impInfo.style.display = 'none';
+        setImportStatus(`⚠️ Could not read ZIP: ${err.message || err}`, 'error');
+        updateImportButtons();
+      }
+      e.target.value = '';
+    });
+  }
   ui.impMedPick.addEventListener('click', () => ui.impMedDir.click());
   ui.impMedClear.addEventListener('click', () => {
     importState.mediaRootName = '';
@@ -6351,40 +6484,7 @@ renderList();
         folderSet.add(acc.join('/'));
       }
     }
-    items.sort((a, b) => `${a.relFolderKey}/${a.fileName}`.localeCompare(`${b.relFolderKey}/${b.fileName}`, undefined, { numeric: true }));
-    importState.rootFolderName = items[0].relFolderParts[0] || 'Selected Folder';
-    importState.items = items;
-    importState.folderOrder = Array.from(folderSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-    importState.preflightErrors = preflightErrors;
-    importState.preflightWarnings = preflightWarnings;
-    importState.stoppedMidRun = false;
-    importState.resumeIndex = 0;
-    importState.doneKeys = new Set();
-
-    ui.impInfo.style.display = 'block';
-    if (preflightErrors.length > 0) {
-      ui.impInfo.style.background = 'rgba(244,63,94,0.14)';
-      ui.impInfo.style.borderColor = 'rgba(251,113,133,0.4)';
-      ui.impInfo.style.color = '#fda4af';
-      const errList = preflightErrors.slice(0, 6).map((x) => `• ${escapeHtml(x)}`).join('<br/>') + (preflightErrors.length > 6 ? `<br/>… +${preflightErrors.length - 6} more` : '');
-      ui.impInfo.innerHTML = `<div style="font-weight:700;">&#9940; Preflight FAILED (${preflightErrors.length} of ${items.length} files blocked)</div><div style="font-size:10.5px;margin-top:3px;line-height:1.35;">${errList}</div>`;
-      setImportStatus(`Import blocked: ${preflightErrors.length} file(s) failed preflight. Fix them (e.g. copy folder to C:\\ePilotTest\\) and re-select.`, 'error');
-    } else if (preflightWarnings.length > 0) {
-      ui.impInfo.style.background = 'rgba(245,158,11,0.14)';
-      ui.impInfo.style.borderColor = 'rgba(251,191,36,0.4)';
-      ui.impInfo.style.color = '#fcd34d';
-      const warnList = preflightWarnings.slice(0, 4).map((x) => `• ${escapeHtml(x)}`).join('<br/>') + (preflightWarnings.length > 4 ? `<br/>… +${preflightWarnings.length - 4} more` : '');
-      ui.impInfo.innerHTML = `<div style="font-weight:700;">&#9888;&#65039; ${escapeHtml(importState.rootFolderName)} — Preflight OK (${items.length}/${items.length} readable) with ${preflightWarnings.length} warning(s)</div><div style="font-size:10.5px;margin-top:3px;line-height:1.35;">${warnList}</div>`;
-      setImportStatus(`Preflight passed (${importState.folderOrder.length} folders, ${items.length} files). Review warnings above, select eGain folder, and click Import.`, 'warn');
-    } else {
-      ui.impInfo.style.background = 'rgba(16,185,129,0.14)';
-      ui.impInfo.style.borderColor = 'rgba(52,211,153,0.32)';
-      ui.impInfo.style.color = '#6ee7b7';
-      ui.impInfo.innerHTML = `<div style="font-weight:700;">&#9989; ${escapeHtml(importState.rootFolderName)} — Preflight 100% OK</div><div style="font-size:11px;margin-top:2px;opacity:0.9;">${importState.folderOrder.length} folder(s) &amp; ${items.length}/${items.length} .htm files verified readable &amp; wrapped</div>`;
-      setImportStatus(`Preflight passed! Select your eGain target folder and click Import.`, 'info');
-    }
-    syncImportTestModeUI();
-    updateImportButtons();
+    finalizeImportPreflight(items, folderSet, preflightErrors, preflightWarnings);
     e.target.value = '';
   });
   ui.impStart.addEventListener('click', () => runImportFolder(importState.stoppedMidRun));
