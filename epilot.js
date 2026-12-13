@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '5.4.0';
+  const VERSION = '5.4.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2797,6 +2797,10 @@ renderList();
             <input type="checkbox" id="egs-imp-auto-media" checked />
             <span id="egs-imp-auto-media-lbl">Auto-link media (load Media Map in Media tab)</span>
           </label>
+          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;color:#fcd34d;">
+            <input type="checkbox" id="egs-imp-test-mode" checked />
+            <span>Test Mode (Zzz Archive only · block All Products &amp; Publish)</span>
+          </label>
           <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;padding-top:5px;border-top:1px solid rgba(148,163,184,0.12);">
             <span style="color:#94a3b8;">After create</span>
             <select id="egs-imp-mode">
@@ -3022,6 +3026,7 @@ renderList();
     impAutoCtype: panel.querySelector('#egs-imp-auto-ctype'),
     impAutoMedia: panel.querySelector('#egs-imp-auto-media'),
     impAutoMediaLbl: panel.querySelector('#egs-imp-auto-media-lbl'),
+    impTestMode: panel.querySelector('#egs-imp-test-mode'),
     impMode: panel.querySelector('#egs-imp-mode'),
     impStart: panel.querySelector('#egs-imp-start'),
     impReset: panel.querySelector('#egs-imp-reset'),
@@ -3445,6 +3450,11 @@ renderList();
     const includeSub = ui.actSubfolders.checked;
     const rootPath = rootTr ? (computeFolderPath(rootTr) || getFolderInfo(rootTr).name) : '';
     const modeLabel = activeMode === 'checkin' ? 'Check-In' : 'Publish';
+
+    if (activeMode === 'publish' && /\bZzz Archive\b/i.test(rootPath)) {
+      setActionStatus('🛑 SAFETY STOP: Publishing from Zzz Archive is blocked. Keep test drafts checked-in only.', 'error');
+      return;
+    }
 
     if (!canResume) {
       if (!window.confirm(`ePilot: ${modeLabel} all applicable articles in:\n\n${rootPath}${includeSub ? ' (and all subfolders)' : ' (this folder only)'}?\n\nClick OK to proceed.`)) {
@@ -4641,6 +4651,7 @@ renderList();
     const txt = sel ? (computeFolderPath(sel) || getFolderInfo(sel).name) : '(Click a folder in eGain)';
     ui.selected.textContent = txt;
     ui.selected.title = txt;
+    if (typeof syncImportTestModeUI === 'function') syncImportTestModeUI();
   }, 600);
 
   // Draggable header (ignore clicks on buttons/icons and keep panel within viewport)
@@ -4861,8 +4872,64 @@ renderList();
     resumeIndex: 0,
     doneKeys: new Set(),
     logEntries: [],
+    preflightErrors: [],
+    preflightWarnings: [],
     counts: { folders: 0, created: 0, skipped: 0, errors: 0 },
   };
+
+  function syncImportTestModeUI() {
+    if (!ui.impMode) return;
+    const sel = getSelectedFolderRow();
+    const selPath = sel ? (computeFolderPath(sel) || getFolderInfo(sel).name) : '';
+    const inZzz = /\bZzz Archive\b/i.test(selPath);
+    const lockPublish = Boolean((ui.impTestMode && ui.impTestMode.checked) || inZzz);
+    const pubOpt = ui.impMode.querySelector('option[value="publish"]');
+    if (pubOpt) {
+      pubOpt.disabled = lockPublish;
+      pubOpt.textContent = lockPublish ? 'Save & Publish (blocked in Test Mode / Zzz Archive)' : 'Save & Publish';
+    }
+    if (lockPublish && ui.impMode.value === 'publish') {
+      ui.impMode.value = 'checkin';
+    }
+  }
+
+  function extractMediaStats(htmlStr) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = String(htmlStr || '');
+    const imgs = Array.from(tmp.querySelectorAll('img')).map((el) => extractMediaBasename(el.getAttribute('src') || '')).filter(Boolean);
+    const pdfs = Array.from(tmp.querySelectorAll('a[href]')).filter((el) => el.classList.contains('pdf') || /\.pdf(\?|$)/i.test(el.getAttribute('href') || '')).map((el) => extractMediaBasename(el.getAttribute('href') || '')).filter(Boolean);
+    return { imgCount: tmp.querySelectorAll('img').length, imgs, pdfCount: pdfs.length, pdfs };
+  }
+
+  function verifySavedBodyMatchesInput(expectedHtml, actualHtml) {
+    const expTrim = String(expectedHtml || '').trim();
+    const actTrim = String(actualHtml || '').trim();
+    if (!actTrim) {
+      return { ok: false, reason: 'Saved body is BLANK after check-in/save' };
+    }
+    const expNorm = normalizeHtmlForCompare(expTrim);
+    const actNorm = normalizeHtmlForCompare(actTrim);
+    if (expNorm === actNorm) return { ok: true, reason: 'exact normalized HTML match' };
+
+    const expText = htmlToPlainNormalized(expTrim);
+    const actText = htmlToPlainNormalized(actTrim);
+    const expMed = extractMediaStats(expTrim);
+    const actMed = extractMediaStats(actTrim);
+    const issues = [];
+    if (expText && actText !== expText) {
+      issues.push(`text mismatch (expected ${expText.length} chars, got ${actText.length} chars)`);
+    }
+    if (actMed.imgCount < expMed.imgCount) {
+      issues.push(`images missing (expected ${expMed.imgCount}, got ${actMed.imgCount})`);
+    }
+    if (actMed.pdfCount < expMed.pdfCount) {
+      issues.push(`PDF links missing (expected ${expMed.pdfCount}, got ${actMed.pdfCount})`);
+    }
+    if (issues.length > 0) {
+      return { ok: false, reason: issues.join('; ') };
+    }
+    return { ok: true, reason: `text & media verified (${actMed.imgCount} imgs, ${actMed.pdfCount} PDFs)` };
+  }
 
   function setImportTemplateBanner(html, tone = 'info', showContinueBtn = false) {
     if (!ui.impTplBox || !ui.impTplText) return;
@@ -4917,14 +4984,15 @@ renderList();
   function updateImportButtons() {
     const busy = state.running;
     const hasItems = importState.items.length > 0;
+    const hasPreflightErrors = importState.preflightErrors && importState.preflightErrors.length > 0;
     const canResume = !busy && importState.stoppedMidRun && importState.resumeIndex < importState.items.length;
     if (ui.liveDot) ui.liveDot.style.display = busy ? 'inline-block' : 'none';
     ui.impPick.disabled = busy;
     ui.impPick.style.opacity = busy ? '0.45' : '1';
-    ui.impStart.disabled = busy || !hasItems;
-    ui.impStart.style.opacity = (busy || !hasItems) ? '0.45' : '1';
-    ui.impStart.innerHTML = `${SVG.apply}<span>${canResume ? 'Resume Import' : 'Import to eGain'}</span>`;
-    ui.impStart.className = canResume ? 'egs-btn egs-btn-emerald' : 'egs-btn egs-btn-primary';
+    ui.impStart.disabled = busy || !hasItems || hasPreflightErrors;
+    ui.impStart.style.opacity = (busy || !hasItems || hasPreflightErrors) ? '0.45' : '1';
+    ui.impStart.innerHTML = `${SVG.apply}<span>${hasPreflightErrors ? 'Fix Preflight Errors' : (canResume ? 'Resume Import' : 'Import to eGain')}</span>`;
+    ui.impStart.className = hasPreflightErrors ? 'egs-btn egs-btn-danger' : (canResume ? 'egs-btn egs-btn-emerald' : 'egs-btn egs-btn-primary');
     ui.impReset.style.display = canResume ? 'inline-flex' : 'none';
     ui.impPause.disabled = !busy;
     ui.impPause.style.opacity = busy ? '1' : '0.45';
@@ -5692,10 +5760,28 @@ renderList();
     const includeRoot = ui.impIncludeRoot.checked;
     const skipExisting = ui.impSkipExisting.checked;
     const autoCtype = ui.impAutoCtype && ui.impAutoCtype.checked;
+    const testMode = Boolean(ui.impTestMode && ui.impTestMode.checked);
     const titleSrc = 'filename';
+    syncImportTestModeUI();
     const postMode = ui.impMode.value;
     const postLabel = postMode === 'publish' ? 'Save & Publish' : postMode === 'save' ? 'Save Only (Checked Out)' : 'Save & Check-In';
     const destPath = destTr ? (computeFolderPath(destTr) || getFolderInfo(destTr).name) : '';
+
+    // Release Gate 1: Block import if any preflight read/empty/wrapper error exists
+    if (importState.preflightErrors && importState.preflightErrors.length > 0) {
+      setImportStatus(`🛑 Preflight blocked (${importState.preflightErrors.length} file error(s)). Fix unreadable/empty files (e.g. shorter Windows path) and re-select folder.`, 'error');
+      return;
+    }
+
+    // Release Gate 3: Hard-stop safety boundary (Test Mode / Zzz Archive vs All Products + Publish)
+    if (postMode === 'publish' && (testMode || /\bZzz Archive\b/i.test(destPath))) {
+      setImportStatus('🛑 SAFETY STOP: Publish is disabled in Test Mode and under Zzz Archive.', 'error');
+      return;
+    }
+    if (testMode && (/\bAll Products\b/i.test(destPath) || !/\bZzz Archive\b/i.test(destPath))) {
+      setImportStatus(`🛑 SAFETY STOP: Test Mode is ON — destination "${destPath}" must be inside Zzz Archive (writes to All Products are blocked).`, 'error');
+      return;
+    }
 
     if (!canResume) {
       const mediaLine = hasLocalMedia
@@ -5884,11 +5970,25 @@ renderList();
 
         try {
           const targetFolderObj = await ensureFolderChain(targetParts);
+          // Gate 3 per-write destination verification
+          if (testMode && (/\bAll Products\b/i.test(targetFolderObj.path) || !/\bZzz Archive\b/i.test(targetFolderObj.path))) {
+            throw new Error(`SAFETY STOP: Refusing write outside Zzz Archive (${targetFolderObj.path})`);
+          }
           await ensureAncestorChainExpanded(targetFolderObj.path);
           await selectFolderAndWait(targetFolderObj);
+          const liveDestId = parseFolderIdFromUrl();
+          if (targetFolderObj.folderId && liveDestId && targetFolderObj.folderId !== liveDestId) {
+            throw new Error(`Destination folder ID drift: expected ${targetFolderObj.folderId}, live URL has ${liveDestId}`);
+          }
 
           const rawText = item.rawText !== undefined ? item.rawText : await item.file.text();
+          if (!rawText || !rawText.trim()) {
+            throw new Error(`Empty/unreadable source file (${itemKey}) — refusing to create blank draft`);
+          }
           const { title, bodyHtml } = parseHtmFileContent(rawText, item.fileName, titleSrc);
+          if (!bodyHtml || !bodyHtml.trim()) {
+            throw new Error(`Parsed body HTML is empty for (${itemKey}) — refusing to create blank draft`);
+          }
           setImportStatus(`Importing (${i + 1}/${importState.items.length}): ${title}`, 'info');
 
           // Check if an article with the same title already exists in this folder
@@ -6021,9 +6121,13 @@ renderList();
             }
 
             let finalBodyHtml = bodyHtml;
+            let mediaMatchNote = '';
             if (ui.impAutoMedia && ui.impAutoMedia.checked && mediaState.map) {
               const medRes = rewriteHtmlWithMediaMap(bodyHtml, mediaState.map, { linkImgs: true, linkFiles: true, skipLinked: true });
               if (medRes.changed) finalBodyHtml = medRes.html;
+              if (medRes.linkedCount > 0 || medRes.missingFiles.length > 0) {
+                mediaMatchNote = ` · assets: ${medRes.linkedCount} matched` + (medRes.missingFiles.length ? `, ${medRes.missingFiles.length} missing (${medRes.missingFiles.join(', ')})` : '');
+              }
             }
             await setEditorBodyHtml(finalBodyHtml);
             let chosenCtype = '';
@@ -6043,38 +6147,48 @@ renderList();
             }
             await performSave();
             const ctypeTag = chosenCtype ? ` [${chosenCtype}]` : '';
+            const savedArtId = parseArticleIdFromUrl() || (existingTr ? parseArticleRowMetadata(existingTr).articleId : '') || 'unknown-id';
+
+            const verifyAfterAction = async (actionLabel, okColor) => {
+              // Gate 2: Wait for saved/checked-in preview body to settle and verify against transformed input
+              await waitFor(() => readOpenArticleBodyHtml().length > 0, 4000, 100);
+              await sleep(250);
+              const savedHtml = readOpenArticleBodyHtml();
+              const check = verifySavedBodyMatchesInput(finalBodyHtml, savedHtml);
+              if (check.ok) {
+                c.created++;
+                if (treeEntry) { treeEntry.articleCount++; setTreeArticleStatus(treeEntry, itemKey, title, 'done'); }
+                importState.doneKeys.add(itemKey);
+                addImportLog('✅', `${existingTr ? 'Updated' : 'Created'} & ${actionLabel} [${savedArtId}]: ${title}${ctypeTag}${mediaMatchNote} (verified)`, okColor);
+              } else {
+                c.errors++;
+                if (treeEntry) setTreeArticleStatus(treeEntry, itemKey, title, 'error');
+                addImportLog('⚠️', `Body verification FAILED [${savedArtId}] (${itemKey}): ${check.reason}`, '#b91c1c');
+              }
+            };
 
             if (postMode === 'checkin') {
               let res = await performCheckIn();
               if (res === 'skipped') { await sleep(800); res = await performCheckIn(); }
               if (res === 'done') {
-                c.created++;
-                if (treeEntry) { treeEntry.articleCount++; setTreeArticleStatus(treeEntry, itemKey, title, 'done'); }
-                importState.doneKeys.add(itemKey);
-                addImportLog('✅', `${existingTr ? 'Updated' : 'Created'} & Checked In: ${title}${ctypeTag}`, '#0369a1');
+                await verifyAfterAction('Checked In', '#0369a1');
               } else {
                 c.errors++;
                 if (treeEntry) setTreeArticleStatus(treeEntry, itemKey, title, 'error');
-                addImportLog('⚠️', `Saved, but Check-In failed: ${title}`, '#b91c1c');
+                addImportLog('⚠️', `Saved, but Check-In failed [${savedArtId}] (${itemKey}): ${title}`, '#b91c1c');
               }
             } else if (postMode === 'publish') {
               let res = await performPublish();
               if (res === 'skipped') { await sleep(800); res = await performPublish(); }
               if (res === 'done') {
-                c.created++;
-                if (treeEntry) { treeEntry.articleCount++; setTreeArticleStatus(treeEntry, itemKey, title, 'done'); }
-                importState.doneKeys.add(itemKey);
-                addImportLog('✅', `${existingTr ? 'Updated' : 'Created'} & Published: ${title}${ctypeTag}`, '#047857');
+                await verifyAfterAction('Published', '#047857');
               } else {
                 c.errors++;
                 if (treeEntry) setTreeArticleStatus(treeEntry, itemKey, title, 'error');
-                addImportLog('⚠️', `Saved, but Publish failed: ${title}`, '#b91c1c');
+                addImportLog('⚠️', `Saved, but Publish failed [${savedArtId}] (${itemKey}): ${title}`, '#b91c1c');
               }
             } else {
-              c.created++;
-              if (treeEntry) { treeEntry.articleCount++; setTreeArticleStatus(treeEntry, itemKey, title, 'done'); }
-              importState.doneKeys.add(itemKey);
-              addImportLog('✅', `${existingTr ? 'Updated' : 'Created'} & Saved (Checked Out): ${title}${ctypeTag}`, '#0369a1');
+              await verifyAfterAction('Saved (Checked Out)', '#0369a1');
             }
           }
         } catch (err) {
@@ -6186,27 +6300,50 @@ renderList();
   ui.impContinue.addEventListener('click', () => {
     if (importState.continueResolver) importState.continueResolver();
   });
+  if (ui.impTestMode) ui.impTestMode.addEventListener('change', syncImportTestModeUI);
+  syncImportTestModeUI();
   ui.impDir.addEventListener('change', async (e) => {
     const files = Array.from(e.target.files || []).filter((f) => /\.(html?|xhtml)$/i.test(f.name) && !f.name.startsWith('.'));
     if (!files.length) {
       importState.items = [];
+      importState.preflightErrors = [];
+      importState.preflightWarnings = [];
       ui.impInfo.style.display = 'none';
       setImportStatus('No .htm or .html files found in the selected folder.', 'error');
       updateImportButtons();
       e.target.value = '';
       return;
     }
-    setImportStatus(`Reading ${files.length} .htm/.html file(s) into memory...`, 'info');
+    setImportStatus(`Preflighting ${files.length} .htm/.html file(s)...`, 'info');
     const folderSet = new Set();
     const items = [];
+    const preflightErrors = [];
+    const preflightWarnings = [];
     for (const f of files) {
       const rel = (f.webkitRelativePath || f.name).replace(/\\/g, '/');
       const segs = rel.split('/').filter(Boolean);
       const fileName = segs.pop();
       const relFolderParts = segs;
       const relFolderKey = relFolderParts.join('/');
+      if (rel.length >= 150) {
+        preflightWarnings.push(`Long path (${rel.length} rel chars — watch Windows 260-char MAX_PATH): ${fileName}`);
+      }
       let rawText = '';
-      try { rawText = await f.text(); } catch (_) { rawText = ''; }
+      let readErr = '';
+      try {
+        rawText = await f.text();
+      } catch (err) {
+        readErr = (err && err.message) ? err.message : String(err || 'File read failed');
+      }
+      if (readErr) {
+        preflightErrors.push(`${fileName} — Read failed (${readErr}). If on Windows, move folder to a shorter path like C:\\ePilotTest\\`);
+      } else if (!rawText || !rawText.trim()) {
+        preflightErrors.push(`${fileName} — File is empty or unreadable (0 readable chars). If on Windows, check 260-char MAX_PATH`);
+      } else {
+        if (!/id\s*=\s*["']custom-article-div["']/i.test(rawText)) {
+          preflightErrors.push(`${fileName} — Missing expected eGain wrapper (#custom-article-div)`);
+        }
+      }
       items.push({ relFolderParts, relFolderKey, fileName, file: f, rawText });
       let acc = [];
       for (const p of relFolderParts) {
@@ -6218,13 +6355,35 @@ renderList();
     importState.rootFolderName = items[0].relFolderParts[0] || 'Selected Folder';
     importState.items = items;
     importState.folderOrder = Array.from(folderSet).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    importState.preflightErrors = preflightErrors;
+    importState.preflightWarnings = preflightWarnings;
     importState.stoppedMidRun = false;
     importState.resumeIndex = 0;
     importState.doneKeys = new Set();
 
     ui.impInfo.style.display = 'block';
-    ui.impInfo.innerHTML = `<div style="font-weight:700;">&#9989; ${escapeHtml(importState.rootFolderName)}</div><div style="font-size:11px;margin-top:2px;opacity:0.9;">Found ${importState.folderOrder.length} folder(s) &amp; ${items.length} .htm/.html file(s) ready to import</div>`;
-    setImportStatus(`Customize attributes above, select your eGain target folder, and click Import.`, 'info');
+    if (preflightErrors.length > 0) {
+      ui.impInfo.style.background = 'rgba(244,63,94,0.14)';
+      ui.impInfo.style.borderColor = 'rgba(251,113,133,0.4)';
+      ui.impInfo.style.color = '#fda4af';
+      const errList = preflightErrors.slice(0, 6).map((x) => `• ${escapeHtml(x)}`).join('<br/>') + (preflightErrors.length > 6 ? `<br/>… +${preflightErrors.length - 6} more` : '');
+      ui.impInfo.innerHTML = `<div style="font-weight:700;">&#9940; Preflight FAILED (${preflightErrors.length} of ${items.length} files blocked)</div><div style="font-size:10.5px;margin-top:3px;line-height:1.35;">${errList}</div>`;
+      setImportStatus(`Import blocked: ${preflightErrors.length} file(s) failed preflight. Fix them (e.g. copy folder to C:\\ePilotTest\\) and re-select.`, 'error');
+    } else if (preflightWarnings.length > 0) {
+      ui.impInfo.style.background = 'rgba(245,158,11,0.14)';
+      ui.impInfo.style.borderColor = 'rgba(251,191,36,0.4)';
+      ui.impInfo.style.color = '#fcd34d';
+      const warnList = preflightWarnings.slice(0, 4).map((x) => `• ${escapeHtml(x)}`).join('<br/>') + (preflightWarnings.length > 4 ? `<br/>… +${preflightWarnings.length - 4} more` : '');
+      ui.impInfo.innerHTML = `<div style="font-weight:700;">&#9888;&#65039; ${escapeHtml(importState.rootFolderName)} — Preflight OK (${items.length}/${items.length} readable) with ${preflightWarnings.length} warning(s)</div><div style="font-size:10.5px;margin-top:3px;line-height:1.35;">${warnList}</div>`;
+      setImportStatus(`Preflight passed (${importState.folderOrder.length} folders, ${items.length} files). Review warnings above, select eGain folder, and click Import.`, 'warn');
+    } else {
+      ui.impInfo.style.background = 'rgba(16,185,129,0.14)';
+      ui.impInfo.style.borderColor = 'rgba(52,211,153,0.32)';
+      ui.impInfo.style.color = '#6ee7b7';
+      ui.impInfo.innerHTML = `<div style="font-weight:700;">&#9989; ${escapeHtml(importState.rootFolderName)} — Preflight 100% OK</div><div style="font-size:11px;margin-top:2px;opacity:0.9;">${importState.folderOrder.length} folder(s) &amp; ${items.length}/${items.length} .htm files verified readable &amp; wrapped</div>`;
+      setImportStatus(`Preflight passed! Select your eGain target folder and click Import.`, 'info');
+    }
+    syncImportTestModeUI();
     updateImportButtons();
     e.target.value = '';
   });
