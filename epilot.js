@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '5.4.2';
+  const VERSION = '5.4.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -896,7 +896,7 @@
     return false;
   }
 
-  async function selectFolderAndWait(folderObj) {
+  async function selectFolderAndWait(folderObj, forceClick = false) {
     const prevFolderId = parseFolderIdFromUrl();
     const prevSig = getArticleListSignature();
     const clickPerfTime = performance.now();
@@ -909,7 +909,8 @@
     liveTr.scrollIntoView({ block: 'center' });
     await sleep(40);
 
-    const alreadySelected = liveTr.classList.contains('selected-table-row');
+    const urlMatchesTarget = Boolean(folderObj.folderId && prevFolderId && folderObj.folderId === prevFolderId);
+    const alreadySelected = !forceClick && liveTr.classList.contains('selected-table-row') && (!folderObj.folderId || urlMatchesTarget);
     if (!alreadySelected) {
       const clickTarget =
         liveTr.querySelector('.listViewForTree .common-ellipses') ||
@@ -5169,7 +5170,18 @@ renderList();
   async function ensureSubfolderInEgain(parentObj, childName) {
     // Always ensure every ancestor of parentObj is expanded before selecting it
     await ensureAncestorChainExpanded(parentObj.path);
-    await selectFolderAndWait(parentObj);
+    const needForceSelect = !parentObj.folderId || parseFolderIdFromUrl() !== parentObj.folderId;
+    await selectFolderAndWait(parentObj, needForceSelect);
+    // Double-check parentObj is genuinely the active URL folder before clicking Create Folder (+)
+    if (parentObj.folderId && parseFolderIdFromUrl() !== parentObj.folderId) {
+      const pRowRetry = findLiveFolderRow(parentObj);
+      if (pRowRetry) {
+        const ct = pRowRetry.querySelector('.listViewForTree .common-ellipses') || pRowRetry.querySelector('td.listViewForTreeContainer') || pRowRetry;
+        ct.click();
+        await waitFor(() => parseFolderIdFromUrl() === parentObj.folderId, 4000, 60);
+        await sleep(150);
+      }
+    }
     const pRow = findLiveFolderRow(parentObj);
     if (pRow) {
       const pInfo = getFolderInfo(pRow);
@@ -5239,6 +5251,8 @@ renderList();
     }, 8000, 80);
     await waitForApiSettle(tSave, [], 300, 3000);
     await sleep(250);
+    const editIdMatch = window.location.pathname.match(/\/folder\/edit\/(\d+)/i);
+    const newlyCreatedFolderId = editIdMatch ? editIdMatch[1] : '';
 
     // If eGain stayed on the full-page Edit Folder view (hiding the Folders tree), exit cleanly back to the tree!
     const isOnFolderEditPage = () => getFolderRows().length === 0 || /\/folder\/(edit|create)/i.test(window.location.pathname);
@@ -5322,7 +5336,7 @@ renderList();
         name: createdHit.info.name,
         level: createdHit.info.level,
         path: computeFolderPath(createdHit.tr),
-        folderId: createdHit.info.folderId || '',
+        folderId: newlyCreatedFolderId || createdHit.info.folderId || '',
       },
     };
   }
