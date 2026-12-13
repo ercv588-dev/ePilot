@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '5.4.7';
+  const VERSION = '5.4.8';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -5010,6 +5010,11 @@ renderList();
     if (ui.impExportLog) ui.impExportLog.style.display = (!busy && importState.logEntries.length > 0) ? 'inline-flex' : 'none';
   }
 
+  function normalizeEgainFolderName(localName) {
+    // OS filesystems & ZIPs forbid '/' in folder names, so local packages use '-' or '_' for known eGain slash folders
+    return String(localName || '').replace(/Drawings[-_]Schematics/gi, 'Drawings/Schematics');
+  }
+
   function parseHtmFileContent(rawText, fileName, titleSrc) {
     const baseName = fileName.replace(/\.(html?|xhtml)$/i, '').trim();
     const doc = new DOMParser().parseFromString(String(rawText || ''), 'text/html');
@@ -5922,7 +5927,8 @@ renderList();
       const ensureFolderChain = async (relParts) => {
         let curParts = [];
         let parentObj = baseFolderObj;
-        for (const part of relParts) {
+        for (const rawPart of relParts) {
+          const part = normalizeEgainFolderName(rawPart);
           curParts.push(part);
           const key = curParts.join('/');
           if (folderCache.has(key)) {
