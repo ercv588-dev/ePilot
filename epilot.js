@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '5.4.5';
+  const VERSION = '5.4.6';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6209,12 +6209,36 @@ renderList();
             const ctypeTag = chosenCtype ? ` [${chosenCtype}]` : '';
             const savedArtId = parseArticleIdFromUrl() || (existingTr ? parseArticleRowMetadata(existingTr).articleId : '') || 'unknown-id';
 
-            const verifyAfterAction = async (actionLabel, okColor) => {
-              // Gate 2: Wait for saved/checked-in preview body to settle and verify against transformed input
-              await waitFor(() => readOpenArticleBodyHtml().length > 0, 4000, 100);
-              await sleep(250);
-              const savedHtml = readOpenArticleBodyHtml();
-              const check = verifySavedBodyMatchesInput(finalBodyHtml, savedHtml);
+            const verifyAfterAction = async (actionLabel, okColor, retryActionFn = null) => {
+              // Gate 2: Poll until saved/checked-in preview matches transformed input (avoids false fails on transient <p><br></p> while CKEditor reloads)
+              const pollVerify = async (timeoutMs = 7000) => {
+                let lastCheck = { ok: false, reason: 'Saved body is BLANK after check-in/save' };
+                const matched = await waitFor(() => {
+                  const html = readOpenArticleBodyHtml();
+                  const cRes = verifySavedBodyMatchesInput(finalBodyHtml, html);
+                  lastCheck = cRes;
+                  return cRes.ok;
+                }, timeoutMs, 150);
+                return matched ? { ok: true, reason: 'verified' } : lastCheck;
+              };
+
+              let check = await pollVerify(7000);
+              // Auto-recover once if eGain genuinely dropped the body on Save/Check-In
+              if (!check.ok && !state.stopRequested) {
+                addImportLog('🔄', `Verify mismatch [${savedArtId}] (${check.reason}) — retrying write & save once...`, '#b45309');
+                try {
+                  const targetBtn = postMode === 'publish' ? 'Publish' : 'Check-In';
+                  await ensureEditModeFor(targetBtn);
+                  await setEditorBodyHtml(finalBodyHtml);
+                  await performSave();
+                  if (retryActionFn) {
+                    let rr = await retryActionFn();
+                    if (rr === 'skipped') { await sleep(800); rr = await retryActionFn(); }
+                  }
+                  check = await pollVerify(7000);
+                } catch (_) {}
+              }
+
               if (check.ok) {
                 c.created++;
                 if (treeEntry) { treeEntry.articleCount++; setTreeArticleStatus(treeEntry, itemKey, title, 'done'); }
@@ -6231,7 +6255,7 @@ renderList();
               let res = await performCheckIn();
               if (res === 'skipped') { await sleep(800); res = await performCheckIn(); }
               if (res === 'done') {
-                await verifyAfterAction('Checked In', '#0369a1');
+                await verifyAfterAction('Checked In', '#0369a1', performCheckIn);
               } else {
                 c.errors++;
                 if (treeEntry) setTreeArticleStatus(treeEntry, itemKey, title, 'error');
@@ -6241,14 +6265,14 @@ renderList();
               let res = await performPublish();
               if (res === 'skipped') { await sleep(800); res = await performPublish(); }
               if (res === 'done') {
-                await verifyAfterAction('Published', '#047857');
+                await verifyAfterAction('Published', '#047857', performPublish);
               } else {
                 c.errors++;
                 if (treeEntry) setTreeArticleStatus(treeEntry, itemKey, title, 'error');
                 addImportLog('⚠️', `Saved, but Publish failed [${savedArtId}] (${itemKey}): ${title}`, '#b91c1c');
               }
             } else {
-              await verifyAfterAction('Saved (Checked Out)', '#0369a1');
+              await verifyAfterAction('Saved (Checked Out)', '#0369a1', null);
             }
           }
         } catch (err) {
