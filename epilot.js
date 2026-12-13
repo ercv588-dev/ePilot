@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '5.4.8';
+  const VERSION = '5.4.9';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -960,9 +960,8 @@
         );
       };
 
-      const speedMode = ui.optSpeed ? ui.optSpeed.value : 'balanced';
-      const quietWait = speedMode === 'thorough' ? 1200 : speedMode === 'fast' ? 400 : 750;
-      const emptyExtraWait = speedMode === 'thorough' ? 1400 : speedMode === 'fast' ? 400 : 800;
+      const quietWait = 750;
+      const emptyExtraWait = 800;
 
       await waitForApiSettle(clickPerfTime, [newFolderId, 'article'], quietWait, 12000, hasNewRowsNow);
 
@@ -2594,14 +2593,6 @@ renderList();
           <input type="checkbox" id="egs-opt-empty-folders" />
           <span>Include empty folders as rows</span>
         </label>
-        <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;padding-top:5px;border-top:1px solid rgba(148,163,184,0.12);">
-          <span style="color:#94a3b8;">Scan Speed</span>
-          <select id="egs-opt-speed">
-            <option value="fast">Fast (fast network)</option>
-            <option value="balanced" selected>Balanced (recommended)</option>
-            <option value="thorough">Thorough (slow network)</option>
-          </select>
-        </label>
       </div>
 
       <div style="display:flex;gap:6px;">
@@ -2950,7 +2941,6 @@ renderList();
     optBody: panel.querySelector('#egs-opt-body'),
     optHtmlInCsv: panel.querySelector('#egs-opt-html'),
     optEmptyFolders: panel.querySelector('#egs-opt-empty-folders'),
-    optSpeed: panel.querySelector('#egs-opt-speed'),
     btnStart: panel.querySelector('#egs-start'),
     btnReset: panel.querySelector('#egs-reset'),
     btnPause: panel.querySelector('#egs-pause'),
