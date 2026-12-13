@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '5.4.9';
+  const VERSION = '5.4.10';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2649,10 +2649,14 @@ renderList();
       </div>
 
       <div id="egs-pane-actions" style="display:none;flex-direction:column;gap:7px;">
-        <div class="egs-card" style="font-size:12px;color:#e2e8f0;">
+        <div class="egs-card" style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:#e2e8f0;">
           <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
             <input type="checkbox" id="egs-act-subfolders" />
             <span>Include subfolders (otherwise current folder only)</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;color:#fcd34d;font-size:11.5px;">
+            <input type="checkbox" id="egs-act-test-mode" checked />
+            <span>Test Mode (Zzz Archive only · block All Products &amp; Publish)</span>
           </label>
         </div>
 
@@ -2975,6 +2979,7 @@ renderList();
     treeList: panel.querySelector('#egs-tree-list'),
     treeCount: panel.querySelector('#egs-tree-count'),
     actSubfolders: panel.querySelector('#egs-act-subfolders'),
+    actTestMode: panel.querySelector('#egs-act-test-mode'),
     actCheckIn: panel.querySelector('#egs-act-checkin'),
     actPublish: panel.querySelector('#egs-act-publish'),
     actResume: panel.querySelector('#egs-act-resume'),
@@ -3247,12 +3252,14 @@ renderList();
 
   function updateActionButtons() {
     const busy = state.running;
+    const testMode = Boolean(ui.actTestMode && ui.actTestMode.checked);
     const canResume = !busy && actionState.stoppedMidRun && actionState.resumeIndex < actionState.folders.length;
     if (ui.liveDot) ui.liveDot.style.display = busy ? 'inline-block' : 'none';
-    for (const b of [ui.actCheckIn, ui.actPublish]) {
-      b.disabled = busy;
-      b.style.opacity = busy ? '0.45' : '1';
-    }
+    ui.actCheckIn.disabled = busy;
+    ui.actCheckIn.style.opacity = busy ? '0.45' : '1';
+    ui.actPublish.disabled = busy || testMode;
+    ui.actPublish.style.opacity = (busy || testMode) ? '0.45' : '1';
+    ui.actPublish.title = testMode ? 'Blocked in Test Mode (uncheck Test Mode to enable)' : 'Publish all applicable articles';
     ui.actResume.style.display = canResume ? 'inline-flex' : 'none';
     ui.actResume.textContent = canResume ? `Resume ${actionState.mode === 'checkin' ? 'Check-In' : 'Publish'}` : 'Resume';
     ui.actReset.style.display = canResume ? 'inline-flex' : 'none';
@@ -3445,11 +3452,16 @@ renderList();
       return;
     }
     const includeSub = ui.actSubfolders.checked;
+    const testMode = Boolean(ui.actTestMode && ui.actTestMode.checked);
     const rootPath = rootTr ? (computeFolderPath(rootTr) || getFolderInfo(rootTr).name) : '';
     const modeLabel = activeMode === 'checkin' ? 'Check-In' : 'Publish';
 
-    if (activeMode === 'publish' && /\bZzz Archive\b/i.test(rootPath)) {
-      setActionStatus('🛑 SAFETY STOP: Publishing from Zzz Archive is blocked. Keep test drafts checked-in only.', 'error');
+    if (testMode && activeMode === 'publish') {
+      setActionStatus('🛑 SAFETY STOP: Publish All is disabled while Test Mode is checked.', 'error');
+      return;
+    }
+    if (testMode && (/\bAll Products\b/i.test(rootPath) || !/\bZzz Archive\b/i.test(rootPath))) {
+      setActionStatus(`🛑 SAFETY STOP: Test Mode is ON — target "${rootPath}" must be inside Zzz Archive (writes to All Products are blocked).`, 'error');
       return;
     }
 
@@ -4825,6 +4837,8 @@ renderList();
     state.paused = false;
     setUploadStatus('Stopping after current article...', 'info');
   });
+  if (ui.actTestMode) ui.actTestMode.addEventListener('change', updateActionButtons);
+  updateActionButtons();
   ui.actCheckIn.addEventListener('click', () => runBulkAction('checkin', false));
   ui.actPublish.addEventListener('click', () => runBulkAction('publish', false));
   ui.actResume.addEventListener('click', () => runBulkAction(actionState.mode, true));
