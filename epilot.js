@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '5.4.3';
+  const VERSION = '5.4.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4886,14 +4886,11 @@ renderList();
 
   function syncImportTestModeUI() {
     if (!ui.impMode) return;
-    const sel = getSelectedFolderRow();
-    const selPath = sel ? (computeFolderPath(sel) || getFolderInfo(sel).name) : '';
-    const inZzz = /\bZzz Archive\b/i.test(selPath);
-    const lockPublish = Boolean((ui.impTestMode && ui.impTestMode.checked) || inZzz);
+    const lockPublish = Boolean(ui.impTestMode && ui.impTestMode.checked);
     const pubOpt = ui.impMode.querySelector('option[value="publish"]');
     if (pubOpt) {
       pubOpt.disabled = lockPublish;
-      pubOpt.textContent = lockPublish ? 'Save & Publish (blocked in Test Mode / Zzz Archive)' : 'Save & Publish';
+      pubOpt.textContent = lockPublish ? 'Save & Publish (blocked in Test Mode)' : 'Save & Publish';
     }
     if (lockPublish && ui.impMode.value === 'publish') {
       ui.impMode.value = 'checkin';
@@ -5797,9 +5794,9 @@ renderList();
       return;
     }
 
-    // Release Gate 3: Hard-stop safety boundary (Test Mode / Zzz Archive vs All Products + Publish)
-    if (postMode === 'publish' && (testMode || /\bZzz Archive\b/i.test(destPath))) {
-      setImportStatus('🛑 SAFETY STOP: Publish is disabled in Test Mode and under Zzz Archive.', 'error');
+    // Release Gate 3: Hard-stop safety boundary (when Test Mode is enabled)
+    if (testMode && postMode === 'publish') {
+      setImportStatus('🛑 SAFETY STOP: Publish is disabled while Test Mode is checked.', 'error');
       return;
     }
     if (testMode && (/\bAll Products\b/i.test(destPath) || !/\bZzz Archive\b/i.test(destPath))) {
