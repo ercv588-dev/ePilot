@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '5.4.4';
+  const VERSION = '5.4.5';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -5639,11 +5639,11 @@ renderList();
       return 'application/octet-stream';
     };
 
-    const listChildFolders = async (parentId) => {
+    const listChildAssets = async (parentId, assetType = 'folder') => {
       const all = [];
       let lastKey = null;
       for (let g = 0; g < 60; g++) {
-        let url = `${auth.serviceHost}/media-server/v1/assets?departmentId=${encodeURIComponent(auth.deptId)}&type=folder`;
+        let url = `${auth.serviceHost}/media-server/v1/assets?departmentId=${encodeURIComponent(auth.deptId)}&type=${encodeURIComponent(assetType)}`;
         if (parentId) url += `&assetId=${encodeURIComponent(parentId)}`;
         if (lastKey) url += `&lastEvaluatedKey=${encodeURIComponent(typeof lastKey === 'string' ? lastKey : JSON.stringify(lastKey))}`;
         const resp = await fetch(url, { headers: { Authorization: `Bearer ${auth.token}`, Accept: 'application/json' } });
@@ -5653,7 +5653,7 @@ renderList();
           updateMediaButtons();
           throw new Error('Media Server session expired — reconnect Media Server and retry.');
         }
-        if (!resp.ok) throw new Error(`Media Server list folders failed (${resp.status})`);
+        if (!resp.ok) throw new Error(`Media Server list ${assetType}s failed (${resp.status})`);
         const data = await resp.json();
         const batch = Array.isArray(data) ? data : (data.assets || data.items || data.data || []);
         all.push(...batch);
@@ -5662,9 +5662,11 @@ renderList();
       }
       return all;
     };
+    const listChildFolders = (parentId) => listChildAssets(parentId, 'folder');
 
     const folderIdCache = new Map();
     folderIdCache.set('', '');
+    const existingFolders = new Set();
 
     const ensureRemoteFolder = async (parentId, folderName) => {
       const createUrl = `${auth.serviceHost}/media-server/v1/create/folder?departmentId=${encodeURIComponent(auth.deptId)}`;
@@ -5684,7 +5686,7 @@ renderList();
       throw new Error((data && data.message) || `Create Media Server folder "${folderName}" failed (${resp.status})`);
     };
 
-    addImportLog('☁️', `Phase 1/3: Uploading "${rootName}" (${items.length} media file(s)) to Media Server...`, '#0369a1');
+    addImportLog('☁️', `Phase 1/3: Checking "${rootName}" (${items.length} media file(s)) on Media Server...`, '#0369a1');
     for (let i = 0; i < folderOrder.length; i++) {
       if (state.stopRequested) return null;
       await waitWhilePaused();
@@ -5697,13 +5699,42 @@ renderList();
         curParts.push(part);
         const key = curParts.join('/');
         if (folderIdCache.has(key)) { parentId = folderIdCache.get(key); continue; }
-        setImportStatus(`Phase 1/3 — Media folder: ${key}...`, 'info');
+        setImportStatus(`Phase 1/3 — Checking media folder: ${key}...`, 'info');
         const res = await ensureRemoteFolder(parentId, part);
         folderIdCache.set(key, res.assetId);
+        if (!res.created) existingFolders.add(res.assetId);
         parentId = res.assetId;
-        addImportLog(res.created ? '📁' : '📂', `Media Server ${res.created ? 'created' : 'found'}: ${key}`, res.created ? '#0369a1' : '#6b7280');
+        addImportLog(res.created ? '📁' : '📂', `Media Server ${res.created ? 'created' : 'already exists (reusing)'}: ${key}`, res.created ? '#0369a1' : '#6b7280');
       }
       setTabProgress('import', Math.min(8, Math.round(((i + 1) / Math.max(1, folderOrder.length)) * 8)));
+    }
+
+    // Batch-list existing files per reused folder so already-uploaded files are skipped in ~1s instead of N API calls
+    const existingFilesByFolder = new Map();
+    const uniqueParentIds = Array.from(new Set(items.map((it) => folderIdCache.get(it.relFolderKey) || '').filter((id) => id && existingFolders.has(id))));
+    for (const fid of uniqueParentIds) {
+      if (state.stopRequested) return null;
+      setImportStatus('Phase 1/3 — Checking which media files are already on Media Server...', 'info');
+      try {
+        const remoteFiles = await listChildAssets(fid, 'file');
+        existingFilesByFolder.set(fid, new Set(remoteFiles.map((f) => cleanText(f.name).toLowerCase()).filter(Boolean)));
+      } catch (_) {}
+    }
+
+    const preExistingCount = items.filter((it) => {
+      const fid = folderIdCache.get(it.relFolderKey) || '';
+      const set = existingFilesByFolder.get(fid);
+      return Boolean(set && set.has(cleanText(it.fileName).toLowerCase()));
+    }).length;
+    const toUploadCount = items.length - preExistingCount;
+    if (preExistingCount > 0) {
+      addImportLog(
+        '⏭️',
+        toUploadCount === 0
+          ? `All ${preExistingCount}/${items.length} media file(s) already exist on Media Server — skipping upload!`
+          : `Media check: ${preExistingCount} already on Media Server (skipping) · ${toUploadCount} new to upload`,
+        '#6b7280'
+      );
     }
 
     let uploaded = 0, skipped = 0, failed = 0;
@@ -5713,8 +5744,15 @@ renderList();
       if (state.stopRequested) return null;
       const item = items[i];
       const parentFolderAssetId = folderIdCache.get(item.relFolderKey) || '';
+      const existingSet = existingFilesByFolder.get(parentFolderAssetId);
+      if (existingSet && existingSet.has(cleanText(item.fileName).toLowerCase())) {
+        skipped++;
+        setImportStatus(`Phase 1/3 — Skipping existing media (${i + 1}/${items.length} · ${uploaded} uploaded, ${skipped} skipped): ${item.fileName}`, 'info');
+        setTabProgress('import', 8 + Math.round(((i + 1) / items.length) * 14));
+        continue;
+      }
       const mimeType = item.file.type || inferMime(item.fileName);
-      setImportStatus(`Phase 1/3 — Uploading media (${i + 1}/${items.length}): ${item.fileName}`, 'info');
+      setImportStatus(`Phase 1/3 — Uploading new media (${i + 1}/${items.length} · ${uploaded} uploaded, ${skipped} skipped): ${item.fileName}`, 'info');
       try {
         const reqBody = {
           domain,
@@ -5731,6 +5769,7 @@ renderList();
         if (!assetRes) throw new Error((reqData && reqData.message) || `Upload request failed (${reqResp.status})`);
         if (assetRes.fileExists) {
           skipped++;
+          setImportStatus(`Phase 1/3 — Skipped existing (${i + 1}/${items.length} · ${uploaded} uploaded, ${skipped} skipped): ${item.fileName}`, 'info');
         } else {
           if (assetRes.isError || !assetRes.uploadURL) throw new Error(assetRes.message || 'No uploadURL returned');
           const buf = await item.file.arrayBuffer();
