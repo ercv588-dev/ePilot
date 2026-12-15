@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '6.3.4';
+  const VERSION = '6.3.5';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6025,6 +6025,15 @@ renderList();
       state.stats.foldersDone = 0;
       renderLiveTree(true);
 
+      const findTreeEntryByNormKey = (normKey) => treeEntries.find((t) => {
+        const parts = (t.path || '').split('/').filter(Boolean);
+        const eff = (includeRoot ? parts : parts.slice(1)).map(normalizeEgainFolderName).join('/');
+        return eff === normKey;
+      });
+      const syncImportTreeFoldersDone = () => {
+        state.stats.foldersDone = treeEntries.filter((t) => t.status === 'done').length;
+      };
+
       const ensureFolderChain = async (relParts) => {
         let curParts = [];
         let parentObj = baseFolderObj;
@@ -6036,12 +6045,22 @@ renderList();
             parentObj = folderCache.get(key);
             continue;
           }
+          const te = findTreeEntryByNormKey(key);
+          if (te) {
+            te.status = 'scanning';
+            renderLiveTree(true);
+          }
           setImportStatus(`Ensuring folder: ${key}...`, 'info');
           const res = await ensureSubfolderInEgain(parentObj, part);
           folderCache.set(key, res.folderObj);
           parentObj = res.folderObj;
           c.folders++;
           updateImportStatsUI();
+          if (te) {
+            te.status = 'done';
+            syncImportTreeFoldersDone();
+            renderLiveTree(true);
+          }
           addImportLog(res.created ? '📁' : '📂', `${res.created ? 'Created' : 'Found'} folder: ${key}`, res.created ? '#0369a1' : '#6b7280');
         }
         return parentObj;
