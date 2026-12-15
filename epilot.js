@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '6.3.5';
+  const VERSION = '6.3.6';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4745,6 +4745,11 @@ renderList();
     if (e.target.closest('button')) return;
     const rect = panel.getBoundingClientRect();
     dragOffset = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  });
+  ui.header.addEventListener('dblclick', (e) => {
+    if (e.target.closest('button')) return;
+    dragOffset = null;
+    ui.btnMin.click();
   });
   window.addEventListener('mousemove', (e) => {
     if (!dragOffset) return;
