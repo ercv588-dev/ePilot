@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '6.2.1';
+  const VERSION = '6.2.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2590,7 +2590,6 @@ renderList();
           <summary>Options</summary>
           <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">
             <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:11.5px;color:#1e293b;"><input id="egs-rev-test-media" type="checkbox" checked /><span>Live-test media URLs (verify images &amp; links load)</span></label>
-            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:11.5px;color:#1e293b;"><input id="egs-rev-auto-zip" type="checkbox" checked /><span>Auto-download Review ZIP to Downloads when done</span></label>
           </div>
         </details>
 
@@ -3122,13 +3121,13 @@ renderList();
     }
     const isTree = name === 'tree';
     if (ui.tabSelect) {
-      ui.tabSelect.style.borderColor = isTree ? '#334155' : '#2563eb';
-      ui.tabSelect.style.background = isTree ? '#0f172a' : '#eff6ff';
+      ui.tabSelect.style.borderColor = isTree ? '#cbd5e1' : '#2563eb';
+      ui.tabSelect.style.background = isTree ? '#f8fafc' : '#eff6ff';
       ui.tabSelect.style.color = isTree ? '#475569' : '#0f172a';
     }
     if (ui.tabTree) {
-      ui.tabTree.style.background = isTree ? '#2563eb' : '#0f172a';
-      ui.tabTree.style.borderColor = isTree ? '#2563eb' : '#334155';
+      ui.tabTree.style.background = isTree ? '#2563eb' : '#f8fafc';
+      ui.tabTree.style.borderColor = isTree ? '#2563eb' : '#cbd5e1';
       ui.tabTree.style.color = isTree ? '#ffffff' : '#334155';
     }
     const barKey = isTree ? (activeRunTab || lastToolTab || 'overview') : name;
@@ -7882,7 +7881,6 @@ renderList();
     }
 
     const optTestMedia = ui.revTestMedia ? !!ui.revTestMedia.checked : true;
-    const optAutoZip = ui.revAutoZip ? !!ui.revAutoZip.checked : true;
 
     state.running = true;
     state.paused = false;
@@ -8065,12 +8063,7 @@ renderList();
       } else {
         reviewState.stoppedMidRun = false;
         setTabProgress('review', 100);
-        let zipMsg = '';
-        if (optAutoZip && reviewState.results.length > 0) {
-          const zName = buildReviewZipAndDownload();
-          zipMsg = ` Saved ${zName} to Downloads!`;
-        }
-        setReviewStatus(`Review complete! ${reviewState.counts.reviewed} article(s) reviewed (${reviewState.counts.clean} clean · ${reviewState.counts.comments} comment(s) · ${reviewState.counts.linkIssues} link issue(s)).${zipMsg}`, 'done');
+        setReviewStatus(`Review complete! ${reviewState.counts.reviewed} article(s) reviewed (${reviewState.counts.clean} clean · ${reviewState.counts.comments} comment(s) · ${reviewState.counts.linkIssues} link issue(s)). Click Download Review ZIP (.zip) below.`, 'done');
       }
     } catch (err) {
       setReviewStatus(`⚠️ Review error: ${err.message || err}`, 'error');
