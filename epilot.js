@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '5.6.2';
+  const VERSION = '5.7';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -126,16 +126,13 @@
           <button id="egs-ms-pick" style="width:100%;background:#2f3950;color:#e2e8f0;border:1px solid rgba(148,163,184,0.22);border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer;">📁 Choose Local Folder (e.g. cvrg_q33)</button>
           <div id="egs-ms-info" style="display:none;border-radius:8px;padding:6px 9px;font-size:11px;line-height:1.35;border:1px solid rgba(52,211,153,0.32);background:rgba(16,185,129,0.14);color:#6ee7b7;"></div>
 
-          <div style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:#e2e8f0;">
-            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
-              <input type="checkbox" id="egs-ms-inc-root" checked />
-              <span>Create root folder (e.g. cvrg_q33)</span>
-            </label>
-            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
+          <details style="font-size:11px;color:#94a3b8;">
+            <summary style="cursor:pointer;user-select:none;font-weight:600;color:#94a3b8;padding:1px 0;">Options</summary>
+            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;margin-top:6px;color:#e2e8f0;font-size:11.5px;">
               <input type="checkbox" id="egs-ms-skip-ex" checked />
               <span>Skip existing files (uncheck to upload new version)</span>
             </label>
-          </div>
+          </details>
 
           <div style="background:#171c28;height:4px;border-radius:999px;overflow:hidden;">
             <div id="egs-ms-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#6366f1,#34d399);transition:width 0.2s ease;"></div>
@@ -346,8 +343,8 @@
         msUpStatus.textContent = '⚠️ Media Server session token not found. Refresh the page and try again.';
         return;
       }
-      const incRoot = msIncRoot.checked;
-      const skipEx = msSkipEx.checked;
+      const incRoot = true;
+      const skipEx = msSkipEx ? msSkipEx.checked : true;
       msState.running = true;
       msState.paused = false;
       msState.stopReq = false;
@@ -1216,8 +1213,8 @@
       return;
     }
 
-    const optIncludeBody = ui.optBody.checked;
-    const optIncludeEmptyFolders = ui.optEmptyFolders.checked;
+    const optIncludeBody = true;
+    const optIncludeEmptyFolders = true;
 
     state.running = true;
     state.paused = false;
@@ -1714,7 +1711,7 @@
   }
 
   function exportExcel() {
-    const includeHtml = ui.optHtmlInCsv.checked;
+    const includeHtml = true;
     const onlyArticles = state.articles.filter((r) => r.recordType === 'Article');
     const foldersWithArticles = state.folders.filter((f) => f.articleCount > 0).length;
     const emptyFolderCount = state.folders.length - foldersWithArticles;
@@ -2588,21 +2585,6 @@ renderList();
 
       <div id="egs-pane-overview" style="display:flex;flex-direction:column;gap:7px;">
 
-      <div class="egs-card" style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:#e2e8f0;">
-        <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
-          <input type="checkbox" id="egs-opt-body" checked />
-          <span>Include Article Body &amp; Properties</span>
-        </label>
-        <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
-          <input type="checkbox" id="egs-opt-html" checked />
-          <span>Include Raw HTML column in Excel</span>
-        </label>
-        <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
-          <input type="checkbox" id="egs-opt-empty-folders" />
-          <span>Include empty folders as rows</span>
-        </label>
-      </div>
-
       <div style="display:flex;gap:6px;">
         <button id="egs-start" class="egs-btn egs-btn-primary" style="flex:1;">${SVG.play}<span>Start Scan</span></button>
         <button id="egs-reset" class="egs-btn egs-btn-soft" style="display:none;" title="Clear progress and start fresh">Reset</button>
@@ -2657,16 +2639,10 @@ renderList();
       </div>
 
       <div id="egs-pane-actions" style="display:none;flex-direction:column;gap:7px;">
-        <div class="egs-card" style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:#e2e8f0;">
-          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
-            <input type="checkbox" id="egs-act-subfolders" />
-            <span>Include subfolders (otherwise current folder only)</span>
-          </label>
-          <label class="egs-safety-pill">
-            <input type="checkbox" id="egs-act-test-mode" checked />
-            <span>Test Mode (Zzz Archive only · block Publish)</span>
-          </label>
-        </div>
+        <label class="egs-safety-pill" style="margin-top:0;">
+          <input type="checkbox" id="egs-act-test-mode" checked />
+          <span>Test Mode (Zzz Archive only · block Publish)</span>
+        </label>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
           <button id="egs-act-checkin" class="egs-btn egs-btn-sky">${SVG.checkin}<span>Check-In All</span></button>
@@ -2711,19 +2687,7 @@ renderList();
         <div id="egs-up-file-info" style="display:none;border-radius:9px;padding:7px 10px;font-size:11.5px;line-height:1.35;border:1px solid rgba(52,211,153,0.32);background:rgba(16,185,129,0.14);color:#6ee7b7;"></div>
 
         <div class="egs-card" style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:#e2e8f0;">
-          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
-            <input type="checkbox" id="egs-up-subfolders" checked />
-            <span>Include subfolders</span>
-          </label>
-          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
-            <input type="checkbox" id="egs-up-only-changed" checked />
-            <span>Only update changed articles</span>
-          </label>
-          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
-            <input type="checkbox" id="egs-up-update-title" />
-            <span>Also update Article Title if changed</span>
-          </label>
-          <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;padding-top:5px;border-top:1px solid rgba(148,163,184,0.12);">
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
             <span style="color:#94a3b8;">After edit</span>
             <select id="egs-up-mode">
               <option value="checkin" selected>Save &amp; Check-In</option>
@@ -2787,28 +2751,12 @@ renderList();
           <button id="egs-imp-continue" class="egs-btn egs-btn-emerald" style="display:none;width:100%;margin-top:7px;">${SVG.play}<span>Continue Import (Use These Attributes)</span></button>
         </div>
 
-        <div class="egs-card" style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:#e2e8f0;">
-          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
-            <input type="checkbox" id="egs-imp-include-root" checked />
-            <span>Create root folder inside selected eGain folder</span>
-          </label>
-          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
-            <input type="checkbox" id="egs-imp-skip-existing" checked />
-            <span>Skip existing articles (uncheck to update body)</span>
-          </label>
-          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
-            <input type="checkbox" id="egs-imp-auto-ctype" checked />
-            <span>Auto-select Content Type per article</span>
-          </label>
-          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
-            <input type="checkbox" id="egs-imp-auto-media" checked />
-            <span id="egs-imp-auto-media-lbl">Auto-link media (load Media Map in Media tab)</span>
-          </label>
-          <label class="egs-safety-pill">
+        <div class="egs-card" style="display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:#e2e8f0;">
+          <label class="egs-safety-pill" style="margin-top:0;">
             <input type="checkbox" id="egs-imp-test-mode" checked />
             <span>Test Mode (Zzz Archive only · block All Products &amp; Publish)</span>
           </label>
-          <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;padding-top:5px;border-top:1px solid rgba(148,163,184,0.12);">
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
             <span style="color:#94a3b8;">After create</span>
             <select id="egs-imp-mode">
               <option value="checkin" selected>Save &amp; Check-In</option>
@@ -2816,6 +2764,13 @@ renderList();
               <option value="save">Save Only (Checked Out)</option>
             </select>
           </label>
+          <details style="font-size:11px;color:#94a3b8;padding-top:4px;border-top:1px solid rgba(148,163,184,0.12);">
+            <summary style="cursor:pointer;user-select:none;font-weight:600;color:#94a3b8;">Options</summary>
+            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;margin-top:6px;color:#e2e8f0;font-size:11.5px;">
+              <input type="checkbox" id="egs-imp-skip-existing" checked />
+              <span>Skip existing articles (uncheck to update body)</span>
+            </label>
+          </details>
         </div>
 
         <div style="display:flex;gap:6px;">
@@ -2879,23 +2834,7 @@ renderList();
         <div id="egs-med-info" style="display:none;border-radius:9px;padding:7px 10px;font-size:11.5px;line-height:1.35;border:1px solid rgba(52,211,153,0.32);background:rgba(16,185,129,0.14);color:#6ee7b7;"></div>
 
         <div class="egs-card" style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:#e2e8f0;">
-          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
-            <input type="checkbox" id="egs-med-subfolders" checked />
-            <span>Include all subfolders</span>
-          </label>
-          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
-            <input type="checkbox" id="egs-med-imgs" checked />
-            <span>Link images (&lt;img&gt;)</span>
-          </label>
-          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
-            <input type="checkbox" id="egs-med-files" checked />
-            <span>Link PDFs &amp; DWGs (&lt;a&gt; + auto class pdf / dwg)</span>
-          </label>
-          <label style="display:flex;align-items:center;gap:7px;cursor:pointer;">
-            <input type="checkbox" id="egs-med-skip-linked" checked />
-            <span>Skip already-linked Media Server URLs</span>
-          </label>
-          <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;padding-top:5px;border-top:1px solid rgba(148,163,184,0.12);">
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
             <span style="color:#94a3b8;">After link</span>
             <select id="egs-med-mode">
               <option value="checkin" selected>Save &amp; Check-In</option>
@@ -3458,7 +3397,7 @@ renderList();
       ui.actStatus.textContent = 'Please click a folder in eGain first.';
       return;
     }
-    const includeSub = ui.actSubfolders.checked;
+    const includeSub = true;
     const testMode = Boolean(ui.actTestMode && ui.actTestMode.checked);
     const rootPath = rootTr ? (computeFolderPath(rootTr) || getFolderInfo(rootTr).name) : '';
     const modeLabel = activeMode === 'checkin' ? 'Check-In' : 'Publish';
@@ -4104,9 +4043,9 @@ renderList();
       setUploadStatus('Please click a target folder in eGain first.', 'error');
       return;
     }
-    const includeSub = ui.upSubfolders.checked;
-    const onlyChanged = ui.upOnlyChanged.checked;
-    const updateTitle = ui.upUpdateTitle && ui.upUpdateTitle.checked;
+    const includeSub = true;
+    const onlyChanged = true;
+    const updateTitle = true;
     const postMode = ui.upMode.value; // 'checkin' | 'publish' | 'save'
     const postLabel = dryRun ? 'Dry-Run Preview (read-only)' : (postMode === 'publish' ? 'Save & Publish' : postMode === 'save' ? 'Save Only (keep Checked Out)' : 'Save & Check-In');
     const rootPath = rootTr ? (computeFolderPath(rootTr) || getFolderInfo(rootTr).name) : '';
@@ -4582,7 +4521,7 @@ renderList();
       return uFid && a.folderId && uFid !== a.folderId;
     }).length;
     if (urlMismatches > 0) { deductions += urlMismatches; issues.push(`${urlMismatches} folder-ID mismatch(es)`); }
-    const missingMeta = onlyArticles.filter((a) => !a.title || (ui.optBody.checked && !a.numericId)).length;
+    const missingMeta = onlyArticles.filter((a) => !a.title || !a.numericId).length;
     if (missingMeta > 0) { deductions += missingMeta; issues.push(`${missingMeta} incomplete article(s)`); }
     // Verify no two distinct articles accidentally captured identical non-empty Body HTML
     const bodyMap = new Map();
@@ -5844,9 +5783,9 @@ renderList();
       return;
     }
 
-    const includeRoot = ui.impIncludeRoot.checked;
-    const skipExisting = ui.impSkipExisting.checked;
-    const autoCtype = ui.impAutoCtype && ui.impAutoCtype.checked;
+    const includeRoot = true;
+    const skipExisting = ui.impSkipExisting ? ui.impSkipExisting.checked : true;
+    const autoCtype = true;
     const testMode = Boolean(ui.impTestMode && ui.impTestMode.checked);
     const titleSrc = 'filename';
     syncImportTestModeUI();
@@ -5873,7 +5812,7 @@ renderList();
     if (!canResume) {
       const mediaLine = hasLocalMedia
         ? `\nMedia Server: Upload "${importState.mediaRootName}" (${importState.mediaItems.length} files) & auto-link all media in one go!`
-        : (ui.impAutoMedia && ui.impAutoMedia.checked && mediaState.map ? `\nAuto-link media: Using "${mediaState.map.folderName}"` : '');
+        : (mediaState.map ? `\nAuto-link media: Using "${mediaState.map.folderName}"` : '');
       if (!window.confirm(
         `ePilot: Import "${importState.rootFolderName}" (${importState.folderOrder.length} folders, ${importState.items.length} .htm files) into:\n\n${destPath}${mediaLine}\n\nCustom Attributes: ePilot will pre-fill JS Theme = ${FIXED_JS_THEME} and pause on Article #1 so you can fill the rest in eGain, then copy them to all remaining articles.\nMode: ${postLabel}\nSkip existing: ${skipExisting ? 'Yes' : 'No'}\n\nClick OK to proceed.`
       )) {
@@ -6210,7 +6149,7 @@ renderList();
 
             let finalBodyHtml = bodyHtml;
             let mediaMatchNote = '';
-            if (ui.impAutoMedia && ui.impAutoMedia.checked && mediaState.map) {
+            if (mediaState.map) {
               const medRes = rewriteHtmlWithMediaMap(bodyHtml, mediaState.map, { linkImgs: true, linkFiles: true, skipLinked: true });
               if (medRes.changed) finalBodyHtml = medRes.html;
               if (medRes.linkedCount > 0 || medRes.missingFiles.length > 0) {
@@ -7046,10 +6985,10 @@ renderList();
       return;
     }
 
-    const includeSub = ui.medSubfolders.checked;
-    const linkImgs = ui.medImgs.checked;
-    const linkFiles = ui.medFiles.checked;
-    const skipLinked = ui.medSkipLinked.checked;
+    const includeSub = true;
+    const linkImgs = true;
+    const linkFiles = true;
+    const skipLinked = true;
     const postMode = ui.medMode.value;
     const rootPath = rootTr ? (computeFolderPath(rootTr) || getFolderInfo(rootTr).name) : '';
 
