@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.0.2';
+  const VERSION = '7.0.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1398,16 +1398,20 @@
       headers: getEgainApiHeaders(mode),
     });
     if (resp.status === 204) return {};
-    if (!resp.ok) throw new Error(`eGain API ${resp.status}: ${resp.statusText}`);
+    if (!resp.ok) {
+      let detail = '';
+      try { detail = (await resp.text()).slice(0, 140); } catch (_) {}
+      throw new Error(`eGain API ${resp.status}: ${detail || resp.statusText}`);
+    }
     return await resp.json();
   }
 
   async function apiListChildFolders(parentFolderId) {
     const all = [];
     let page = 1;
-    for (let guard = 0; guard < 50; guard++) {
+    for (let guard = 0; guard < 100; guard++) {
       const data = await egainApiGet(
-        `/system/ws/v20/internal/kb/folder?fetchChildrenCount&parent=${encodeURIComponent(parentFolderId)}&$pagesize=100&$pagenum=${page}&$lang=en-us&$sort=name&$order=asc&$attribute=description,created`
+        `/system/ws/v20/internal/kb/folder?fetchChildrenCount&parent=${encodeURIComponent(parentFolderId)}&$pagesize=25&$pagenum=${page}&$lang=en-us&$sort=name&$order=asc&$attribute=description,created`
       );
       const batch = Array.isArray(data.folder) ? data.folder : [];
       all.push(...batch);
@@ -1452,9 +1456,9 @@
   async function apiListArticlesInFolder(folderId) {
     const all = [];
     let page = 1;
-    for (let guard = 0; guard < 50; guard++) {
+    for (let guard = 0; guard < 100; guard++) {
       const data = await egainApiGet(
-        `/system/ws/v20/internal/kb/article?folder=${encodeURIComponent(folderId)}&$attribute=returnArticleStateInfo,suggestionResolutionCode,articleType&$lang=en-us&$pagesize=100&$pagenum=${page}&$sort=name&$order=asc`
+        `/system/ws/v20/internal/kb/article?folder=${encodeURIComponent(folderId)}&$attribute=returnArticleStateInfo,suggestionResolutionCode,articleType&$lang=en-us&$pagesize=25&$pagenum=${page}&$sort=name&$order=asc`
       );
       const batch = Array.isArray(data.article) ? data.article : [];
       all.push(...batch);
