@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.2.4';
+  const VERSION = '7.3.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3268,6 +3268,22 @@ renderList();
       #${PANEL_ID} .egs-card > div:first-child{font-variant-numeric:tabular-nums;}
       #${PANEL_ID} .egs-tab-tree-btn{height:35px;padding:0 13px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;border:1.5px solid #cbd5e1;background:#f8fafc;color:#334155;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;flex-shrink:0;}
       #${PANEL_ID} .egs-tab-tree-btn:hover{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;filter:none;}
+      #${PANEL_ID} .egs-tab-trigger{width:100%;height:35px;padding:0 11px;font-size:12.5px;font-weight:700;color:#0f172a;background:#eff6ff;border:1.5px solid #2563eb;border-radius:9px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;}
+      #${PANEL_ID} .egs-tab-trigger:hover{filter:none;box-shadow:0 0 0 3px rgba(37,99,235,0.12);}
+      #${PANEL_ID} .egs-tab-trigger .egs-tab-chev{transition:transform 0.16s ease;flex-shrink:0;}
+      #${PANEL_ID} .egs-tab-trigger[aria-expanded="true"] .egs-tab-chev{transform:rotate(180deg);}
+      #${PANEL_ID} .egs-tab-menu{display:none;position:absolute;top:calc(100% + 5px);left:0;right:0;z-index:50;background:#ffffff;border:1.5px solid #cbd5e1;border-radius:11px;box-shadow:0 14px 32px rgba(15,23,42,0.16),0 2px 6px rgba(15,23,42,0.08);overflow:hidden;}
+      #${PANEL_ID} .egs-tab-menu.open{display:block;}
+      #${PANEL_ID} .egs-tab-list{padding:4px;display:flex;flex-direction:column;gap:2px;}
+      #${PANEL_ID} .egs-tab-opt{width:100%;border:none;background:transparent;border-radius:7px;padding:7px 9px;font-size:12.5px;font-weight:600;color:#1e293b;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;}
+      #${PANEL_ID} .egs-tab-opt:hover,#${PANEL_ID} .egs-tab-opt.is-hovered{background:#eff6ff;color:#1d4ed8;filter:none;}
+      #${PANEL_ID} .egs-tab-opt.is-active{background:#dbeafe;color:#1d4ed8;font-weight:700;}
+      #${PANEL_ID} .egs-tab-opt-chk{font-size:11px;font-weight:800;color:#2563eb;opacity:0;}
+      #${PANEL_ID} .egs-tab-opt.is-active .egs-tab-opt-chk{opacity:1;}
+      #${PANEL_ID} .egs-tab-preview{border-top:1px solid #e2e8f0;background:#f8fafc;padding:9px 11px 10px;}
+      #${PANEL_ID} .egs-tab-preview-title{font-size:10.5px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;color:#1d4ed8;margin-bottom:4px;}
+      #${PANEL_ID} .egs-tab-preview-list{margin:0;padding-left:15px;font-size:11.5px;line-height:1.45;color:#334155;}
+      #${PANEL_ID} .egs-tab-preview-list li{margin:2px 0;}
       #${PANEL_ID} .egs-opt-drawer{background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;padding:6px 10px;font-size:11.5px;color:#334155;}
       #${PANEL_ID} .egs-opt-drawer summary{cursor:pointer;user-select:none;font-weight:600;color:#334155;}
       #${PANEL_ID} .egs-safety-pill{display:flex;align-items:center;gap:7px;cursor:pointer;background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:6px 9px;color:#92400e;font-size:11.5px;font-weight:600;margin-top:2px;}
@@ -3313,18 +3329,27 @@ renderList();
         <div id="egs-selected" title="(Click a folder in eGain)" style="font-size:11.5px;color:#334155;font-weight:500;word-break:break-word;flex:1;min-width:0;line-height:1.35;">(Click a folder in eGain)</div>
       </div>
 
-      <div style="display:flex;align-items:center;gap:6px;">
+      <div id="egs-tab-wrap" style="position:relative;display:flex;align-items:center;gap:6px;">
         <div style="position:relative;flex:1;min-width:0;">
-          <select id="egs-tab-select" aria-label="Select ePilot tool" style="width:100%;height:35px;padding:0 30px 0 11px;font-size:12.5px;font-weight:700;color:#0f172a;background:#eff6ff;border:1.5px solid #2563eb;border-radius:9px;cursor:pointer;appearance:none;-webkit-appearance:none;">
-            <option value="import" selected>Import Flow</option>
-            <option value="media">Media Linker</option>
-            <option value="actions">Bulk Actions</option>
-            <option value="upload">Excel Update</option>
-            <option value="overview">Scan &amp; Review</option>
-          </select>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);pointer-events:none;"><polyline points="6 9 12 15 18 9"/></svg>
+          <button id="egs-tab-trigger" type="button" class="egs-tab-trigger" aria-label="Select ePilot tool" aria-haspopup="listbox" aria-expanded="false">
+            <span id="egs-tab-label" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Import Flow</span>
+            <svg class="egs-tab-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
         </div>
         <button id="egs-tab-tree" class="egs-tab-tree-btn" title="Live folder &amp; article progress tree">Tree</button>
+        <div id="egs-tab-menu" class="egs-tab-menu" role="listbox" aria-label="ePilot tools">
+          <div id="egs-tab-list" class="egs-tab-list">
+            <button type="button" class="egs-tab-opt is-active" role="option" data-tab="import"><span class="egs-tab-opt-label">Import Flow</span><span class="egs-tab-opt-chk">✓</span></button>
+            <button type="button" class="egs-tab-opt" role="option" data-tab="media"><span class="egs-tab-opt-label">Media Linker</span><span class="egs-tab-opt-chk">✓</span></button>
+            <button type="button" class="egs-tab-opt" role="option" data-tab="actions"><span class="egs-tab-opt-label">Bulk Actions</span><span class="egs-tab-opt-chk">✓</span></button>
+            <button type="button" class="egs-tab-opt" role="option" data-tab="upload"><span class="egs-tab-opt-label">Excel Update</span><span class="egs-tab-opt-chk">✓</span></button>
+            <button type="button" class="egs-tab-opt" role="option" data-tab="overview"><span class="egs-tab-opt-label">Scan &amp; Review</span><span class="egs-tab-opt-chk">✓</span></button>
+          </div>
+          <div id="egs-tab-preview" class="egs-tab-preview">
+            <div id="egs-tab-preview-title" class="egs-tab-preview-title">Import Flow</div>
+            <ul id="egs-tab-preview-list" class="egs-tab-preview-list"></ul>
+          </div>
+        </div>
       </div>
 
       <div style="background:#e2e8f0;height:4px;border-radius:999px;overflow:hidden;">
@@ -3662,7 +3687,13 @@ renderList();
     btnHtml: panel.querySelector('#egs-exp-html'),
     btnJson: panel.querySelector('#egs-exp-json'),
     btnMd: panel.querySelector('#egs-exp-md'),
-    tabSelect: panel.querySelector('#egs-tab-select'),
+    tabWrap: panel.querySelector('#egs-tab-wrap'),
+    tabTrigger: panel.querySelector('#egs-tab-trigger'),
+    tabLabel: panel.querySelector('#egs-tab-label'),
+    tabMenu: panel.querySelector('#egs-tab-menu'),
+    tabOptions: Array.from(panel.querySelectorAll('#egs-tab-list .egs-tab-opt')),
+    tabPreviewTitle: panel.querySelector('#egs-tab-preview-title'),
+    tabPreviewList: panel.querySelector('#egs-tab-preview-list'),
     tabTree: panel.querySelector('#egs-tab-tree'),
 
     paneOverview: panel.querySelector('#egs-pane-overview'),
@@ -3788,13 +3819,86 @@ renderList();
     }
   }
 
+  const TOOL_TABS = [
+    {
+      key: 'import',
+      label: 'Import Flow',
+      bullets: [
+        'Creates folders & articles from local .htm folders or .zip',
+        'Captures Custom Attributes once on Article #1 (auto-continues on Done)',
+        'Optionally uploads & auto-links Media Server files in one go',
+      ],
+    },
+    {
+      key: 'media',
+      label: 'Media Linker',
+      bullets: [
+        'Links images, PDFs (class="pdf"), & DWGs (class="dwg") to Media Server',
+        'Uses REST API to skip already-linked articles in milliseconds',
+        'Connects to Media Server for direct lookup & standalone folder upload',
+      ],
+    },
+    {
+      key: 'actions',
+      label: 'Bulk Actions',
+      bullets: [
+        'Runs Check-In All or Publish All across all subfolders',
+        'Skips already-DRAFT or already-Published articles via REST API',
+        'Permanently blocks Publish inside Zzz Archive',
+      ],
+    },
+    {
+      key: 'upload',
+      label: 'Excel Update',
+      bullets: [
+        'Applies edited .xlsx Body HTML & Titles back to eGain',
+        'Skips unchanged articles via REST API before opening the editor',
+        'Auto-handles modified-form prompts & exports a CSV audit log',
+      ],
+    },
+    {
+      key: 'overview',
+      label: 'Scan & Review',
+      bullets: [
+        '100% REST API scan for exact folder & article counts in seconds',
+        'Peer-reviews HTML, SGO style, live Media Server & cross-article links',
+        'Exports Excel (.xlsx), HTML Report, JSON, Markdown & Review .zip',
+      ],
+    },
+  ];
+  const TOOL_TAB_MAP = new Map(TOOL_TABS.map((t) => [t.key, t]));
+  let tabMenuOpen = false;
+  let tabHoveredKey = 'import';
+
+  function renderTabPreview(key) {
+    const info = TOOL_TAB_MAP.get(key) || TOOL_TABS[0];
+    tabHoveredKey = info.key;
+    if (ui.tabPreviewTitle) ui.tabPreviewTitle.textContent = info.label;
+    if (ui.tabPreviewList) {
+      ui.tabPreviewList.innerHTML = info.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('');
+    }
+    for (const opt of ui.tabOptions || []) {
+      opt.classList.toggle('is-hovered', opt.dataset.tab === info.key);
+    }
+  }
+
+  function setTabMenuOpen(open) {
+    tabMenuOpen = !!open;
+    if (ui.tabMenu) ui.tabMenu.classList.toggle('open', tabMenuOpen);
+    if (ui.tabTrigger) ui.tabTrigger.setAttribute('aria-expanded', tabMenuOpen ? 'true' : 'false');
+    if (tabMenuOpen) renderTabPreview(lastToolTab || 'import');
+  }
+
   function renderTabRunIndicators() {
-    const baseLabels = { import: 'Import Flow', media: 'Media Linker', actions: 'Bulk Actions', upload: 'Excel Update', overview: 'Scan & Review' };
-    if (ui.tabSelect) {
-      for (const opt of Array.from(ui.tabSelect.options)) {
-        const base = baseLabels[opt.value] || opt.value;
-        opt.textContent = activeRunTab === opt.value ? `● ${base}` : base;
-      }
+    const activeInfo = TOOL_TAB_MAP.get(lastToolTab) || TOOL_TABS[0];
+    if (ui.tabLabel) {
+      ui.tabLabel.textContent = activeRunTab === activeInfo.key ? `● ${activeInfo.label}` : activeInfo.label;
+    }
+    for (const opt of ui.tabOptions || []) {
+      const key = opt.dataset.tab;
+      const info = TOOL_TAB_MAP.get(key);
+      const lbl = opt.querySelector('.egs-tab-opt-label');
+      if (lbl && info) lbl.textContent = activeRunTab === key ? `● ${info.label}` : info.label;
     }
   }
 
@@ -3817,7 +3921,6 @@ renderList();
     currentTab = name;
     if (name !== 'tree') {
       lastToolTab = name;
-      if (ui.tabSelect && ui.tabSelect.value !== name) ui.tabSelect.value = name;
     }
     const panes = [
       ['import', ui.paneImport],
@@ -3831,11 +3934,17 @@ renderList();
       if (pane) pane.style.display = key === name ? 'flex' : 'none';
     }
     const isTree = name === 'tree';
-    if (ui.tabSelect) {
-      ui.tabSelect.style.borderColor = isTree ? '#cbd5e1' : '#2563eb';
-      ui.tabSelect.style.background = isTree ? '#f8fafc' : '#eff6ff';
-      ui.tabSelect.style.color = isTree ? '#475569' : '#0f172a';
+    if (ui.tabTrigger) {
+      ui.tabTrigger.style.borderColor = isTree ? '#cbd5e1' : '#2563eb';
+      ui.tabTrigger.style.background = isTree ? '#f8fafc' : '#eff6ff';
+      ui.tabTrigger.style.color = isTree ? '#475569' : '#0f172a';
     }
+    for (const opt of ui.tabOptions || []) {
+      const active = !isTree && opt.dataset.tab === lastToolTab;
+      opt.classList.toggle('is-active', active);
+      opt.setAttribute('aria-selected', active ? 'true' : 'false');
+    }
+    renderTabRunIndicators();
     if (ui.tabTree) {
       ui.tabTree.style.background = isTree ? '#2563eb' : '#f8fafc';
       ui.tabTree.style.borderColor = isTree ? '#2563eb' : '#cbd5e1';
@@ -5651,9 +5760,34 @@ renderList();
     ui.btnMin.innerHTML = collapsed ? SVG.min : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
     updateHeaderProgress();
   });
+  const onDocMouseDownTabMenu = (e) => {
+    if (tabMenuOpen && ui.tabWrap && !ui.tabWrap.contains(e.target)) setTabMenuOpen(false);
+  };
+  const onDocKeyDownTabMenu = (e) => {
+    if (!tabMenuOpen) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      setTabMenuOpen(false);
+      ui.tabTrigger?.focus();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const idx = Math.max(0, TOOL_TABS.findIndex((t) => t.key === tabHoveredKey));
+      const next = Math.max(0, Math.min(TOOL_TABS.length - 1, idx + (e.key === 'ArrowDown' ? 1 : -1)));
+      renderTabPreview(TOOL_TABS[next].key);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      switchTab(tabHoveredKey);
+      setTabMenuOpen(false);
+    }
+  };
+  document.addEventListener('mousedown', onDocMouseDownTabMenu);
+  document.addEventListener('keydown', onDocKeyDownTabMenu);
+
   ui.btnClose.addEventListener('click', () => {
     state.stopRequested = true;
     clearInterval(syncTimer);
+    document.removeEventListener('mousedown', onDocMouseDownTabMenu);
+    document.removeEventListener('keydown', onDocKeyDownTabMenu);
     panel.remove();
   });
 
@@ -5661,23 +5795,35 @@ renderList();
   ui.btnHtml.addEventListener('click', exportHTMLReport);
   ui.btnJson.addEventListener('click', exportJSON);
   ui.btnMd.addEventListener('click', copyMarkdownSummary);
-  ui.tabSelect.addEventListener('change', () => switchTab(ui.tabSelect.value));
+  ui.tabTrigger.addEventListener('click', () => setTabMenuOpen(!tabMenuOpen));
+  for (const opt of ui.tabOptions) {
+    opt.addEventListener('mouseenter', () => renderTabPreview(opt.dataset.tab));
+    opt.addEventListener('focus', () => renderTabPreview(opt.dataset.tab));
+    opt.addEventListener('click', () => {
+      switchTab(opt.dataset.tab);
+      setTabMenuOpen(false);
+    });
+  }
+  renderTabPreview(lastToolTab);
   let tabWheelAt = 0;
-  ui.tabSelect.addEventListener('wheel', (e) => {
+  ui.tabTrigger.addEventListener('wheel', (e) => {
     if (!e.deltaY) return;
     e.preventDefault();
     const now = Date.now();
     if (now - tabWheelAt < 80) return;
     tabWheelAt = now;
-    const opts = ui.tabSelect.options;
+    const curIdx = Math.max(0, TOOL_TABS.findIndex((t) => t.key === lastToolTab));
     const dir = e.deltaY > 0 ? 1 : -1;
-    const nextIdx = Math.max(0, Math.min(opts.length - 1, ui.tabSelect.selectedIndex + dir));
-    if (nextIdx !== ui.tabSelect.selectedIndex || currentTab === 'tree') {
-      ui.tabSelect.selectedIndex = nextIdx;
-      switchTab(opts[nextIdx].value);
+    const nextIdx = Math.max(0, Math.min(TOOL_TABS.length - 1, curIdx + dir));
+    if (nextIdx !== curIdx || currentTab === 'tree') {
+      switchTab(TOOL_TABS[nextIdx].key);
+      if (tabMenuOpen) renderTabPreview(TOOL_TABS[nextIdx].key);
     }
   }, { passive: false });
-  ui.tabTree.addEventListener('click', () => switchTab(currentTab === 'tree' ? lastToolTab : 'tree'));
+  ui.tabTree.addEventListener('click', () => {
+    setTabMenuOpen(false);
+    switchTab(currentTab === 'tree' ? lastToolTab : 'tree');
+  });
   ui.upPick.addEventListener('click', () => ui.upFile.click());
   ui.upFile.addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
