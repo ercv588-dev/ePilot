@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.0.3';
+  const VERSION = '7.1.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1504,6 +1504,37 @@
       if (k && v) out.push(`${k}: ${v}`);
     }
     return out.join(' | ');
+  }
+
+  async function probeEgainApi(rootFolderId, rootTr) {
+    let fId = rootFolderId || (rootTr && getFolderInfo(rootTr) && getFolderInfo(rootTr).folderId) || parseFolderIdFromUrl() || '';
+    const tryModes = async () => {
+      if (!fId) return false;
+      const modes = Object.keys(capturedEgainApiHeaders).length > 0
+        ? ['captured', 'session', 'bearer', 'cookies']
+        : ['session', 'bearer', 'cookies'];
+      for (const m of modes) {
+        try {
+          await egainApiGet(`/system/ws/v20/internal/kb/folder/${encodeURIComponent(fId)}`, m);
+          activeApiAuthMode = m;
+          return true;
+        } catch (_) {}
+      }
+      return false;
+    };
+    if (await tryModes()) return true;
+    if (Object.keys(capturedEgainApiHeaders).length === 0) {
+      try {
+        const refBtn = document.querySelector('[data-testid*="refresh-folder" i], [title="Refresh"], button[aria-label="Refresh"]');
+        if (refBtn && isElVisible(refBtn) && !panel.contains(refBtn)) {
+          refBtn.click();
+          await waitFor(() => Object.keys(capturedEgainApiHeaders).length > 0, 2500, 60);
+          if (!fId) fId = parseFolderIdFromUrl() || '';
+          if (await tryModes()) return true;
+        }
+      } catch (_) {}
+    }
+    return false;
   }
 
   // ---------- Main Scan Loop ----------
@@ -4132,6 +4163,10 @@ renderList();
     const rootPath = rootTr ? (computeFolderPath(rootTr) || getFolderInfo(rootTr).name) : '';
     const modeLabel = activeMode === 'checkin' ? 'Check-In' : 'Publish';
 
+    if (activeMode === 'publish' && /\bZzz Archive\b/i.test(rootPath)) {
+      setActionStatus('🛑 SAFETY STOP: Publishing inside Zzz Archive is permanently disabled.', 'error');
+      return;
+    }
     if (testMode && activeMode === 'publish') {
       setActionStatus('🛑 SAFETY STOP: Publish All is disabled while Test Mode is checked.', 'error');
       return;
@@ -4197,6 +4232,8 @@ renderList();
       if (!canResume) state.stats.foldersDone = 0;
       renderLiveTree(true);
 
+      const actApiReady = await probeEgainApi(folders[0] && folders[0].folderId, rootTr);
+
       for (let fIdx = canResume ? actionState.resumeIndex : 0; fIdx < folders.length; fIdx++) {
         if (state.stopRequested) { actionState.resumeIndex = fIdx; break; }
         await waitWhilePaused();
@@ -4207,6 +4244,48 @@ renderList();
         renderLiveTree(true);
         setTabProgress('actions', Math.round((fIdx / Math.max(1, folders.length)) * 100));
         ui.actStatus.textContent = `Folder ${fIdx + 1}/${folders.length}: ${folder.name}`;
+
+        // REST API pre-filter: skip empty folders and already-DRAFT / already-Published articles in ~50ms without UI clicks!
+        if (actApiReady && folder.folderId) {
+          try {
+            const apiArts = await apiListArticlesInFolder(folder.folderId);
+            folder.articleTotal = apiArts.length;
+            folder.treeArticles = apiArts.map((a) => {
+              const v0 = a.versions && Array.isArray(a.versions.version) ? a.versions.version[0] : {};
+              const altId = extractAltIdFromApiArticle(a);
+              const title = cleanText((v0 && v0.name) || a.name || altId || 'Untitled');
+              return { key: altId || title, title, status: 'pending' };
+            });
+            let needsUiCount = 0;
+            for (const a of apiArts) {
+              const v0 = a.versions && Array.isArray(a.versions.version) ? a.versions.version[0] : {};
+              const altId = extractAltIdFromApiArticle(a);
+              const title = cleanText((v0 && v0.name) || a.name || altId || 'Untitled');
+              const artKey = altId || `${folder.folderId}::${title}`;
+              const st = cleanText((v0 && v0.articleState) || '').toLowerCase();
+              const isDraftApi = st === 'draft' && !a.lock;
+              const isPubApi = st === 'published' || (Boolean(a.publishedVersionIsAvailable) && st !== 'transient' && st !== 'draft');
+              if (actionState.doneKeys.has(artKey)) continue;
+              if ((activeMode === 'checkin' && isDraftApi) || (activeMode === 'publish' && isPubApi)) {
+                c.skipped++;
+                actionState.doneKeys.add(artKey);
+                setTreeArticleStatus(folder, altId || title, title, 'skipped');
+                addActionLog('⏭️', `Skipped (${st.toUpperCase() || 'API'}): ${altId ? altId + ' — ' : ''}${title}`, '#6b7280');
+              } else {
+                needsUiCount++;
+              }
+            }
+            updateActionStatsUI();
+            if (needsUiCount === 0) {
+              folder.status = 'done';
+              folder.currentArticle = '';
+              state.stats.foldersDone = fIdx + 1;
+              actionState.resumeIndex = fIdx + 1;
+              renderLiveTree(false);
+              continue;
+            }
+          } catch (_) {}
+        }
 
         await selectFolderAndWait(folder);
         if (isArticleListEmpty()) {
@@ -4815,6 +4894,11 @@ renderList();
     const postLabel = dryRun ? 'Dry-Run Preview (read-only)' : (postMode === 'publish' ? 'Save & Publish' : postMode === 'save' ? 'Save Only (keep Checked Out)' : 'Save & Check-In');
     const rootPath = rootTr ? (computeFolderPath(rootTr) || getFolderInfo(rootTr).name) : '';
 
+    if (!dryRun && postMode === 'publish' && /\bZzz Archive\b/i.test(rootPath)) {
+      setUploadStatus('🛑 SAFETY STOP: Publishing inside Zzz Archive is permanently disabled. Switch to "Save & Check-In".', 'error');
+      return;
+    }
+
     if (!canResume) {
       if (!dryRun) {
         const warnLine = uploadState.mismatches.length > 0
@@ -4879,8 +4963,63 @@ renderList();
       renderLiveTree(true);
 
       const erroredKeys = new Set();
+      const upApiReady = await probeEgainApi(folders[0] && folders[0].folderId, rootTr);
 
       const processFolderArticles = async (folder, onlyIdsSet = null, fIdxForBar = -1) => {
+        // REST API pre-filter: skip empty folders, not-in-Excel articles, and unchanged articles in ~150ms without UI clicks!
+        if (upApiReady && !onlyIdsSet && folder.folderId) {
+          try {
+            const apiArts = await apiListArticlesInFolder(folder.folderId);
+            folder.articleTotal = apiArts.length;
+            folder.treeArticles = apiArts.map((a) => {
+              const v0 = a.versions && Array.isArray(a.versions.version) ? a.versions.version[0] : {};
+              const altId = extractAltIdFromApiArticle(a);
+              const title = cleanText((v0 && v0.name) || a.name || altId || 'Untitled');
+              return { key: altId || title, title, status: 'pending' };
+            });
+            let needsUiCount = 0;
+            for (const a of apiArts) {
+              if (state.stopRequested) break;
+              const v0 = a.versions && Array.isArray(a.versions.version) ? a.versions.version[0] : {};
+              const numericId = String(a.id || '');
+              const altId = extractAltIdFromApiArticle(a);
+              const title = cleanText((v0 && v0.name) || a.name || altId || 'Untitled');
+              const target = { articleId: altId, title };
+              const artKey = (altId || `${folder.folderId}::${title}`).toLowerCase();
+              const label = altId ? `${altId} — ${title}` : title;
+              if (uploadState.doneKeys.has(artKey)) continue;
+              const excelRow = findExcelRowForArticle(target, folder.path);
+              if (!excelRow) {
+                c.notInExcel++;
+                uploadState.doneKeys.add(artKey);
+                setTreeArticleStatus(folder, altId || title, title, 'skipped');
+                addUploadLog('⏭️', `Not in Excel (API): ${label}`, '#6b7280');
+                continue;
+              }
+              if (onlyChanged) {
+                const detailData = await egainApiGet(`/system/ws/v20/internal/kb/article/${encodeURIComponent(numericId || altId)}/latest?$attribute=all&$lang=en-us&expandMacros=no`);
+                const dArt = Array.isArray(detailData.article) ? detailData.article[0] : (detailData.article || {});
+                const dVer = dArt && dArt.versions && Array.isArray(dArt.versions.version) ? dArt.versions.version[0] : {};
+                const curHtml = String((dVer && dVer.content) || '').trim();
+                const htmlChanged = normalizeHtmlForCompare(curHtml) !== normalizeHtmlForCompare(excelRow.bodyHtml);
+                const titleChanged = updateTitle && excelRow.title && cleanText(excelRow.title) !== cleanText(title);
+                if (!htmlChanged && !titleChanged) {
+                  c.unchanged++;
+                  folder.articleCount++;
+                  uploadState.doneKeys.add(artKey);
+                  setTreeArticleStatus(folder, altId || title, title, 'skipped');
+                  addUploadLog('⏭️', `Unchanged (API): ${label}`, '#6b7280');
+                  continue;
+                }
+              }
+              needsUiCount++;
+            }
+            updateUploadStatsUI();
+            renderLiveTree(false);
+            if (!state.stopRequested && needsUiCount === 0) return;
+          } catch (_) {}
+        }
+
         await selectFolderAndWait(folder);
 
         // If Excel expects articles in this folder but the list looks momentarily empty, wait & retry once
@@ -6616,6 +6755,10 @@ renderList();
       setImportStatus('🛑 SAFETY STOP: Publish is disabled while Test Mode is checked.', 'error');
       return;
     }
+    if (postMode === 'publish' && /\bZzz Archive\b/i.test(destPath)) {
+      setImportStatus('🛑 SAFETY STOP: Publishing inside Zzz Archive is permanently disabled. Switch to "Save & Check-In".', 'error');
+      return;
+    }
     if (testMode && (/\bAll Products\b/i.test(destPath) || !/\bZzz Archive\b/i.test(destPath))) {
       setImportStatus(`🛑 SAFETY STOP: Test Mode is ON — destination "${destPath}" must be inside Zzz Archive (writes to All Products are blocked).`, 'error');
       return;
@@ -7830,6 +7973,11 @@ renderList();
     const postMode = ui.medMode.value;
     const rootPath = rootTr ? (computeFolderPath(rootTr) || getFolderInfo(rootTr).name) : '';
 
+    if (postMode === 'publish' && /\bZzz Archive\b/i.test(rootPath)) {
+      setMediaStatus('🛑 SAFETY STOP: Publishing inside Zzz Archive is permanently disabled. Switch to "Save & Check-In".', 'error');
+      return;
+    }
+
     if (!canResume) {
       mediaState.stoppedMidRun = false;
       mediaState.startedAt = Date.now();
@@ -7885,6 +8033,8 @@ renderList();
       if (!canResume) state.stats.foldersDone = 0;
       renderLiveTree(true);
 
+      const medApiReady = await probeEgainApi(folders[0] && folders[0].folderId, rootTr);
+
       for (let fIdx = canResume ? mediaState.resumeIndex : 0; fIdx < folders.length; fIdx++) {
         if (state.stopRequested) { mediaState.resumeIndex = fIdx; break; }
         await waitWhilePaused();
@@ -7895,6 +8045,58 @@ renderList();
         renderLiveTree(true);
         setTabProgress('media', Math.round((fIdx / Math.max(1, folders.length)) * 100));
         setMediaStatus(`Folder ${fIdx + 1}/${folders.length}: ${folder.name}`, 'info');
+
+        // REST API pre-filter: check live article HTML via API in ~150ms and skip already-linked articles without UI clicks!
+        if (medApiReady && folder.folderId) {
+          try {
+            const apiArts = await apiListArticlesInFolder(folder.folderId);
+            folder.articleTotal = apiArts.length;
+            folder.treeArticles = apiArts.map((a) => {
+              const v0 = a.versions && Array.isArray(a.versions.version) ? a.versions.version[0] : {};
+              const altId = extractAltIdFromApiArticle(a);
+              const title = cleanText((v0 && v0.name) || a.name || altId || 'Untitled');
+              return { key: altId || title, title, status: 'pending' };
+            });
+            let needsUiCount = 0;
+            for (const a of apiArts) {
+              if (state.stopRequested) break;
+              const v0 = a.versions && Array.isArray(a.versions.version) ? a.versions.version[0] : {};
+              const numericId = String(a.id || '');
+              const altId = extractAltIdFromApiArticle(a);
+              const title = cleanText((v0 && v0.name) || a.name || altId || 'Untitled');
+              const artKey = altId || `${folder.folderId}::${title}`;
+              const label = altId ? `${altId} — ${title}` : title;
+              if (mediaState.doneKeys.has(artKey)) continue;
+              const detailData = await egainApiGet(`/system/ws/v20/internal/kb/article/${encodeURIComponent(numericId || altId)}/latest?$attribute=all&$lang=en-us&expandMacros=no`);
+              const dArt = Array.isArray(detailData.article) ? detailData.article[0] : (detailData.article || {});
+              const dVer = dArt && dArt.versions && Array.isArray(dArt.versions.version) ? dArt.versions.version[0] : {};
+              const liveHtml = String((dVer && dVer.content) || '').trim();
+              const res = rewriteHtmlWithMediaMap(liveHtml, mediaState.map, { linkImgs, linkFiles, skipLinked });
+              if (!res.changed) {
+                if (res.missingFiles.length) c.missing += res.missingFiles.length;
+                mediaState.doneKeys.add(artKey);
+                folder.articleCount++;
+                setTreeArticleStatus(folder, altId || title, title, res.missingFiles.length ? 'error' : 'skipped');
+                if (res.missingFiles.length) {
+                  addMediaLog('⚠️', `Missing in Media Server (${res.missingFiles.join(', ')}): ${label}`, '#b45309');
+                } else {
+                  addMediaLog('⏭️', `No unlinked media (API): ${label}`, '#6b7280');
+                }
+              } else {
+                needsUiCount++;
+              }
+            }
+            updateMediaStatsUI();
+            if (!state.stopRequested && needsUiCount === 0) {
+              folder.status = 'done';
+              folder.currentArticle = '';
+              state.stats.foldersDone = fIdx + 1;
+              mediaState.resumeIndex = fIdx + 1;
+              renderLiveTree(false);
+              continue;
+            }
+          } catch (_) {}
+        }
 
         await selectFolderAndWait(folder);
         if (isArticleListEmpty()) {
