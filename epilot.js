@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '6.3.7';
+  const VERSION = '6.3.8';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -7639,11 +7639,31 @@ renderList();
     if (!url) return { ok: false, reason: 'Empty href' };
     const cacheKey = 'lnk:' + url;
     if (reviewState.mediaCache.has(cacheKey)) return reviewState.mediaCache.get(cacheKey);
-    try {
+    const isSameOrigin = url.startsWith(location.origin) || url.startsWith('/');
+    const isMediaServer = /egain\.services\/media-server\//i.test(url);
+    const headers = {};
+    if (isMediaServer && mediaState && mediaState.auth && mediaState.auth.token) {
+      headers.Authorization = `Bearer ${mediaState.auth.token}`;
+    }
+    const tryFetch = async (method) => {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 5500);
-      const resp = await fetch(url, { method: 'HEAD', credentials: 'include', signal: ctrl.signal });
-      clearTimeout(timer);
+      try {
+        return await fetch(url, {
+          method,
+          credentials: isSameOrigin ? 'include' : 'omit',
+          headers,
+          signal: ctrl.signal,
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+    try {
+      let resp = await tryFetch('HEAD');
+      if (resp.status === 405 || resp.status === 501) {
+        resp = await tryFetch('GET');
+      }
       let res;
       if (resp.ok || (resp.status >= 200 && resp.status < 400)) {
         res = { ok: true, status: resp.status };
@@ -7782,9 +7802,11 @@ renderList();
         badAltSrcs.push(src || '(missing src)');
       }
 
-      if (!src || /^file:/i.test(src) || /^data:/i.test(src) || !/^https?:\/\//i.test(src)) {
+      const isMediaServerUrl = /egain\.services\/media-server\//i.test(src);
+      if (!src || /^file:/i.test(src) || /^data:/i.test(src) || !/^https?:\/\//i.test(src) || !isMediaServerUrl) {
         unlinkedImgSrcs.push(src || '(empty src)');
-      } else {
+      }
+      if (/^https?:\/\//i.test(src)) {
         liveCheckImgUrls.add(src);
       }
 
@@ -7834,16 +7856,18 @@ renderList();
       pushFinding('Media placement', 'Image triggers', `${styledTriggers.length} ref-modal trigger(s) wrapped in or containing emphasis/bold tags. Example: ${cleanText(styledTriggers[0].textContent).slice(0, 80)}`, 'Leave ref-modal trigger text un-emphasized; remove <em>, <strong>, <b>, or <i> from linked triggers.');
     }
 
-    // 10. Links: PDFs, DWGs, internal #anchors, cross-article links, Markdown-in-HTML
+    // 10. Links: PDFs, DWGs, Media Server assets, internal #anchors, cross-article links, Markdown-in-HTML
     const links = Array.from(body.querySelectorAll('a'));
     const unlinkedMediaHrefs = [];
     const missingPdfClass = [];
     const missingDwgClass = [];
     const brokenAnchors = [];
     const unlinkedArticleHrefs = [];
+    const badArticleLinks = [];
     const emptyHrefs = [];
     const styledLinks = [];
     const liveCheckPdfUrls = new Set();
+    const liveCheckArticleUrls = new Set();
 
     for (const a of links) {
       const href = (a.getAttribute('href') || '').trim();
@@ -7870,22 +7894,35 @@ renderList();
       if (/^mailto:|^tel:/i.test(href)) continue;
 
       const isHttp = /^https?:\/\//i.test(href);
-      const isPdfOrDwg = /\.(pdf|dwg|dxf|docx?|xlsx?)(\?|#|$)/i.test(href);
+      const isMediaServerHref = /egain\.services\/media-server\//i.test(href);
+      const isMediaServerPdf = isMediaServerHref && /mimeType=application(%2F|\/)pdf/i.test(href);
+      const isMediaServerDwg = isMediaServerHref && (/mimeType=application(%2F|\/)(acad|dxf|dwg)/i.test(href) || /\.(dwg|dxf)(\?|#|$)/i.test(href));
+      const isPdfOrDwgExt = /\.(pdf|dwg|dxf|docx?|xlsx?)(\?|#|$)/i.test(href);
+      const isMediaFileLink = isPdfOrDwgExt || isMediaServerHref;
       const isHtmLink = /\.html?(\?|#|$)/i.test(href);
-      const looksSchematic = /\.(dwg|dxf)(\?|#|$)/i.test(href) || /schematic|wiring\s+diagram|drawing|dwg/i.test(txt + ' ' + href);
+      const looksSchematic = isMediaServerDwg || /\.(dwg|dxf)(\?|#|$)/i.test(href) || /schematic|wiring\s+diagram|drawing|dwg/i.test(txt + ' ' + href);
+      const isPdfLink = isMediaServerPdf || /\.pdf(\?|#|$)/i.test(href);
+      const isEgainArticleHref = /\/article\//i.test(href) || Boolean(a.getAttribute('data-egain-article-id')) || (isHttp && href.toLowerCase().includes(location.hostname.toLowerCase()));
 
-      if (isPdfOrDwg) {
-        if (!isHttp) {
+      if (isMediaFileLink) {
+        if (!isMediaServerHref) {
           unlinkedMediaHrefs.push(`"${txt.slice(0, 50)}" -> ${href}`);
-        } else {
+        }
+        if (isHttp) {
           liveCheckPdfUrls.add(href);
         }
-        if (/\.pdf(\?|#|$)/i.test(href) || /\.dwg(\?|#|$)/i.test(href)) {
+        if (isPdfLink || looksSchematic) {
           if (looksSchematic && !/\bdwg\b/.test(cls)) {
-            missingDwgClass.push(`"${txt.slice(0, 50)}" (${href.split('/').pop()})`);
-          } else if (!looksSchematic && /\.pdf(\?|#|$)/i.test(href) && !/\bpdf\b/.test(cls)) {
-            missingPdfClass.push(`"${txt.slice(0, 50)}" (${href.split('/').pop()})`);
+            missingDwgClass.push(`"${txt.slice(0, 50)}" (${href.split('/').pop().slice(0, 40)})`);
+          } else if (!looksSchematic && isPdfLink && !/\bpdf\b/.test(cls)) {
+            missingPdfClass.push(`"${txt.slice(0, 50)}" (${href.split('/').pop().slice(0, 40)})`);
           }
+        }
+      } else if (isEgainArticleHref) {
+        if (/\/article\/(undefined|null|0|nan)?(\?|#|$)/i.test(href)) {
+          badArticleLinks.push(`"${txt.slice(0, 50)}" -> ${href}`);
+        } else if (isHttp || href.startsWith('/')) {
+          liveCheckArticleUrls.add(href);
         }
       } else if (isHtmLink && !isHttp) {
         unlinkedArticleHrefs.push(`"${txt.slice(0, 50)}" -> ${href}`);
@@ -7895,7 +7932,7 @@ renderList();
     }
 
     if (unlinkedMediaHrefs.length) {
-      pushFinding('Media linking', 'Linked PDF/DWG', `${unlinkedMediaHrefs.length} file link(s) use relative/local paths instead of Media Server URLs: ${unlinkedMediaHrefs.slice(0, 3).join('; ')}`, 'Upload the PDF/DWG file(s) to eGain Media Server and update href to the Media Server URL.', true);
+      pushFinding('Media linking', 'Linked PDF/DWG', `${unlinkedMediaHrefs.length} file link(s) are not linked to eGain Media Server: ${unlinkedMediaHrefs.slice(0, 3).join('; ')}`, 'Upload the PDF/DWG file(s) to eGain Media Server and update href to the Media Server URL.', true);
     }
     if (missingPdfClass.length) {
       pushFinding('Media linking', 'PDF link class', `${missingPdfClass.length} PDF link(s) missing class="pdf": ${missingPdfClass.slice(0, 3).join('; ')}`, 'Add class="pdf" to non-drawing PDF document links while preserving the exact media URL.', true);
@@ -7908,6 +7945,9 @@ renderList();
     }
     if (unlinkedArticleHrefs.length) {
       pushFinding('Article linking', 'Article link', `${unlinkedArticleHrefs.length} unlinked local/relative article href(s): ${unlinkedArticleHrefs.slice(0, 3).join('; ')}`, 'Replace local/relative .htm links with valid eGain article links.', true);
+    }
+    if (badArticleLinks.length) {
+      pushFinding('Article linking', 'Broken article link', `${badArticleLinks.length} malformed eGain article link(s): ${badArticleLinks.slice(0, 3).join('; ')}`, 'Re-link each broken article link to its valid target eGain article.', true);
     }
     if (emptyHrefs.length) {
       pushFinding('Article linking', 'Empty or placeholder link', `${emptyHrefs.length} link(s) have empty or placeholder href: ${emptyHrefs.slice(0, 3).join('; ')}`, 'Link each anchor to its valid eGain article or media target, or remove unused anchor tags.', true);
@@ -7927,6 +7967,17 @@ renderList();
       }
       if (brokenPdfs.length) {
         pushFinding('Media linking', 'Broken PDF/file link', `${brokenPdfs.length} linked file(s) returned 404/410: ${brokenPdfs.slice(0, 2).join('; ')}`, 'Verify the file exists on eGain Media Server and update the link to the valid Media Server URL.', true);
+      }
+    }
+
+    if (testMedia && liveCheckArticleUrls.size > 0) {
+      const brokenArticles = [];
+      for (const url of liveCheckArticleUrls) {
+        const res = await testMediaLinkUrl(url);
+        if (res.ok === false) brokenArticles.push(`${url} (${res.reason})`);
+      }
+      if (brokenArticles.length) {
+        pushFinding('Article linking', 'Broken article link', `${brokenArticles.length} linked eGain article(s) returned 404/410: ${brokenArticles.slice(0, 2).join('; ')}`, 'Verify the target article exists in eGain and re-link to the correct article.', true);
       }
     }
 
