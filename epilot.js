@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.1.3';
+  const VERSION = '7.1.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3321,13 +3321,6 @@ renderList();
           <button id="egs-pause" disabled class="egs-btn egs-btn-warn" style="opacity:0.45;">Pause</button>
           <button id="egs-stop" disabled class="egs-btn egs-btn-danger" style="opacity:0.45;">Stop</button>
         </div>
-
-        <details class="egs-opt-drawer">
-          <summary>Options</summary>
-          <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">
-            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:11.5px;color:#1e293b;"><input id="egs-rev-test-media" type="checkbox" checked /><span>Live-test media URLs (verify images &amp; links load)</span></label>
-          </div>
-        </details>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center;">
           <div class="egs-card" style="padding:5px 4px;">
