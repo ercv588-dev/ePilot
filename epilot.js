@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '6.3.11';
+  const VERSION = '6.3.12';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1672,7 +1672,7 @@
                     reviewState.counts.comments += rev.findings.length;
                     reviewState.counts.linkIssues += linkCount;
                     const tag = linkCount > 0 ? `${rev.findings.length} comment(s), ${linkCount} link issue(s)` : `${rev.findings.length} comment(s)`;
-                    addReviewLog(linkCount > 0 ? '🔗' : '⚠️', `${record.articleId || ''} ${record.title} — ${tag}`, linkCount > 0 ? '#be123c' : '#b45309');
+                    addReviewLog(linkCount > 0 ? '🔗' : '💬', `${record.articleId || ''} ${record.title} — ${tag}`, linkCount > 0 ? '#be123c' : '#1e40af');
                   }
                 } catch (_) {}
                 const frac = (fIdx + (rIdx + 1) / Math.max(1, pageTargets.length)) / Math.max(1, folders.length);
