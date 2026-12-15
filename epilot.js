@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '6.3.2';
+  const VERSION = '6.3.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4779,6 +4779,21 @@ renderList();
   ui.btnJson.addEventListener('click', exportJSON);
   ui.btnMd.addEventListener('click', copyMarkdownSummary);
   ui.tabSelect.addEventListener('change', () => switchTab(ui.tabSelect.value));
+  let tabWheelAt = 0;
+  ui.tabSelect.addEventListener('wheel', (e) => {
+    if (!e.deltaY) return;
+    e.preventDefault();
+    const now = Date.now();
+    if (now - tabWheelAt < 80) return;
+    tabWheelAt = now;
+    const opts = ui.tabSelect.options;
+    const dir = e.deltaY > 0 ? 1 : -1;
+    const nextIdx = Math.max(0, Math.min(opts.length - 1, ui.tabSelect.selectedIndex + dir));
+    if (nextIdx !== ui.tabSelect.selectedIndex || currentTab === 'tree') {
+      ui.tabSelect.selectedIndex = nextIdx;
+      switchTab(opts[nextIdx].value);
+    }
+  }, { passive: false });
   ui.tabTree.addEventListener('click', () => switchTab(currentTab === 'tree' ? lastToolTab : 'tree'));
   ui.upPick.addEventListener('click', () => ui.upFile.click());
   ui.upFile.addEventListener('change', async (e) => {
