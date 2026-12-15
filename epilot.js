@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.0.1';
+  const VERSION = '7.0.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1351,33 +1351,51 @@
     return s;
   }
 
-  function getEgainApiHeaders() {
+  let activeApiAuthMode = 'auto';
+  function getEgainApiHeaders(mode = activeApiAuthMode) {
     const h = { Accept: 'application/json', 'x-egain-error-message': 'yes' };
-    // 1. Start with exact headers captured live from eGain's own /system/ws/v20/ requests
-    for (const [k, v] of Object.entries(capturedEgainApiHeaders)) {
-      if (v != null && v !== '') h[k] = v;
+    if (mode === 'captured' || mode === 'auto') {
+      for (const [k, v] of Object.entries(capturedEgainApiHeaders)) {
+        if (v != null && v !== '') h[k] = v;
+      }
+      if (Object.keys(capturedEgainApiHeaders).length > 0 && mode === 'captured') return h;
     }
-    // 2. Fallback to sessionStorage keys if not yet captured
     try {
-      const hasSess = Object.keys(h).some((k) => k.toLowerCase() === 'x-egain-session');
-      const hasXsrf = Object.keys(h).some((k) => k.toLowerCase() === 'x-xsrf-token');
-      const hasAuth = Object.keys(h).some((k) => k.toLowerCase() === 'authorization');
       const sessTok = unquoteSessionVal(sessionStorage.getItem('session-sessionToken'));
       const xsrfTok = unquoteSessionVal(sessionStorage.getItem('session-xsrfToken'));
       const accTok = unquoteSessionVal(sessionStorage.getItem('accessToken'));
+      if (mode === 'cookies') {
+        if (xsrfTok) h['X-XSRF-TOKEN'] = xsrfTok;
+        return h;
+      }
+      if (mode === 'bearer') {
+        if (accTok) h['Authorization'] = `Bearer ${accTok}`;
+        if (sessTok) h['X-egain-session'] = sessTok;
+        if (xsrfTok) h['X-XSRF-TOKEN'] = xsrfTok;
+        return h;
+      }
+      if (mode === 'session') {
+        if (sessTok) h['X-egain-session'] = sessTok;
+        if (xsrfTok) h['X-XSRF-TOKEN'] = xsrfTok;
+        return h;
+      }
+      // auto mode: fill any missing standard headers
+      const hasSess = Object.keys(h).some((k) => k.toLowerCase() === 'x-egain-session');
+      const hasXsrf = Object.keys(h).some((k) => k.toLowerCase() === 'x-xsrf-token');
+      const hasAuth = Object.keys(h).some((k) => k.toLowerCase() === 'authorization');
       if (!hasSess && sessTok) h['X-egain-session'] = sessTok;
       if (!hasXsrf && xsrfTok) h['X-XSRF-TOKEN'] = xsrfTok;
-      if (!hasAuth && !hasSess && accTok) h['X-egain-session'] = accTok;
+      if (!hasAuth && accTok) h['Authorization'] = `Bearer ${accTok}`;
     } catch (_) {}
     return h;
   }
 
-  async function egainApiGet(path) {
+  async function egainApiGet(path, mode = activeApiAuthMode) {
     const url = path.startsWith('http') ? path : `${location.origin}${path}`;
     const resp = await fetch(url, {
       method: 'GET',
       credentials: 'include',
-      headers: getEgainApiHeaders(),
+      headers: getEgainApiHeaders(mode),
     });
     if (resp.status === 204) return {};
     if (!resp.ok) throw new Error(`eGain API ${resp.status}: ${resp.statusText}`);
@@ -1554,24 +1572,32 @@
       let apiProbeErr = '';
       const tryProbe = async () => {
         if (!rootFolderId) return false;
-        try {
-          await egainApiGet(`/system/ws/v20/internal/kb/folder/${encodeURIComponent(rootFolderId)}`);
-          return true;
-        } catch (err) {
-          apiProbeErr = err && err.message ? err.message : String(err);
-          return false;
+        const modes = Object.keys(capturedEgainApiHeaders).length > 0
+          ? ['captured', 'session', 'bearer', 'cookies']
+          : ['session', 'bearer', 'cookies'];
+        for (const m of modes) {
+          try {
+            await egainApiGet(`/system/ws/v20/internal/kb/folder/${encodeURIComponent(rootFolderId)}`, m);
+            activeApiAuthMode = m;
+            return true;
+          } catch (err) {
+            apiProbeErr = `${m}: ${err && err.message ? err.message : String(err)}`;
+          }
         }
+        return false;
       };
 
       useApiMode = await tryProbe();
-      // If first probe failed (e.g. eGain hadn't fired an XHR since ePilot loaded), trigger 1 folder click so our passive hook captures eGain's exact live headers!
-      if (!useApiMode && rootTr) {
+      // If all modes failed and no live headers captured yet, click the Folders Refresh button so eGain fires a /system/ws/v20/ request we can capture!
+      if (!useApiMode && Object.keys(capturedEgainApiHeaders).length === 0) {
         try {
-          const clickTarget = rootTr.querySelector('.listViewForTree .common-ellipses') || rootTr.querySelector('td.listViewForTreeContainer') || rootTr;
-          clickTarget.click();
-          await waitFor(() => Object.keys(capturedEgainApiHeaders).length > 0, 2500, 60);
-          if (!rootFolderId) rootFolderId = parseFolderIdFromUrl() || '';
-          useApiMode = await tryProbe();
+          const refBtn = document.querySelector('[data-testid*="refresh-folder" i], [title="Refresh"], button[aria-label="Refresh"]');
+          if (refBtn && isElVisible(refBtn) && !panel.contains(refBtn)) {
+            refBtn.click();
+            await waitFor(() => Object.keys(capturedEgainApiHeaders).length > 0, 2500, 60);
+            if (!rootFolderId) rootFolderId = parseFolderIdFromUrl() || '';
+            useApiMode = await tryProbe();
+          }
         } catch (_) {}
       }
       if (!useApiMode && apiProbeErr) {
@@ -2082,8 +2108,8 @@
                   }
                 }
 
-                // Deduplicate so the same article is never written twice
-                const dedupeKey = detail.numericId || rowMeta.articleId || `${resolvedFolder.folderId}::${rowMeta.title}`;
+                // Deduplicate using authoritative row alternateId first so a slow URL transition can never falsely drop an article
+                const dedupeKey = rowMeta.articleId || detail.numericId || `${resolvedFolder.folderId}::${rowMeta.title}`;
                 if (seenArticleKeys.has(dedupeKey)) {
                   continue;
                 }
