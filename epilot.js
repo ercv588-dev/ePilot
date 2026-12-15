@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '6.3.10';
+  const VERSION = '6.3.11';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4675,7 +4675,21 @@ renderList();
     }
   }
 
+  let treeUserScrolled = false;
+  let treeProgrammaticScroll = false;
+  let treeHovered = false;
+  ui.treeList.addEventListener('mouseenter', () => { treeHovered = true; });
+  ui.treeList.addEventListener('mouseleave', () => { treeHovered = false; });
+  ui.treeList.addEventListener('wheel', () => { treeUserScrolled = true; }, { passive: true });
+  ui.treeList.addEventListener('touchstart', () => { treeUserScrolled = true; }, { passive: true });
+  ui.treeList.addEventListener('pointerdown', () => { treeUserScrolled = true; }, { passive: true });
+  ui.treeList.addEventListener('scroll', () => {
+    if (!treeProgrammaticScroll) treeUserScrolled = true;
+  }, { passive: true });
+
   function renderLiveTree(autoScroll = false) {
+    const prevScrollTop = ui.treeList.scrollTop;
+    if (!state.running && state.folders.length === 0) treeUserScrolled = false;
     let doneArtCount = 0;
     let totalArtCount = 0;
     for (const f of state.folders) {
@@ -4751,7 +4765,9 @@ renderList();
       });
     });
 
-    if (autoScroll && ui.paneTree.style.display !== 'none') {
+    treeProgrammaticScroll = true;
+    ui.treeList.scrollTop = prevScrollTop;
+    if (autoScroll && state.running && !treeUserScrolled && !treeHovered && ui.paneTree.style.display !== 'none') {
       const activeArt = ui.treeList.querySelector('#egs-tr-art-active');
       if (activeArt) {
         activeArt.scrollIntoView({ block: 'nearest' });
@@ -4763,6 +4779,7 @@ renderList();
         }
       }
     }
+    setTimeout(() => { treeProgrammaticScroll = false; }, 0);
   }
 
   function computeScanAccuracy() {
