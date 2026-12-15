@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '5.6.1';
+  const VERSION = '5.6.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -5840,7 +5840,7 @@ renderList();
     if (hasLocalMedia && (!mediaState.auth || !mediaState.auth.token)) {
       pendingAutoImportAfterConnect = true;
       setImportStatus(`Opening Media Server to connect for "${importState.mediaRootName}" — click your ePilot bookmarklet once there and Import will start automatically!`, 'warn');
-      window.open(`${MEDIA_SERVER_LANDING_URL}#epilot-autoconnect`, 'epilot_media_server');
+      window.open(`${MEDIA_SERVER_LANDING_URL}#epilot-autoconnect`, '_blank');
       return;
     }
 
@@ -7022,7 +7022,7 @@ renderList();
     if (!hasMapForFolder && (!mediaState.auth || !mediaState.auth.token)) {
       pendingAutoLinkAfterConnect = true;
       setMediaStatus('Opening Media Server — click your ePilot bookmarklet once there and linking will start automatically!', 'warn');
-      window.open(`${MEDIA_SERVER_LANDING_URL}#epilot-autoconnect`, 'epilot_media_server');
+      window.open(`${MEDIA_SERVER_LANDING_URL}#epilot-autoconnect`, '_blank');
       return;
     }
     const needFetch = Boolean(folderQuery && (!mediaState.map || cleanText(mediaState.map.folderName).toLowerCase() !== folderQuery.toLowerCase()));
@@ -7311,7 +7311,7 @@ renderList();
 
   ui.tabMedia.addEventListener('click', () => { switchTab('media'); updateMediaButtons(); });
   ui.medOpen.addEventListener('click', () => {
-    window.open(MEDIA_SERVER_LANDING_URL, 'epilot_media_server');
+    window.open(MEDIA_SERVER_LANDING_URL, '_blank');
   });
   const handleAutoConnectSuccess = () => {
     if (pendingAutoImportAfterConnect && !state.running && importState.items.length > 0) {
