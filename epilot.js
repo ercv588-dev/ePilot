@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.2.2';
+  const VERSION = '7.2.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1392,18 +1392,34 @@
 
   async function egainApiGet(path, mode = activeApiAuthMode) {
     const url = path.startsWith('http') ? path : `${location.origin}${path}`;
-    const resp = await fetch(url, {
-      method: 'GET',
-      credentials: 'include',
-      headers: getEgainApiHeaders(mode),
-    });
-    if (resp.status === 204) return {};
-    if (!resp.ok) {
-      let detail = '';
-      try { detail = (await resp.text()).slice(0, 140); } catch (_) {}
-      throw new Error(`eGain API ${resp.status}: ${detail || resp.statusText}`);
+    const retryStatuses = new Set([429, 502, 503, 504]);
+    let lastErr = null;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      if (state.stopRequested) throw new Error('Stopped by user');
+      try {
+        const resp = await fetch(url, {
+          method: 'GET',
+          credentials: 'include',
+          headers: getEgainApiHeaders(mode),
+        });
+        if (resp.status === 204) return {};
+        if (resp.ok) return await resp.json();
+        let detail = '';
+        try {
+          const raw = await resp.text();
+          detail = raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+        } catch (_) {}
+        lastErr = new Error(`eGain API ${resp.status}: ${detail || resp.statusText}`);
+        if (!retryStatuses.has(resp.status) || attempt === 3) throw lastErr;
+      } catch (err) {
+        if (err === lastErr) throw err;
+        lastErr = err;
+        if (attempt === 3 || state.stopRequested) throw err;
+      }
+      // Exponential backoff on transient 502/503/504/429 gateway hiccups (1s -> 2s -> 4s)
+      await sleep(1000 * Math.pow(2, attempt));
     }
-    return await resp.json();
+    throw lastErr || new Error('eGain API request failed');
   }
 
   async function apiListChildFolders(parentFolderId) {
@@ -1441,6 +1457,7 @@
         currentArticle: '',
       });
       setStatus(`Mapping folders via API... (${collected.length} found)`);
+      if (collected.length % 10 === 0) await sleep(50);
       for (const ch of children) {
         if (state.stopRequested) return;
         const chName = cleanText(ch.name || '');
