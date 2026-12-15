@@ -1,6 +1,6 @@
 # 🧭 ePilot (eGain Knowledge Hub Scanner & Suite)
 
-A zero-install, cross-browser bookmarklet suite (**v6.0**) for **eGain AI Knowledge Hub** (`vertiv.egain.cloud`). Features an 8-tab **2×4** **Soft-Slate Dark Mode** UI (`Roadmap`, `Develop`, `Import`, `Media`, `Actions`, `Update`, `Scan`, `Tree`) with **Auto-Updating Bookmarklet + 1-click `↻` Update Check**, **TKO Roadmap Audit & Builder** (`/create-tko-roadmap`), **eGain Content Audit & Safe Auto-Fix** (`/develop-egain-content`), **Bulk Import & Media Server Upload/Linking**, **Bulk Actions**, **Update from Excel**, and **Recursive Folder/Article Scanning**.
+A zero-install, cross-browser bookmarklet suite (**v6.1**) for **eGain AI Knowledge Hub** (`vertiv.egain.cloud`). Features a 7-tab **Soft-Slate Dark Mode** UI (`Import`, `Media`, `Actions`, `Update`, `Review`, `Scan`, `Tree`) with **Auto-Updating Bookmarklet + 1-click `↻` Update Check**, **Automated Folder & Article Peer Review** (`/develop-egain-content` + media & article link verification with per-article CSV ZIP export to Downloads), **Bulk Import & Media Server Upload/Linking**, **Bulk Actions**, **Update from Excel**, and **Recursive Folder/Article Scanning**.
 
 Works on **Chrome, Edge, Firefox, and Safari** across both **macOS and Windows** (no Python, Node, or admin privileges required).
 
@@ -32,13 +32,10 @@ Works on **Chrome, Edge, Firefox, and Safari** across both **macOS and Windows**
    - **Full JSON** — Lossless folder hierarchy + full article records + raw HTML.
    - **Copy Markdown** — Copies a clean Markdown summary table to your clipboard.
 
-### Roadmap (`Roadmap` Tab — `/create-tko-roadmap`)
-1. **Audit Roadmap (`.xlsx`)**: Upload any TKO Roadmap workbook to run automated structural, header, formula, filename, hierarchy, Fibonacci Story Points / Touch Time, duplicate source-section ownership, and completeness checks, with live stats and CSV findings export.
-2. **Create Roadmap (`.xlsx`)**: Enter required **Document ID** and **Assigned To** metadata, paste an outline (or click **From Scan** to pull from your latest eGain scan), and generate a compliant multi-sheet TKO Roadmap workbook with live Excel formulas, Fibonacci estimates, and hierarchy-based `.htm` filenames.
-
-### Develop (`Develop` Tab — `/develop-egain-content`)
-1. **Live Article Audit & Safe Auto-Fix**: Audit the currently open eGain article against `/develop-egain-content` rules (wrapper `custom-article-div`, heading hierarchy, `ref-modal` image links, approved lowercase PNG naming skipping `i/j/l/o`, PDF/DWG link classes, clean markup) and apply **Safe Auto-Fix** without touching existing eGain Media Server URLs.
-2. **Batch Folder / `.zip` Audit**: Audit an entire local folder of `.htm` articles or a `.zip` package offline with per-article pass/warn/fail findings and CSV export.
+### Review (`Review` Tab — `/develop-egain-content` + Media/Article Link Check)
+1. Select any folder in eGain and switch to the **Review** tab.
+2. Click **Start Review** to recursively audit every subfolder and article against `/develop-egain-content` & SGO rules (wrapper, `<h1>`, `<p>` vs `<div>`, sequential `.section` IDs, notices, single-item lists, Vertiv Manuals format, `alt` text, repeated images, `ref-modal`, PNG naming, units, procedures) **and** verify all media & article links (unlinked local paths, live image load checks, PDF/DWG `class="pdf"` / `class="dwg"`, internal `#anchor` targets, and cross-article links).
+3. Automatically packages `Article_Review_Register.csv` + one individual `<ArticleID>_<ArticleTitle>_Review.csv` per article into `<FolderName>_Article_Peer_Review.zip` and saves it directly to your **Downloads** folder.
 
 ### Bulk Actions (`Actions` Tab)
 1. Click any folder in eGain, open **🧭 ePilot**, and switch to the **Actions** tab.

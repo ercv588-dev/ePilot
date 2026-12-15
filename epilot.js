@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '6.0';
+  const VERSION = '6.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2570,115 +2570,64 @@ renderList();
         <div id="egs-selected" title="(Click a folder in eGain)" style="font-size:11.5px;color:#94a3b8;word-break:break-word;flex:1;min-width:0;line-height:1.35;">(Click a folder in eGain)</div>
       </div>
 
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px;background:#0e131c;padding:3px;border-radius:10px;border:1px solid rgba(148,163,184,0.12);">
-        <button id="egs-tab-roadmap" class="egs-tab" style="background:#273248;color:#f8fafc;box-shadow:0 1px 3px rgba(0,0,0,0.35),0 1px 0 rgba(255,255,255,0.08) inset;">Roadmap</button>
-        <button id="egs-tab-develop" class="egs-tab">Develop</button>
-        <button id="egs-tab-import" class="egs-tab">Import</button>
-        <button id="egs-tab-media" class="egs-tab">Media</button>
-        <button id="egs-tab-actions" class="egs-tab">Actions</button>
-        <button id="egs-tab-upload" class="egs-tab">Update</button>
-        <button id="egs-tab-overview" class="egs-tab">Scan</button>
-        <button id="egs-tab-tree" class="egs-tab">Tree</button>
+      <div style="display:flex;flex-direction:column;gap:3px;background:#0e131c;padding:3px;border-radius:10px;border:1px solid rgba(148,163,184,0.12);">
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px;">
+          <button id="egs-tab-import" class="egs-tab" style="background:#273248;color:#f8fafc;box-shadow:0 1px 3px rgba(0,0,0,0.35),0 1px 0 rgba(255,255,255,0.08) inset;">Import</button>
+          <button id="egs-tab-media" class="egs-tab">Media</button>
+          <button id="egs-tab-actions" class="egs-tab">Actions</button>
+          <button id="egs-tab-upload" class="egs-tab">Update</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:3px;">
+          <button id="egs-tab-review" class="egs-tab">Review</button>
+          <button id="egs-tab-overview" class="egs-tab">Scan</button>
+          <button id="egs-tab-tree" class="egs-tab">Tree</button>
+        </div>
       </div>
 
       <div style="background:#0e131c;height:3.5px;border-radius:999px;overflow:hidden;">
         <div id="egs-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#6366f1,#38bdf8);transition:width 0.25s ease;"></div>
       </div>
 
-      <div id="egs-pane-roadmap" style="display:flex;flex-direction:column;gap:7px;">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#0e131c;padding:3px;border-radius:8px;border:1px solid rgba(148,163,184,0.12);">
-          <button id="egs-rm-mode-review" class="egs-tab" style="background:#273248;color:#f8fafc;">Audit Roadmap</button>
-          <button id="egs-rm-mode-create" class="egs-tab">Create Roadmap</button>
+      <div id="egs-pane-review" style="display:none;flex-direction:column;gap:7px;">
+        <div style="display:flex;gap:5px;">
+          <button id="egs-rev-start" class="egs-btn egs-btn-primary" style="flex:1;">${SVG.eye}<span>Start Review</span></button>
+          <button id="egs-rev-reset" class="egs-btn egs-btn-soft" style="display:none;" title="Clear progress and start fresh">Reset</button>
+          <button id="egs-rev-pause" disabled class="egs-btn egs-btn-warn" style="opacity:0.45;">Pause</button>
+          <button id="egs-rev-stop" disabled class="egs-btn egs-btn-danger" style="opacity:0.45;">Stop</button>
         </div>
 
-        <div id="egs-rm-review-box" style="display:flex;flex-direction:column;gap:7px;">
-          <input type="file" id="egs-rm-file" accept=".xlsx" style="display:none;" />
-          <button id="egs-rm-pick" class="egs-btn egs-btn-primary" style="width:100%;">${SVG.file}<span>Choose TKO Roadmap (.xlsx) to Audit</span></button>
-          <div id="egs-rm-info" style="display:none;border-radius:9px;padding:7px 10px;font-size:11px;line-height:1.35;border:1px solid rgba(52,211,153,0.32);background:rgba(16,185,129,0.14);color:#6ee7b7;"></div>
-        </div>
-
-        <div id="egs-rm-create-box" style="display:none;flex-direction:column;gap:6px;">
-          <div class="egs-card" style="display:flex;flex-direction:column;gap:5px;font-size:11px;">
-            <div style="display:grid;grid-template-columns:1fr 78px;gap:5px;">
-              <input id="egs-rm-prod" type="text" placeholder="Product Name (e.g. SmartCabinet2-M)" style="background:#0e131c;color:#f8fafc;border:1px solid rgba(148,163,184,0.24);border-radius:7px;padding:6px 8px;font-size:11.5px;outline:none;" />
-              <input id="egs-rm-docid" type="text" maxlength="3" placeholder="Doc ID*" title="Mandatory 3-char Document ID (e.g. q99)" style="background:#0e131c;color:#f8fafc;border:1px solid rgba(148,163,184,0.24);border-radius:7px;padding:6px 8px;font-size:11.5px;outline:none;text-transform:lowercase;" />
-            </div>
-            <input id="egs-rm-assignee" type="text" placeholder="Assigned To* (required — e.g. Edwin Cunanan)" style="background:#0e131c;color:#f8fafc;border:1px solid rgba(148,163,184,0.24);border-radius:7px;padding:6px 8px;font-size:11.5px;outline:none;" />
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px;">
-              <span style="font-size:10px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;">Topics (indent 2 spaces/level · | Source | Pts)</span>
-              <button id="egs-rm-from-scan" class="egs-btn egs-btn-soft" style="padding:3px 7px;font-size:10px;" title="Populate from last Scan">From Scan</button>
-            </div>
-            <textarea id="egs-rm-outline" rows="6" placeholder="Product Information&#10;  Product Overview | User_Manual.pdf Sec 1.1 pp.1-3 | 2&#10;  Manuals&#10;    Vertiv Manuals | User_Manual.pdf (Full) | 1&#10;Safety | User_Manual.pdf Ch 1 pp.4-8 | 3" style="width:100%;background:#0e131c;color:#f1f5f9;border:1px solid rgba(148,163,184,0.24);border-radius:7px;padding:6px 8px;font-size:11px;font-family:ui-monospace,Consolas,monospace;resize:vertical;outline:none;line-height:1.4;"></textarea>
+        <details class="egs-opt-drawer">
+          <summary>Options</summary>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">
+            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:11.5px;color:#e2e8f0;"><input id="egs-rev-test-media" type="checkbox" checked /><span>Live-test media URLs (verify images &amp; links load)</span></label>
+            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:11.5px;color:#e2e8f0;"><input id="egs-rev-auto-zip" type="checkbox" checked /><span>Auto-download Review ZIP to Downloads when done</span></label>
           </div>
-          <button id="egs-rm-build" class="egs-btn egs-btn-emerald" style="width:100%;">${SVG.download}<span>Generate TKO Roadmap (.xlsx)</span></button>
-        </div>
+        </details>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center;">
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-r-topics" style="font-weight:700;font-size:13px;color:#f8fafc;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Topics</div>
+            <div id="egs-rv-done" style="font-weight:700;font-size:13px;color:#f8fafc;">0</div>
+            <div style="font-size:9.5px;color:#94a3b8;">Reviewed</div>
           </div>
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-r-pts" style="font-weight:700;font-size:13px;color:#a5b4fc;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Story Pts</div>
+            <div id="egs-rv-clean" style="font-weight:700;font-size:13px;color:#6ee7b7;">0</div>
+            <div style="font-size:9.5px;color:#94a3b8;">Clean</div>
           </div>
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-r-hrs" style="font-weight:700;font-size:13px;color:#7dd3fc;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Touch (h)</div>
+            <div id="egs-rv-issues" style="font-weight:700;font-size:13px;color:#fbbf24;">0</div>
+            <div style="font-size:9.5px;color:#94a3b8;">Comments</div>
           </div>
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-r-issues" style="font-weight:700;font-size:13px;color:#fda4af;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Findings</div>
+            <div id="egs-rv-links" style="font-weight:700;font-size:13px;color:#fda4af;">0</div>
+            <div style="font-size:9.5px;color:#94a3b8;">Link Issues</div>
           </div>
         </div>
 
-        <div id="egs-rm-status" style="font-size:11.5px;color:#cbd5e1;line-height:1.4;">Audit an existing Roadmap (.xlsx) against TKO quality gates, or scaffold a new one.</div>
-        <div id="egs-rm-log" style="max-height:165px;overflow-y:auto;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:7px;background:#0e131c;font-size:11px;display:flex;flex-direction:column;gap:4px;">
-          <div style="color:#64748b;text-align:center;padding:10px;">Roadmap audit findings will appear here.</div>
+        <div id="egs-rev-status" style="font-size:11.5px;color:#cbd5e1;line-height:1.4;">Select a folder in eGain and click <b>Start Review</b> to audit all subfolders &amp; articles against eGain/SGO + media/article linking rules, and save per-article CSVs in a ZIP.</div>
+        <div id="egs-rev-log" style="max-height:175px;overflow-y:auto;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:7px;background:#0e131c;font-size:11px;display:flex;flex-direction:column;gap:4px;">
+          <div style="color:#64748b;text-align:center;padding:10px;">Peer review results will appear here.</div>
         </div>
-        <button id="egs-rm-export" class="egs-btn egs-btn-soft" style="display:none;padding:6px 10px;font-size:11.5px;">${SVG.download}<span>Download Roadmap Audit (.csv)</span></button>
-      </div>
-
-      <div id="egs-pane-develop" style="display:none;flex-direction:column;gap:7px;">
-        <div style="display:flex;gap:5px;">
-          <button id="egs-dev-live" class="egs-btn egs-btn-primary" style="flex:1;">${SVG.eye}<span>Audit Open Article</span></button>
-          <button id="egs-dev-fix" class="egs-btn egs-btn-emerald" style="padding:7px 10px;" title="Apply safe eGain/SGO auto-fixes to open article (preserves all media URLs)">✨ Auto-Fix</button>
-        </div>
-
-        <input type="file" id="egs-dev-dir" webkitdirectory directory multiple style="display:none;" />
-        <input type="file" id="egs-dev-zip" accept=".zip" style="display:none;" />
-        <div style="display:flex;gap:5px;">
-          <button id="egs-dev-pick" class="egs-btn egs-btn-soft" style="flex:1;padding:6px 8px;font-size:11.5px;">${SVG.file}<span>Batch Audit Folder (.htm)</span></button>
-          <button id="egs-dev-zip-pick" class="egs-btn egs-btn-soft" style="padding:6px 9px;font-size:11.5px;" title="Batch audit .htm files inside a .zip archive">📦 .zip</button>
-        </div>
-
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center;">
-          <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-d-files" style="font-weight:700;font-size:13px;color:#f8fafc;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Checked</div>
-          </div>
-          <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-d-pass" style="font-weight:700;font-size:13px;color:#6ee7b7;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Passed</div>
-          </div>
-          <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-d-warn" style="font-weight:700;font-size:13px;color:#fbbf24;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Warnings</div>
-          </div>
-          <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-d-err" style="font-weight:700;font-size:13px;color:#fda4af;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Errors</div>
-          </div>
-        </div>
-
-        <div id="egs-dev-status" style="font-size:11.5px;color:#cbd5e1;line-height:1.4;">Audit the currently open eGain article or a local folder/.zip against eGain &amp; SGO standards.</div>
-        <div id="egs-dev-log" style="max-height:185px;overflow-y:auto;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:7px;background:#0e131c;font-size:11px;display:flex;flex-direction:column;gap:4px;">
-          <div style="color:#64748b;text-align:center;padding:10px;">Content audit results will appear here.</div>
-        </div>
-        <div style="display:flex;gap:5px;">
-          <button id="egs-dev-copy-html" class="egs-btn egs-btn-soft" style="display:none;flex:1;padding:6px 8px;font-size:11px;">Copy Clean HTML</button>
-          <button id="egs-dev-export" class="egs-btn egs-btn-soft" style="display:none;flex:1;padding:6px 8px;font-size:11px;">${SVG.download}<span>Audit CSV</span></button>
-        </div>
+        <button id="egs-rev-export-zip" class="egs-btn egs-btn-emerald" style="display:none;padding:7px 10px;font-size:11.5px;">${SVG.download}<span>Download Review ZIP (.zip)</span></button>
       </div>
 
       <div id="egs-pane-overview" style="display:none;flex-direction:column;gap:7px;">
@@ -2828,7 +2777,7 @@ renderList();
         <button id="egs-up-export-log" class="egs-btn egs-btn-soft" style="display:none;padding:6px 10px;font-size:11.5px;">${SVG.download}<span>Download Update Log (.csv)</span></button>
       </div>
 
-      <div id="egs-pane-import" style="display:none;flex-direction:column;gap:7px;">
+      <div id="egs-pane-import" style="display:flex;flex-direction:column;gap:7px;">
         <input type="file" id="egs-imp-dir" webkitdirectory directory multiple style="display:none;" />
         <input type="file" id="egs-imp-zip" accept=".zip" style="display:none;" />
         <div style="display:flex;gap:5px;">
@@ -3008,56 +2957,33 @@ renderList();
     btnHtml: panel.querySelector('#egs-exp-html'),
     btnJson: panel.querySelector('#egs-exp-json'),
     btnMd: panel.querySelector('#egs-exp-md'),
-    tabRoadmap: panel.querySelector('#egs-tab-roadmap'),
-    tabDevelop: panel.querySelector('#egs-tab-develop'),
+    tabReview: panel.querySelector('#egs-tab-review'),
     tabOverview: panel.querySelector('#egs-tab-overview'),
     tabTree: panel.querySelector('#egs-tab-tree'),
     tabActions: panel.querySelector('#egs-tab-actions'),
     tabUpload: panel.querySelector('#egs-tab-upload'),
     tabImport: panel.querySelector('#egs-tab-import'),
     tabMedia: panel.querySelector('#egs-tab-media'),
-    paneRoadmap: panel.querySelector('#egs-pane-roadmap'),
-    paneDevelop: panel.querySelector('#egs-pane-develop'),
+    paneReview: panel.querySelector('#egs-pane-review'),
     paneOverview: panel.querySelector('#egs-pane-overview'),
     paneTree: panel.querySelector('#egs-pane-tree'),
     paneActions: panel.querySelector('#egs-pane-actions'),
     paneUpload: panel.querySelector('#egs-pane-upload'),
     paneImport: panel.querySelector('#egs-pane-import'),
     paneMedia: panel.querySelector('#egs-pane-media'),
-    rmModeReview: panel.querySelector('#egs-rm-mode-review'),
-    rmModeCreate: panel.querySelector('#egs-rm-mode-create'),
-    rmReviewBox: panel.querySelector('#egs-rm-review-box'),
-    rmCreateBox: panel.querySelector('#egs-rm-create-box'),
-    rmFile: panel.querySelector('#egs-rm-file'),
-    rmPick: panel.querySelector('#egs-rm-pick'),
-    rmInfo: panel.querySelector('#egs-rm-info'),
-    rmProd: panel.querySelector('#egs-rm-prod'),
-    rmDocId: panel.querySelector('#egs-rm-docid'),
-    rmAssignee: panel.querySelector('#egs-rm-assignee'),
-    rmFromScan: panel.querySelector('#egs-rm-from-scan'),
-    rmOutline: panel.querySelector('#egs-rm-outline'),
-    rmBuild: panel.querySelector('#egs-rm-build'),
-    rTopics: panel.querySelector('#egs-r-topics'),
-    rPts: panel.querySelector('#egs-r-pts'),
-    rHrs: panel.querySelector('#egs-r-hrs'),
-    rIssues: panel.querySelector('#egs-r-issues'),
-    rmStatus: panel.querySelector('#egs-rm-status'),
-    rmLog: panel.querySelector('#egs-rm-log'),
-    rmExport: panel.querySelector('#egs-rm-export'),
-    devLive: panel.querySelector('#egs-dev-live'),
-    devFix: panel.querySelector('#egs-dev-fix'),
-    devDir: panel.querySelector('#egs-dev-dir'),
-    devZip: panel.querySelector('#egs-dev-zip'),
-    devPick: panel.querySelector('#egs-dev-pick'),
-    devZipPick: panel.querySelector('#egs-dev-zip-pick'),
-    dFiles: panel.querySelector('#egs-d-files'),
-    dPass: panel.querySelector('#egs-d-pass'),
-    dWarn: panel.querySelector('#egs-d-warn'),
-    dErr: panel.querySelector('#egs-d-err'),
-    devStatus: panel.querySelector('#egs-dev-status'),
-    devLog: panel.querySelector('#egs-dev-log'),
-    devCopyHtml: panel.querySelector('#egs-dev-copy-html'),
-    devExport: panel.querySelector('#egs-dev-export'),
+    revStart: panel.querySelector('#egs-rev-start'),
+    revReset: panel.querySelector('#egs-rev-reset'),
+    revPause: panel.querySelector('#egs-rev-pause'),
+    revStop: panel.querySelector('#egs-rev-stop'),
+    revTestMedia: panel.querySelector('#egs-rev-test-media'),
+    revAutoZip: panel.querySelector('#egs-rev-auto-zip'),
+    rvDone: panel.querySelector('#egs-rv-done'),
+    rvClean: panel.querySelector('#egs-rv-clean'),
+    rvIssues: panel.querySelector('#egs-rv-issues'),
+    rvLinks: panel.querySelector('#egs-rv-links'),
+    revStatus: panel.querySelector('#egs-rev-status'),
+    revLog: panel.querySelector('#egs-rev-log'),
+    revExportZip: panel.querySelector('#egs-rev-export-zip'),
     treeList: panel.querySelector('#egs-tree-list'),
     treeCount: panel.querySelector('#egs-tree-count'),
     actSubfolders: panel.querySelector('#egs-act-subfolders'),
@@ -3152,10 +3078,10 @@ renderList();
     medExportLog: panel.querySelector('#egs-med-export-log'),
   };
 
-  let currentTab = 'roadmap';
+  let currentTab = 'import';
   let activeRunTab = '';
   let activeRunStartedAt = 0;
-  const tabProgress = { roadmap: 0, develop: 0, overview: 0, actions: 0, upload: 0, import: 0, media: 0 };
+  const tabProgress = { import: 0, media: 0, actions: 0, upload: 0, review: 0, overview: 0 };
 
   function setTabProgress(tab, pct) {
     const clamped = Math.max(0, Math.min(100, Math.round(pct || 0)));
@@ -3167,12 +3093,11 @@ renderList();
 
   function renderTabRunIndicators() {
     const labels = [
-      ['roadmap', ui.tabRoadmap, 'Roadmap'],
-      ['develop', ui.tabDevelop, 'Develop'],
       ['import', ui.tabImport, 'Import'],
       ['media', ui.tabMedia, 'Media'],
       ['actions', ui.tabActions, 'Actions'],
       ['upload', ui.tabUpload, 'Update'],
+      ['review', ui.tabReview, 'Review'],
       ['overview', ui.tabOverview, 'Scan'],
     ];
     for (const [key, btn, base] of labels) {
@@ -3198,12 +3123,11 @@ renderList();
   function switchTab(name) {
     currentTab = name;
     const tabs = [
-      ['roadmap', ui.tabRoadmap, ui.paneRoadmap],
-      ['develop', ui.tabDevelop, ui.paneDevelop],
       ['import', ui.tabImport, ui.paneImport],
       ['media', ui.tabMedia, ui.paneMedia],
       ['actions', ui.tabActions, ui.paneActions],
       ['upload', ui.tabUpload, ui.paneUpload],
+      ['review', ui.tabReview, ui.paneReview],
       ['overview', ui.tabOverview, ui.paneOverview],
       ['tree', ui.tabTree, ui.paneTree],
     ];
@@ -7468,866 +7392,728 @@ renderList();
     setMediaStatus('Stopping after current article...', 'info');
   });
 
-  // ---------- Tab 1: TKO Roadmap (Audit + Create .xlsx) ----------
-  const FIB_POINTS = new Set([1, 2, 3, 5, 8, 13, 21]);
-  const roadmapState = {
-    mode: 'review',
-    fileName: '',
-    rows: [],
-    findings: [],
-    totals: { topics: 0, points: 0, hours: 0, findings: 0 },
+  // ---------- Review Tab (Peer Review All Subfolders & Articles -> Per-Article CSV ZIP) ----------
+  const reviewState = {
+    rootName: '',
+    rootPath: '',
+    folders: [],
+    resumeIndex: 0,
+    stoppedMidRun: false,
+    doneKeys: new Set(),
+    results: [],
+    counts: { reviewed: 0, clean: 0, comments: 0, linkIssues: 0 },
+    mediaCache: new Map(),
   };
 
-  function setRoadmapStatus(msg, tone = 'info') {
-    ui.rmStatus.textContent = msg;
+  function setReviewStatus(msg, tone = 'info') {
+    ui.revStatus.textContent = msg;
     if (tone === 'done') {
-      ui.rmStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(16,185,129,0.15);border:1px solid rgba(52,211,153,0.35);color:#6ee7b7;';
+      ui.revStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(16,185,129,0.15);border:1px solid rgba(52,211,153,0.35);color:#6ee7b7;';
     } else if (tone === 'warn') {
-      ui.rmStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(245,158,11,0.15);border:1px solid rgba(251,191,36,0.35);color:#fcd34d;';
+      ui.revStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(245,158,11,0.15);border:1px solid rgba(251,191,36,0.35);color:#fcd34d;';
     } else if (tone === 'error') {
-      ui.rmStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(244,63,94,0.15);border:1px solid rgba(251,113,133,0.35);color:#fda4af;';
+      ui.revStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(244,63,94,0.15);border:1px solid rgba(251,113,133,0.35);color:#fda4af;';
     } else {
-      ui.rmStatus.style.cssText = 'font-size:11.5px;font-weight:400;line-height:1.4;padding:0;border:none;background:transparent;color:#cbd5e1;';
+      ui.revStatus.style.cssText = 'font-size:11.5px;font-weight:400;line-height:1.4;padding:0;border:none;background:transparent;color:#cbd5e1;';
     }
   }
 
-  function updateRoadmapStatsUI() {
-    const t = roadmapState.totals;
-    if (ui.rTopics) ui.rTopics.textContent = String(t.topics);
-    if (ui.rPts) ui.rPts.textContent = String(t.points);
-    if (ui.rHrs) ui.rHrs.textContent = (Math.round(t.hours * 10) / 10).toFixed(1);
-    if (ui.rIssues) ui.rIssues.textContent = String(t.findings);
-    if (ui.rmExport) ui.rmExport.style.display = roadmapState.findings.length > 0 ? 'inline-flex' : 'none';
+  function updateReviewStatsUI() {
+    const c = reviewState.counts;
+    ui.rvDone.textContent = String(c.reviewed);
+    ui.rvClean.textContent = String(c.clean);
+    ui.rvIssues.textContent = String(c.comments);
+    ui.rvLinks.textContent = String(c.linkIssues);
+    ui.revExportZip.style.display = reviewState.results.length > 0 ? 'inline-flex' : 'none';
   }
 
-  function addRoadmapLog(icon, text, color = '#cbd5e1') {
+  function updateReviewButtons() {
+    const busy = state.running;
+    const canResume = !busy && reviewState.stoppedMidRun && reviewState.folders.length > 0 && reviewState.resumeIndex < reviewState.folders.length;
+    ui.revStart.disabled = busy;
+    ui.revStart.style.opacity = busy ? '0.5' : '1';
+    ui.revStart.innerHTML = busy
+      ? `${SVG.eye}<span>Reviewing...</span>`
+      : canResume
+        ? `${SVG.play}<span>Resume Review</span>`
+        : `${SVG.eye}<span>Start Review</span>`;
+    ui.revReset.style.display = canResume ? 'inline-flex' : 'none';
+    const activeHere = busy && activeRunTab === 'review';
+    ui.revPause.disabled = !activeHere;
+    ui.revPause.style.opacity = activeHere ? '1' : '0.45';
+    ui.revPause.textContent = state.paused ? 'Resume' : 'Pause';
+    ui.revStop.disabled = !activeHere;
+    ui.revStop.style.opacity = activeHere ? '1' : '0.45';
+  }
+
+  function addReviewLog(icon, text, color = '#cbd5e1') {
+    if (ui.revLog.children.length === 1 && ui.revLog.firstElementChild.style.textAlign === 'center') ui.revLog.innerHTML = '';
     const row = document.createElement('div');
-    row.style.cssText = `color:${color};line-height:1.35;word-break:break-word;`;
-    row.textContent = `${icon} ${text}`;
-    ui.rmLog.appendChild(row);
-    ui.rmLog.scrollTop = ui.rmLog.scrollHeight;
+    row.style.cssText = `display:flex;gap:6px;align-items:flex-start;line-height:1.35;color:${color};word-break:break-word;`;
+    row.innerHTML = `<span style="flex-shrink:0;">${icon}</span><span>${escapeHtml(text)}</span>`;
+    ui.revLog.appendChild(row);
+    ui.revLog.scrollTop = ui.revLog.scrollHeight;
   }
 
-  function switchRoadmapMode(mode) {
-    roadmapState.mode = mode;
-    const isRev = mode === 'review';
-    ui.rmReviewBox.style.display = isRev ? 'flex' : 'none';
-    ui.rmCreateBox.style.display = isRev ? 'none' : 'flex';
-    ui.rmModeReview.style.background = isRev ? '#273248' : 'transparent';
-    ui.rmModeReview.style.color = isRev ? '#f8fafc' : '#94a3b8';
-    ui.rmModeCreate.style.background = !isRev ? '#273248' : 'transparent';
-    ui.rmModeCreate.style.color = !isRev ? '#f8fafc' : '#94a3b8';
+  function testMediaImageUrl(url) {
+    if (!url) return Promise.resolve({ ok: false, reason: 'Empty image src' });
+    const cacheKey = 'img:' + url;
+    if (reviewState.mediaCache.has(cacheKey)) return Promise.resolve(reviewState.mediaCache.get(cacheKey));
+    return new Promise((resolve) => {
+      const img = new Image();
+      let settled = false;
+      const done = (res) => {
+        if (settled) return;
+        settled = true;
+        reviewState.mediaCache.set(cacheKey, res);
+        resolve(res);
+      };
+      const timer = setTimeout(() => done({ ok: null, reason: 'Timed out loading image' }), 6000);
+      img.onload = () => {
+        clearTimeout(timer);
+        done(img.naturalWidth > 0 ? { ok: true, w: img.naturalWidth, h: img.naturalHeight } : { ok: false, reason: 'Image loaded with 0 width' });
+      };
+      img.onerror = () => {
+        clearTimeout(timer);
+        done({ ok: false, reason: 'Image failed to load (404 / broken or inaccessible URL)' });
+      };
+      img.src = url;
+    });
   }
 
-  function encodeHierarchySlot(num) {
-    if (num >= 1 && num <= 9) return String(num);
-    if (num >= 10 && num <= 35) return String.fromCharCode(87 + num); // 10->a .. 35->z
-    return 'z';
-  }
-
-  function inferFilenameDepth(fn) {
-    const m = String(fn || '').trim().toLowerCase().match(/^([a-z0-9]{3})([0-9a-z]{5})?\.htm$/);
-    if (!m) return { valid: false, docId: '', depth: -1 };
-    if (!m[2]) return { valid: true, docId: m[1], depth: 0 }; // Home: <doc-id>.htm
-    const slots = m[2];
-    let depth = 0;
-    let sawZero = false;
-    for (let i = 0; i < slots.length; i++) {
-      if (slots[i] === '0') {
-        sawZero = true;
+  async function testMediaLinkUrl(url) {
+    if (!url) return { ok: false, reason: 'Empty href' };
+    const cacheKey = 'lnk:' + url;
+    if (reviewState.mediaCache.has(cacheKey)) return reviewState.mediaCache.get(cacheKey);
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 5500);
+      const resp = await fetch(url, { method: 'HEAD', credentials: 'include', signal: ctrl.signal });
+      clearTimeout(timer);
+      let res;
+      if (resp.ok || (resp.status >= 200 && resp.status < 400)) {
+        res = { ok: true, status: resp.status };
+      } else if (resp.status === 404 || resp.status === 410) {
+        res = { ok: false, status: resp.status, reason: `HTTP ${resp.status} Not Found` };
       } else {
-        if (sawZero) return { valid: false, docId: m[1], depth: -1 }; // non-zero after zero
-        depth++;
+        res = { ok: null, status: resp.status, reason: `HTTP ${resp.status}` };
       }
+      reviewState.mediaCache.set(cacheKey, res);
+      return res;
+    } catch (err) {
+      const res = { ok: null, reason: 'Cross-origin or auth-gated link (verify manually in authenticated session)' };
+      reviewState.mediaCache.set(cacheKey, res);
+      return res;
     }
-    return { valid: depth >= 1, docId: m[1], depth };
   }
 
-  async function auditRoadmapXlsx(arrayBuffer, fileName) {
-    const bytes = new Uint8Array(arrayBuffer);
-    const dv = new DataView(arrayBuffer);
-    let eocd = -1;
-    const minPos = Math.max(0, bytes.length - 65557);
-    for (let i = bytes.length - 22; i >= minPos; i--) {
-      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
-    }
-    if (eocd === -1) throw new Error('Not a valid .xlsx file.');
-    const cdCount = dv.getUint16(eocd + 10, true);
-    const cdOffset = dv.getUint32(eocd + 16, true);
-    const dec = new TextDecoder('utf-8');
-    const entries = new Map();
-    let p = cdOffset;
-    for (let i = 0; i < cdCount; i++) {
-      if (dv.getUint32(p, true) !== 0x02014b50) break;
-      const method = dv.getUint16(p + 10, true);
-      const compSize = dv.getUint32(p + 20, true);
-      const nameLen = dv.getUint16(p + 28, true);
-      const extraLen = dv.getUint16(p + 30, true);
-      const commentLen = dv.getUint16(p + 32, true);
-      const localOff = dv.getUint32(p + 42, true);
-      const name = dec.decode(bytes.subarray(p + 46, p + 46 + nameLen));
-      entries.set(name, { name, method, compSize, localOff });
-      p += 46 + nameLen + extraLen + commentLen;
-    }
-
-    const parser = new DOMParser();
-    const parseXml = (txt) => parser.parseFromString(txt, 'application/xml');
-
-    const sharedStrings = [];
-    if (entries.has('xl/sharedStrings.xml')) {
-      const ssDoc = parseXml(await readZipEntryText(bytes, dv, entries.get('xl/sharedStrings.xml')));
-      const sis = ssDoc.getElementsByTagName('si');
-      for (let i = 0; i < sis.length; i++) {
-        const ts = sis[i].getElementsByTagName('t');
-        let s = '';
-        for (let j = 0; j < ts.length; j++) s += ts[j].textContent || '';
-        sharedStrings.push(s);
-      }
-    }
-
-    // Parse style index -> stored alignment.indent
-    const styleIndents = [];
-    if (entries.has('xl/styles.xml')) {
-      const stDoc = parseXml(await readZipEntryText(bytes, dv, entries.get('xl/styles.xml')));
-      const cellXfs = stDoc.getElementsByTagName('cellXfs')[0];
-      if (cellXfs) {
-        const xfs = cellXfs.getElementsByTagName('xf');
-        for (let i = 0; i < xfs.length; i++) {
-          const al = xfs[i].getElementsByTagName('alignment')[0];
-          styleIndents.push(al ? (parseInt(al.getAttribute('indent') || '0', 10) || 0) : 0);
-        }
-      }
-    }
-
-    // Locate Roadmap worksheet
-    let sheetPath = 'xl/worksheets/sheet1.xml';
-    if (entries.has('xl/workbook.xml') && entries.has('xl/_rels/workbook.xml.rels')) {
-      const wbDoc = parseXml(await readZipEntryText(bytes, dv, entries.get('xl/workbook.xml')));
-      const relDoc = parseXml(await readZipEntryText(bytes, dv, entries.get('xl/_rels/workbook.xml.rels')));
-      const relMap = new Map();
-      for (const r of Array.from(relDoc.getElementsByTagName('Relationship'))) {
-        relMap.set(r.getAttribute('Id'), r.getAttribute('Target'));
-      }
-      const sheets = Array.from(wbDoc.getElementsByTagName('sheet'));
-      const chosen = sheets.find((s) => /roadmap/i.test(s.getAttribute('name') || '')) || sheets[0];
-      if (chosen) {
-        const rid = chosen.getAttribute('r:id') || chosen.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
-        let target = (relMap.get(rid) || '').replace(/^\/+/, '');
-        if (target && !target.startsWith('xl/')) target = 'xl/' + target;
-        if (target && entries.has(target)) sheetPath = target;
-      }
-    }
-    if (!entries.has(sheetPath)) throw new Error('Could not find Roadmap worksheet in .xlsx file.');
-
-    const wsDoc = parseXml(await readZipEntryText(bytes, dv, entries.get(sheetPath)));
-    const rowEls = Array.from(wsDoc.getElementsByTagName('row'));
-    const parsedRows = [];
-    for (const rEl of rowEls) {
-      const rNum = parseInt(rEl.getAttribute('r') || '0', 10);
-      const hidden = rEl.getAttribute('hidden') === '1' || rEl.getAttribute('hidden') === 'true';
-      const outlineLevel = parseInt(rEl.getAttribute('outlineLevel') || '0', 10) || 0;
-      const cells = {};
-      for (const c of Array.from(rEl.getElementsByTagName('c'))) {
-        const idx = colLettersToIdx(c.getAttribute('r'));
-        const t = c.getAttribute('t') || '';
-        const sIdx = parseInt(c.getAttribute('s') || '0', 10) || 0;
-        const fEl = c.getElementsByTagName('f')[0];
-        const vEl = c.getElementsByTagName('v')[0];
-        let val = '';
-        if (t === 's') {
-          if (vEl && vEl.textContent !== '') val = sharedStrings[parseInt(vEl.textContent, 10)] || '';
-        } else if (t === 'inlineStr') {
-          for (const tn of Array.from(c.getElementsByTagName('t'))) val += tn.textContent || '';
-        } else if (vEl) {
-          val = vEl.textContent || '';
-        }
-        cells[idx] = { val, formula: fEl ? (fEl.textContent || '') : '', indent: styleIndents[sIdx] || 0 };
-      }
-      parsedRows.push({ rNum, hidden, outlineLevel, cells });
-    }
-
-    // Find header row dynamically
-    let hdrIdx = -1;
-    let col = {};
-    for (let i = 0; i < Math.min(parsedRows.length, 15); i++) {
-      const map = {};
-      for (const [k, cell] of Object.entries(parsedRows[i].cells)) {
-        const h = cleanText(cell.val).toLowerCase();
-        if (h) map[h] = Number(k);
-      }
-      if (map['filename'] !== undefined && (map['page description'] !== undefined || map['document roadmap'] !== undefined)) {
-        hdrIdx = i;
-        col = {
-          fn: map['filename'],
-          desc: map['page description'] !== undefined ? map['page description'] : map['document roadmap'],
-          src: map['source material'] !== undefined ? map['source material'] : map['source'],
-          notes: map['notes'],
-          assignee: map['assigned to'],
-          pts: map['story point'] !== undefined ? map['story point'] : map['story points'],
-          hrs: map['esttouchtime (h)'] !== undefined ? map['esttouchtime (h)'] : map['touch time'],
-        };
-        break;
-      }
-    }
-    if (hdrIdx === -1) throw new Error('Could not find TKO Roadmap header row (Filename / Page Description).');
-
+  async function reviewArticleForPeerCsv({ articleId, title, folderPath, bodyHtml, bodyText, testMedia }) {
     const findings = [];
-    let fSeq = 1;
-    const addFinding = (srcRef, entry, issue, placement, rec) => {
-      findings.push({
-        id: `RM-${String(fSeq++).padStart(2, '0')}`,
-        srcRef: srcRef || '(none)',
-        entry,
-        issue,
-        placement,
-        rec,
-      });
+    const pushFinding = (category, location, evidence, recommendation, isLinkIssue = false) => {
+      findings.push({ category, location, evidence, recommendation, isLinkIssue });
     };
 
-    const topicRows = [];
-    const seenFilenames = new Map();
-    const seenSources = new Map();
-    const docIds = new Set();
-    let totalPts = 0;
-    let totalHrs = 0;
+    const raw = String(bodyHtml || '').trim();
+    const plain = cleanText(bodyText || '');
+    if (!raw || (!plain && !/<img\b/i.test(raw))) {
+      pushFinding('HTML', 'Entire article', 'Article body is empty or contains no visible content.', 'Populate the article with complete source-backed eGain HTML inside <div id="custom-article-div" title="fLoadTKOTheme">.');
+      return { findings, reviewScope: testMedia ? 'Reviewed live HTML, prose, and linked media/articles' : 'Reviewed live HTML and prose' };
+    }
 
-    for (let i = hdrIdx + 1; i < parsedRows.length; i++) {
-      const r = parsedRows[i];
-      if (r.hidden) continue;
-      const fnRaw = r.cells[col.fn] ? String(r.cells[col.fn].val || '').trim() : '';
-      const descCell = r.cells[col.desc] || { val: '', indent: 0 };
-      const descRaw = String(descCell.val || '');
-      const descClean = cleanText(descRaw);
-      const srcRaw = col.src !== undefined && r.cells[col.src] ? cleanText(r.cells[col.src].val) : '';
-      const assignee = col.assignee !== undefined && r.cells[col.assignee] ? cleanText(r.cells[col.assignee].val) : '';
-      const ptsCell = col.pts !== undefined ? r.cells[col.pts] : null;
-      const hrsCell = col.hrs !== undefined ? r.cells[col.hrs] : null;
+    const doc = new DOMParser().parseFromString(`<!DOCTYPE html><html><body>${raw}</body></html>`, 'text/html');
+    const body = doc.body;
 
-      // Stop at totals row
-      if (/htm pages/i.test(fnRaw) || (!fnRaw && !descClean)) continue;
-      if (/^total/i.test(fnRaw) || /^total/i.test(descClean)) break;
+    // 1. Root wrapper check (/develop-egain-content Sec 6)
+    const rootDiv = body.querySelector('#custom-article-div');
+    if (!rootDiv) {
+      pushFinding('HTML', 'Root wrapper', 'Missing <div id="custom-article-div" title="fLoadTKOTheme"> wrapper.', 'Wrap the entire article fragment in a single <div id="custom-article-div" title="fLoadTKOTheme"> root container without changing media URLs.');
+    } else if (rootDiv.getAttribute('title') !== 'fLoadTKOTheme') {
+      pushFinding('HTML', 'Root wrapper', `custom-article-div has title="${rootDiv.getAttribute('title') || ''}" instead of "fLoadTKOTheme".`, 'Set title="fLoadTKOTheme" on #custom-article-div.');
+    }
 
-      const fnInfo = inferFilenameDepth(fnRaw);
-      const ptsNum = ptsCell && ptsCell.val !== '' ? Number(ptsCell.val) : NaN;
-      const hrsNum = hrsCell && hrsCell.val !== '' ? Number(hrsCell.val) : (Number.isFinite(ptsNum) && assignee ? 0.2019 * Math.pow(ptsNum, 0.89) : 0);
-      if (Number.isFinite(ptsNum)) totalPts += ptsNum;
-      if (Number.isFinite(hrsNum)) totalHrs += hrsNum;
+    // 2. Forbidden <h1> & standalone TKO shell / legacy #index
+    const h1s = Array.from(body.querySelectorAll('h1'));
+    if (h1s.length) {
+      pushFinding('HTML', 'Headings', `${h1s.length} <h1> element(s) found. Example: ${cleanText(h1s[0].textContent).slice(0, 120)}`, 'Remove <h1> from eGain article body; eGain displays the article title automatically.');
+    }
+    if (/<!doctype|<html\b|<head\b|<body\b|<script\b|<link\b/i.test(raw)) {
+      pushFinding('HTML', 'Document shell', 'Standalone XHTML shell, script, or stylesheet import tags detected inside fragment.', 'Remove <!DOCTYPE>, <html>, <head>, <body>, <script>, and <link> tags; keep only the paste-ready custom-article-div fragment.');
+    }
+    if (body.querySelector('#index')) {
+      pushFinding('HTML', 'Legacy index container', 'Legacy <div id="index"> element remains in article.', 'Remove the legacy <div id="index"></div> element.');
+    }
 
-      const rowRec = { rNum: r.rNum, fn: fnRaw, desc: descClean, src: srcRaw, assignee, pts: ptsNum, indent: descCell.indent, outlineLevel: r.outlineLevel, depth: fnInfo.depth };
-      topicRows.push(rowRec);
+    // 3. Body paragraphs (<p> instead of <div>)
+    const pEls = Array.from(body.querySelectorAll('p')).filter((el) => cleanText(el.textContent).length > 0 || el.querySelector('img,a'));
+    if (pEls.length) {
+      const sample = cleanText(pEls[0].textContent).slice(0, 180);
+      pushFinding('HTML', 'Body paragraphs', `${pEls.length} paragraph element(s). Example: ${sample}`, 'Use div for ordinary paragraph-level content, preserving special containers and all technical meaning.');
+    }
 
-      // Gate 1: Filename & Doc ID
-      const fnLow = fnRaw.toLowerCase();
-      if (!fnInfo.valid) {
-        addFinding(srcRaw, `Row ${r.rNum}: ${fnRaw || descClean}`, `Invalid TKO filename "${fnRaw}" (expected <doc-id>.htm or <doc-id>XXXXX.htm)`, 'Filename column', 'Use 3-char Doc ID + 5 zero-padded hierarchy slots (1-9, a-z).');
-      } else {
-        docIds.add(fnInfo.docId);
-        if (seenFilenames.has(fnLow)) {
-          addFinding(srcRaw, `Row ${r.rNum}: ${fnRaw}`, `Duplicate filename "${fnRaw}" (first seen on Row ${seenFilenames.get(fnLow)})`, 'Filename column', 'Assign a unique hierarchy-based filename.');
-        } else {
-          seenFilenames.set(fnLow, r.rNum);
-        }
-      }
-
-      // Gate 2: Indentation & leading-space check
-      if (/^[\s\t]+/.test(descRaw) || /^L[1-5][\s:.\-]/i.test(descClean)) {
-        addFinding(srcRaw, `Row ${r.rNum}: ${descClean}`, 'Simulated hierarchy using leading spaces or L1/L2 prefix instead of Excel alignment.indent', 'Page Description', 'Remove leading spaces/prefixes and apply stored Excel alignment.indent.');
-      }
-      if (fnInfo.valid && fnInfo.depth >= 1) {
-        const expectedIndent = Math.max(0, fnInfo.depth - 1);
-        if (descCell.indent !== expectedIndent) {
-          addFinding(srcRaw, `Row ${r.rNum}: ${descClean}`, `Stored Excel indent=${descCell.indent} disagrees with L${fnInfo.depth} filename "${fnRaw}" (expected indent=${expectedIndent})`, `L${fnInfo.depth} (indent ${expectedIndent})`, `Set alignment.indent=${expectedIndent} and outlineLevel=${expectedIndent}.`);
-        }
-      }
-
-      // Gate 3: Fibonacci Story Points & Touch Time formula
-      if (!Number.isFinite(ptsNum) || !FIB_POINTS.has(ptsNum)) {
-        addFinding(srcRaw, `Row ${r.rNum}: ${descClean}`, `Non-Fibonacci or missing Story Point "${ptsCell ? ptsCell.val : ''}"`, 'Story Point column', 'Use Fibonacci Story Points only: 1, 2, 3, 5, 8, 13, 21.');
-      }
-      if (hrsCell && !hrsCell.formula && hrsCell.val !== '') {
-        addFinding(srcRaw, `Row ${r.rNum}: ${descClean}`, 'EstTouchTime (h) is hardcoded instead of formula-driven', 'EstTouchTime (h) column', 'Use formula =IF($E<row><>"",(0.2019)*(POWER($F<row>,0.89)),0).');
-      }
-
-      // Gate 4: Assigned To
-      if (!assignee || /^(tbd|todo|unassigned|placeholder)$/i.test(assignee)) {
-        addFinding(srcRaw, `Row ${r.rNum}: ${descClean}`, `Missing or placeholder Assigned To ("${assignee}")`, 'Assigned To column', 'Populate the exact assigned author name.');
-      }
-
-      // Gate 5: Exclusive source ownership (exact normalized citation reuse)
-      if (srcRaw && srcRaw.length > 6) {
-        const normSrc = srcRaw.toLowerCase().replace(/\s+/g, ' ');
-        if (seenSources.has(normSrc)) {
-          const prev = seenSources.get(normSrc);
-          addFinding(srcRaw, `Row ${r.rNum}: ${descClean}`, `Duplicate Source Material also cited on Row ${prev.rNum} ("${prev.desc}")`, 'Exclusive Source Ownership', 'Assign each atomic source unit to exactly one content-bearing topic.');
-        } else {
-          seenSources.set(normSrc, { rNum: r.rNum, desc: descClean });
-        }
+    // 4. Main .section IDs (sequential lowercase letters a, b, c...)
+    const mainSections = Array.from(body.querySelectorAll('.section')).filter((el) => !el.parentElement || !el.parentElement.closest('.section'));
+    if (mainSections.length) {
+      const foundIds = mainSections.map((el) => el.getAttribute('id') || '(none)');
+      const expected = mainSections.map((_, i) => String.fromCharCode(97 + i));
+      const mismatch = foundIds.some((id, i) => id !== expected[i]);
+      if (mismatch) {
+        const quoted = '[' + foundIds.map((id) => `'${id}'`).join(', ') + ']';
+        pushFinding('HTML', 'Main section IDs', quoted, 'Use unique sequential lowercase letter IDs beginning with a. Update internal fragment links consistently, without changing media URLs.');
       }
     }
 
-    if (docIds.size > 1) {
-      addFinding('(workbook)', 'Multiple Document IDs', `Found ${docIds.size} different 3-char Document IDs: ${Array.from(docIds).join(', ')}`, 'Filename column', 'Use one consistent 3-char Document ID across all taxonomy rows.');
+    // 5. Duplicate element IDs
+    const allIdEls = Array.from(body.querySelectorAll('[id]'));
+    const idCounts = new Map();
+    for (const el of allIdEls) {
+      const id = (el.getAttribute('id') || '').trim();
+      if (id) idCounts.set(id, (idCounts.get(id) || 0) + 1);
+    }
+    const dupIds = Array.from(idCounts.entries()).filter(([, n]) => n > 1).map(([id, n]) => `${id} (${n}x)`);
+    if (dupIds.length) {
+      pushFinding('HTML', 'Duplicate IDs', `Duplicate id attribute(s): ${dupIds.join(', ')}`, 'Ensure every element id in the article is unique and update any matching internal anchor links.');
     }
 
-    // Check leaf rows missing Source Material
-    for (let i = 0; i < topicRows.length; i++) {
-      const cur = topicRows[i];
-      const next = topicRows[i + 1];
-      const isLeaf = cur.depth >= 1 && (!next || next.depth <= cur.depth);
-      if (isLeaf && !cur.src) {
-        addFinding('(blank)', `Row ${cur.rNum}: ${cur.desc}`, 'Leaf topic has blank Source Material', 'Source Material column', 'Cite exact source file + section/pages, or remove unsupported topic.');
-      }
-    }
-
-    roadmapState.fileName = fileName;
-    roadmapState.rows = topicRows;
-    roadmapState.findings = findings;
-    roadmapState.totals = { topics: topicRows.length, points: totalPts, hours: totalHrs, findings: findings.length };
-    updateRoadmapStatsUI();
-
-    ui.rmLog.innerHTML = '';
-    if (findings.length === 0) {
-      ui.rmInfo.style.display = 'block';
-      ui.rmInfo.style.background = 'rgba(16,185,129,0.14)';
-      ui.rmInfo.style.borderColor = 'rgba(52,211,153,0.35)';
-      ui.rmInfo.style.color = '#6ee7b7';
-      ui.rmInfo.innerHTML = `<div style="font-weight:700;">&#9989; ${escapeHtml(fileName)} — All TKO Gates Passed!</div><div style="opacity:0.9;">${topicRows.length} topics · ${totalPts} pts · ${(Math.round(totalHrs * 10) / 10).toFixed(1)}h · 0 findings</div>`;
-      addRoadmapLog('✅', `0 findings across ${topicRows.length} roadmap rows (filenames, indent, Fibonacci, formulas & source ownership verified).`, '#6ee7b7');
-      setRoadmapStatus(`Audit passed! ${topicRows.length} topics, ${totalPts} Story Points, ${(Math.round(totalHrs * 10) / 10).toFixed(1)}h Touch Time.`, 'done');
-    } else {
-      ui.rmInfo.style.display = 'block';
-      ui.rmInfo.style.background = 'rgba(245,158,11,0.14)';
-      ui.rmInfo.style.borderColor = 'rgba(251,191,36,0.4)';
-      ui.rmInfo.style.color = '#fcd34d';
-      ui.rmInfo.innerHTML = `<div style="font-weight:700;">&#9888;&#65039; ${escapeHtml(fileName)} — ${findings.length} Finding(s)</div><div style="opacity:0.9;">${topicRows.length} topics · ${totalPts} pts · ${(Math.round(totalHrs * 10) / 10).toFixed(1)}h</div>`;
-      for (const f of findings) {
-        addRoadmapLog('⚠️', `[${f.id}] ${f.entry} — ${f.issue}`, '#fcd34d');
-      }
-      setRoadmapStatus(`Found ${findings.length} roadmap issue(s). Download the CSV audit report below for full recommendations.`, 'warn');
-    }
-    setTabProgress('roadmap', 100);
-  }
-
-  function buildRoadmapXlsxFromOutline() {
-    const prod = cleanText(ui.rmProd.value);
-    const docId = cleanText(ui.rmDocId.value).toLowerCase();
-    const assignee = cleanText(ui.rmAssignee.value);
-    const outlineText = String(ui.rmOutline.value || '');
-
-    // Mandatory Input Gate (/create-tko-roadmap): never invent Document ID or Assigned To!
-    const missing = [];
-    if (!docId || !/^[a-z0-9]{3}$/.test(docId)) missing.push('3-char Document ID (e.g. q99)');
-    if (!assignee) missing.push('Assigned To');
-    if (missing.length) {
-      setRoadmapStatus(`Please provide required inputs before generating: ${missing.join(' & ')}.`, 'error');
-      return;
-    }
-
-    const lines = outlineText.split(/\r?\n/).filter((l) => l.trim().length > 0);
-    if (!lines.length) {
-      setRoadmapStatus('Enter at least one topic line in the outline (or click "From Scan").', 'error');
-      return;
-    }
-
-    const parsed = [];
-    const counters = [0, 0, 0, 0, 0];
-    // Home row first
-    parsed.push({
-      fn: `${docId}.htm`,
-      desc: prod ? `${prod} [Home]` : 'Home',
-      src: '',
-      notes: '',
-      assignee,
-      pts: 1,
-      level: 0,
+    // 6. Single-item <ul> / <ol>
+    const singleLists = Array.from(body.querySelectorAll('ul, ol')).filter((list) => {
+      const items = Array.from(list.children).filter((c) => c.tagName === 'LI');
+      return items.length === 1;
     });
+    if (singleLists.length) {
+      const ex = cleanText(singleLists[0].textContent).slice(0, 140);
+      pushFinding('HTML', 'Lists', `${singleLists.length} single-item list(s). Example: ${ex}`, 'Do not use a <ul> or <ol> for a single item; convert it to a standard <div> prose block.');
+    }
 
-    for (const rawLine of lines) {
-      const leadSpaces = (rawLine.match(/^(\s*)/)[1] || '').replace(/\t/g, '  ').length;
-      const level = Math.min(5, Math.floor(leadSpaces / 2) + 1); // L1..L5
-      const parts = rawLine.trim().split('|').map((s) => s.trim());
-      const desc = parts[0] || '';
-      const src = parts[1] || '';
-      const rawPts = parts[2] ? parseInt(parts[2], 10) : (src ? 2 : 1);
-      const pts = FIB_POINTS.has(rawPts) ? rawPts : 2;
-      if (!desc) continue;
-
-      counters[level - 1]++;
-      for (let k = level; k < 5; k++) counters[k] = 0;
-      let code = '';
-      for (let k = 0; k < 5; k++) {
-        code += k < level ? encodeHierarchySlot(counters[k]) : '0';
+    // 7. Notice containers (.note, .caution, .warning)
+    const noticeEls = Array.from(body.querySelectorAll('.note, .caution, .warning'));
+    const badNotices = [];
+    for (const el of noticeEls) {
+      const kind = el.classList.contains('warning') ? 'Warning:' : el.classList.contains('caution') ? 'Caution:' : 'Note:';
+      const txt = cleanText(el.textContent);
+      const hasNestedLabel = !!el.querySelector('.label') || Array.from(el.children).some((c) => c.tagName === 'P');
+      if (hasNestedLabel || !txt.toLowerCase().startsWith(kind.toLowerCase())) {
+        badNotices.push(`${kind} "${txt.slice(0, 90)}"`);
       }
-      parsed.push({ fn: `${docId}${code}.htm`, desc, src, notes: '', assignee, pts, level });
+    }
+    if (badNotices.length) {
+      pushFinding('HTML', 'Notices', `${badNotices.length} notice container(s) violate flat notice format: ${badNotices.slice(0, 2).join(' | ')}`, 'Use one flat notice container starting directly with Note:, Caution:, or Warning: without nested .label or <p> wrappers.');
     }
 
-    // Build styled Roadmap worksheet with real alignment.indent, outlineLevel, L1 bold contract, red Source Material & live formulas
-    const rowXmls = [];
-    const titleStr = xmlEsc(`${prod || docId.toUpperCase()} — TKO Service Documentation Roadmap`);
-    rowXmls.push(`<row r="1" ht="24" customHeight="1"><c r="A1" t="inlineStr" s="1"><is><t>${titleStr}</t></is></c></row>`);
-    const headers = ['Filename', 'Page Description', 'Source Material', 'Notes', 'Assigned To', 'Story Point', 'EstTouchTime (h)'];
-    rowXmls.push(`<row r="2" ht="22" customHeight="1">${headers.map((h, i) => `<c r="${colLetter(i)}2" t="inlineStr" s="1"><is><t>${xmlEsc(h)}</t></is></c>`).join('')}</row>`);
-
-    let totalPts = 0;
-    let totalHrs = 0;
-    for (let idx = 0; idx < parsed.length; idx++) {
-      const item = parsed[idx];
-      const rNum = idx + 3;
-      const indent = item.level === 0 ? 0 : item.level - 1; // L1->0, L2->1 .. L5->4
-      const outlineAttr = indent > 0 ? ` outlineLevel="${indent}"` : '';
-      // Style IDs: 2=L1 bold indent0, 3=Home/normal indent0, 4..7=indent1..4, 8=red source wrap, 9=num/center, 10=decimal 0.00
-      const descStyle = item.level === 1 ? 2 : (item.level === 0 ? 3 : 3 + indent);
-      const hrsVal = Math.round(0.2019 * Math.pow(item.pts, 0.89) * 100) / 100;
-      totalPts += item.pts;
-      totalHrs += hrsVal;
-      rowXmls.push(
-        `<row r="${rNum}" ht="19" customHeight="1"${outlineAttr}>` +
-          `<c r="A${rNum}" t="inlineStr" s="0"><is><t>${xmlEsc(item.fn)}</t></is></c>` +
-          `<c r="B${rNum}" t="inlineStr" s="${descStyle}"><is><t>${xmlEsc(item.desc)}</t></is></c>` +
-          `<c r="C${rNum}" t="inlineStr" s="8"><is><t xml:space="preserve">${xmlEsc(item.src)}</t></is></c>` +
-          `<c r="D${rNum}" t="inlineStr" s="0"><is><t>${xmlEsc(item.notes)}</t></is></c>` +
-          `<c r="E${rNum}" t="inlineStr" s="0"><is><t>${xmlEsc(item.assignee)}</t></is></c>` +
-          `<c r="F${rNum}" t="n" s="9"><v>${item.pts}</v></c>` +
-          `<c r="G${rNum}" s="10"><f>IF($E${rNum}&lt;&gt;"",(0.2019)*(POWER($F${rNum},0.89)),0)</f><v>${hrsVal}</v></c>` +
-        `</row>`
-      );
-    }
-
-    const lastDataRow = parsed.length + 2;
-    const totRow = lastDataRow + 1;
-    rowXmls.push(
-      `<row r="${totRow}" ht="22" customHeight="1">` +
-        `<c r="A${totRow}" t="str" s="1"><f>COUNTA($A$3:$A$${lastDataRow})&amp;" HTM pages"</f><v>${parsed.length} HTM pages</v></c>` +
-        `<c r="B${totRow}" t="inlineStr" s="1"><is><t>Total</t></is></c>` +
-        `<c r="C${totRow}" s="1"/><c r="D${totRow}" s="1"/><c r="E${totRow}" s="1"/>` +
-        `<c r="F${totRow}" t="n" s="1"><f>SUM(F3:F${lastDataRow})</f><v>${totalPts}</v></c>` +
-        `<c r="G${totRow}" t="n" s="1"><f>SUM(G3:G${lastDataRow})</f><v>${Math.round(totalHrs * 100) / 100}</v></c>` +
-      `</row>`
-    );
-
-    const colsXml = '<cols><col min="1" max="1" width="16" customWidth="1"/><col min="2" max="2" width="44" customWidth="1"/><col min="3" max="3" width="40" customWidth="1"/><col min="4" max="4" width="22" customWidth="1"/><col min="5" max="5" width="18" customWidth="1"/><col min="6" max="6" width="12" customWidth="1"/><col min="7" max="7" width="16" customWidth="1"/></cols>';
-    const wsXml =
-      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-      '<sheetViews><sheetView workbookViewId="0"><pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
-      colsXml +
-      '<sheetData>' + rowXmls.join('') + '</sheetData>' +
-      '<mergeCells count="1"><mergeCell ref="A1:G1"/></mergeCells>' +
-      `<autoFilter ref="A2:G${lastDataRow}"/>` +
-      '</worksheet>';
-
-    const stylesXml =
-      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
-      '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-      '<fonts count="4">' +
-        '<font><sz val="10"/><name val="Arial"/></font>' +
-        '<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>' +
-        '<font><b/><sz val="10"/><color rgb="FF0F172A"/><name val="Arial"/></font>' +
-        '<font><sz val="10"/><color rgb="FFC00000"/><name val="Arial"/></font>' +
-      '</fonts>' +
-      '<fills count="3">' +
-        '<fill><patternFill patternType="none"/></fill>' +
-        '<fill><patternFill patternType="gray125"/></fill>' +
-        '<fill><patternFill patternType="solid"><fgColor rgb="FF1E3A8A"/><bgColor indexed="64"/></patternFill></fill>' +
-      '</fills>' +
-      '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
-      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-      '<cellXfs count="11">' +
-        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
-        '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>' +
-        '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment indent="0" vertical="center"/></xf>' +
-        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment indent="0" vertical="center"/></xf>' +
-        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment indent="1" vertical="center"/></xf>' +
-        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment indent="2" vertical="center"/></xf>' +
-        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment indent="3" vertical="center"/></xf>' +
-        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment indent="4" vertical="center"/></xf>' +
-        '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment wrapText="1" vertical="center"/></xf>' +
-        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
-        '<xf numFmtId="2" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>' +
-      '</cellXfs>' +
-      '</styleSheet>';
-
-    const ctXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>';
-    const relsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
-    const wbXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Roadmap" sheetId="1" r:id="rId1"/></sheets></workbook>';
-    const wbRelsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
-
-    const xlsxBytes = makeZipUint8([
-      { name: '[Content_Types].xml', content: ctXml },
-      { name: '_rels/.rels', content: relsXml },
-      { name: 'xl/workbook.xml', content: wbXml },
-      { name: 'xl/_rels/workbook.xml.rels', content: wbRelsXml },
-      { name: 'xl/styles.xml', content: stylesXml },
-      { name: 'xl/worksheets/sheet1.xml', content: wsXml },
-    ]);
-
-    const fname = `${sanitizeFilename(prod || docId)}_Roadmap_${docId}.xlsx`;
-    triggerDownload(xlsxBytes, fname, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    roadmapState.totals = { topics: parsed.length, points: totalPts, hours: totalHrs, findings: 0 };
-    updateRoadmapStatsUI();
-    ui.rmLog.innerHTML = '';
-    addRoadmapLog('✅', `Generated ${fname} (${parsed.length} HTM rows · ${totalPts} pts · ${(Math.round(totalHrs * 10) / 10).toFixed(1)}h)`, '#6ee7b7');
-    setRoadmapStatus(`Downloaded ${fname} with stored Excel indent, outline levels, L1 bold contract & live Touch Time formulas!`, 'done');
-    setTabProgress('roadmap', 100);
-  }
-
-  ui.tabRoadmap.addEventListener('click', () => switchTab('roadmap'));
-  ui.rmModeReview.addEventListener('click', () => switchRoadmapMode('review'));
-  ui.rmModeCreate.addEventListener('click', () => switchRoadmapMode('create'));
-  ui.rmPick.addEventListener('click', () => ui.rmFile.click());
-  ui.rmFile.addEventListener('change', async (e) => {
-    const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    try {
-      setRoadmapStatus(`Auditing ${f.name}...`, 'info');
-      const buf = await f.arrayBuffer();
-      await auditRoadmapXlsx(buf, f.name);
-    } catch (err) {
-      setRoadmapStatus(`⚠️ Could not audit Roadmap: ${err.message || err}`, 'error');
-    }
-    e.target.value = '';
-  });
-  ui.rmFromScan.addEventListener('click', () => {
-    if (!state.folders || !state.folders.length) {
-      setRoadmapStatus('Run a Scan first to populate the outline from an eGain folder tree.', 'warn');
-      return;
-    }
-    if (!ui.rmProd.value && state.rootName) ui.rmProd.value = state.rootName;
-    const lines = [];
-    for (const f of state.folders) {
-      if (f.relativeDepth === 0) continue;
-      const cleanName = f.name.replace(/^\[\d{3}\]/, '').trim();
-      lines.push(`${'  '.repeat(Math.max(0, f.relativeDepth - 1))}${cleanName} | | 1`);
-    }
-    ui.rmOutline.value = lines.join('\n');
-    setRoadmapStatus(`Loaded ${lines.length} folder topic(s) from last Scan.`, 'info');
-  });
-  ui.rmBuild.addEventListener('click', buildRoadmapXlsxFromOutline);
-  ui.rmExport.addEventListener('click', () => {
-    if (!roadmapState.findings.length) return;
-    const escCsv = (v) => { const s = String(v ?? ''); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-    const lines = ['Finding ID,Source Material Reference,Incorrect Document Roadmap Entry,Issue Identified,Correct Placement,Recommendation'];
-    for (const f of roadmapState.findings) {
-      lines.push([f.id, f.srcRef, f.entry, f.issue, f.placement, f.rec].map(escCsv).join(','));
-    }
-    triggerDownload('\uFEFF' + lines.join('\r\n'), `ePilot_Roadmap_Audit_${timestampSlug()}.csv`, 'text/csv;charset=utf-8;');
-  });
-
-  // ---------- Tab 2: Develop eGain Content (Live + Batch Audit & Safe Auto-Fix) ----------
-  const developState = {
-    lastCleanHtml: '',
-    logEntries: [],
-    counts: { files: 0, passed: 0, warnings: 0, errors: 0 },
-  };
-
-  function setDevelopStatus(msg, tone = 'info') {
-    ui.devStatus.textContent = msg;
-    if (tone === 'done') {
-      ui.devStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(16,185,129,0.15);border:1px solid rgba(52,211,153,0.35);color:#6ee7b7;';
-    } else if (tone === 'warn') {
-      ui.devStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(245,158,11,0.15);border:1px solid rgba(251,191,36,0.35);color:#fcd34d;';
-    } else if (tone === 'error') {
-      ui.devStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(244,63,94,0.15);border:1px solid rgba(251,113,133,0.35);color:#fda4af;';
-    } else {
-      ui.devStatus.style.cssText = 'font-size:11.5px;font-weight:400;line-height:1.4;padding:0;border:none;background:transparent;color:#cbd5e1;';
-    }
-  }
-
-  function updateDevelopStatsUI() {
-    const c = developState.counts;
-    if (ui.dFiles) ui.dFiles.textContent = String(c.files);
-    if (ui.dPass) ui.dPass.textContent = String(c.passed);
-    if (ui.dWarn) ui.dWarn.textContent = String(c.warnings);
-    if (ui.dErr) ui.dErr.textContent = String(c.errors);
-    if (ui.devExport) ui.devExport.style.display = developState.logEntries.length > 0 ? 'inline-flex' : 'none';
-    if (ui.devCopyHtml) ui.devCopyHtml.style.display = developState.lastCleanHtml ? 'inline-flex' : 'none';
-  }
-
-  function addDevelopLog(icon, text, color = '#cbd5e1', fileName = '') {
-    const row = document.createElement('div');
-    row.style.cssText = `color:${color};line-height:1.35;word-break:break-word;`;
-    row.textContent = `${icon} ${text}`;
-    ui.devLog.appendChild(row);
-    ui.devLog.scrollTop = ui.devLog.scrollHeight;
-    developState.logEntries.push({ time: new Date().toISOString(), status: icon, text: fileName ? `[${fileName}] ${text}` : text });
-  }
-
-  function auditEgainArticleHtml(rawHtml, label = 'Open Article') {
-    const errors = [];
-    const warnings = [];
-    const s = String(rawHtml || '').trim();
-    if (!s) {
-      errors.push('Article body is completely empty.');
-      return { errors, warnings };
-    }
-    if (/<!doctype|<html\b|<head\b|<body\b/i.test(s)) {
-      errors.push('Contains standalone HTML shell (<!DOCTYPE>/<html>/<head>/<body>) — must be a paste-ready fragment.');
-    }
-    if (/\[[^\]]+\]\((https?:\/\/|\.\.\/)[^)]+\)/.test(s)) {
-      errors.push('Contains Markdown link syntax inside HTML.');
-    }
-
-    const tmp = document.createElement('div');
-    tmp.innerHTML = s;
-
-    const roots = tmp.querySelectorAll('#custom-article-div');
-    if (roots.length === 0) errors.push('Missing root <div id="custom-article-div" title="fLoadTKOTheme"> wrapper.');
-    else if (roots.length > 1) errors.push(`Multiple #custom-article-div wrappers found (${roots.length}).`);
-    else if ((roots[0].getAttribute('title') || '') !== FIXED_JS_THEME) {
-      errors.push(`#custom-article-div missing title="${FIXED_JS_THEME}".`);
-    }
-
-    if (tmp.querySelector('h1')) errors.push('Contains <h1> element (eGain uses article title, not <h1> inside body).');
-    if (tmp.querySelector('#index')) errors.push('Contains legacy <div id="index"> element.');
-
-    // Duplicate IDs
-    const idSet = new Set();
-    const dupIds = new Set();
-    for (const el of Array.from(tmp.querySelectorAll('[id]'))) {
-      const id = el.getAttribute('id');
-      if (idSet.has(id)) dupIds.add(id);
-      else idSet.add(id);
-    }
-    if (dupIds.size) errors.push(`Duplicate IDs: ${Array.from(dupIds).join(', ')}`);
-
-    // Ordinary <p> check
-    const pEls = tmp.querySelectorAll('p');
-    if (pEls.length > 0) errors.push(`Contains ${pEls.length} <p> element(s) — use <div> for normal TKO/eGain body paragraphs.`);
-
-    // Sequential .section IDs (a, b, c...)
-    const mainSections = Array.from(tmp.querySelectorAll('.section')).filter((sec) => !sec.parentElement || !sec.parentElement.closest('.section'));
-    mainSections.forEach((sec, idx) => {
-      const expected = String.fromCharCode(97 + idx);
-      const got = sec.getAttribute('id') || '';
-      if (got !== expected) {
-        errors.push(`Section #${idx + 1} has id="${got || '(missing)'}" (expected "${expected}").`);
+    // 8. Vertiv Manuals literature-card structure (/develop-egain-content Sec 7A)
+    if (/^vertiv\s+manuals$/i.test(cleanText(title))) {
+      const hasOverview = !!body.querySelector('.overview');
+      const cards = Array.from(body.querySelectorAll('.product_info2'));
+      const badCard = cards.some((c) => !c.querySelector('.lit_name') || !c.querySelector('.lit_info') || !c.querySelector('.lit_info2'));
+      if (!hasOverview || !cards.length || badCard) {
+        pushFinding('Vertiv Manuals format', 'Entire article', 'Article does not follow the required .overview + .product_info2 (lit_name, lit_info, lit_info2) literature-card structure.', 'Use one literature card per manual in lit_name, lit_info, lit_info2 order. Verify versions/dates printed inside each manual. Preserve existing PDF media URLs exactly.');
       }
-    });
-
-    // Single-item lists
-    for (const lst of Array.from(tmp.querySelectorAll('ul, ol'))) {
-      const items = Array.from(lst.children).filter((ch) => ch.tagName === 'LI');
-      if (items.length === 1) warnings.push(`Single-item <${lst.tagName.toLowerCase()}> list — express as prose instead.`);
     }
 
-    // Notices (.note / .caution / .warning)
-    for (const n of Array.from(tmp.querySelectorAll('.note, .caution, .warning'))) {
-      if (n.querySelector('.label, p')) errors.push(`.${n.classList[0]} contains nested .label or <p> — use flat <div class="${n.classList[0]}">Label: ...</div>.`);
-    }
+    // 9. Images: Accessibility (alt text), Media placement (duplicates, ref-dynamic, trigger formatting), Media naming, Media linking & Live load test
+    const imgs = Array.from(body.querySelectorAll('img'));
+    const badAltSrcs = [];
+    const imgSrcCounts = new Map();
+    const unlinkedImgSrcs = [];
+    const badNameImgs = [];
+    const liveCheckImgUrls = new Set();
 
-    // Images, alt text, prohibited suffixes (i,j,l,o), ref-dynamic, emphasized links
-    if (tmp.querySelector('.ref-dynamic')) errors.push('Uses ref-dynamic instead of ref-modal.');
-    for (const img of Array.from(tmp.querySelectorAll('img'))) {
+    for (const img of imgs) {
+      const src = (img.getAttribute('src') || '').trim();
       const alt = cleanText(img.getAttribute('alt') || '');
-      const src = img.getAttribute('src') || '';
-      const base = extractMediaBasename(src);
-      if (!alt) errors.push(`Image missing alt text (${base || src.slice(0, 40)}).`);
-      if (base && /^[a-z0-9]{7,}[ijlo]\.png$/i.test(base)) {
-        errors.push(`Prohibited image suffix (i/j/l/o): ${base}`);
-      }
-    }
-    for (const tr of Array.from(tmp.querySelectorAll('.ref-modal, a[href]'))) {
-      if (tr.closest('em, strong, b, i') || tr.querySelector('em, strong, b, i')) {
-        warnings.push(`Linked/ref-modal text "${cleanText(tr.textContent).slice(0, 35)}" should not be bolded or italicized.`);
-      }
-    }
+      const fileName = src.split('?')[0].split('#')[0].split('/').pop() || '';
 
-    // PDF / schematic classes & Vertiv Manuals literature-card structure
-    for (const a of Array.from(tmp.querySelectorAll('a[href]'))) {
-      const href = a.getAttribute('href') || '';
-      const base = extractMediaBasename(href);
-      if (/\.pdf(\?|$)/i.test(href) && /\s/.test(decodeURIComponent(base || ''))) {
-        warnings.push(`PDF filename contains spaces (replace with underscores): ${base}`);
+      if (src) imgSrcCounts.set(src, (imgSrcCounts.get(src) || 0) + 1);
+
+      if (!alt || /^(image|figure|fig|screenshot|img|photo|picture|graphic|diagram|\d+)$/i.test(alt) || (fileName && alt.toLowerCase() === fileName.toLowerCase())) {
+        badAltSrcs.push(src || '(missing src)');
       }
-      if (/\.pdf(\?|$)/i.test(href) && !a.classList.contains('pdf') && !a.classList.contains('dwg')) {
-        warnings.push(`PDF link missing class="pdf" or class="dwg": ${base || cleanText(a.textContent)}`);
-      }
-    }
-    if (/vertiv\s+manuals/i.test(label)) {
-      if (!tmp.querySelector('.product_info2 .lit_name')) {
-        warnings.push('Vertiv Manuals article does not use approved .product_info2 literature cards (.lit_name / .lit_info / .lit_info2).');
-      }
-    }
 
-    // SGO prose & notation checks (plain text only)
-    const plain = (tmp.innerText || tmp.textContent || '');
-    const spacedUnits = plain.match(/\b\d+(?:\.\d+)?(?:\s+|-)(?:VAC|VDC|kVA|kW|Hz|mm|cm|kg|Pa|dB|°C|V|A|W)\b/g);
-    if (spacedUnits && spacedUnits.length) {
-      warnings.push(`SGO unit spacing/hyphenation (${Array.from(new Set(spacedUnits)).slice(0, 4).join(', ')}) — close up abbreviated units (e.g. 5V, 3kVA, 19mm).`);
-    }
-    if (/\b(click on|click at)\b/i.test(plain)) {
-      warnings.push('SGO wording: avoid "click on" / "click at" (use "Click <Label>").');
-    }
-    if (/\b(Save|OK|Done|Cancel|Apply|Next|Finish)\s+button\b/i.test(plain)) {
-      warnings.push('SGO wording: omit "button" after a named UI button (e.g. "Click Save").');
-    }
-
-    return { errors, warnings };
-  }
-
-  function safeAutoFixEgainHtml(rawHtml) {
-    let s = String(rawHtml || '').trim();
-    const tmp = document.createElement('div');
-    tmp.innerHTML = s;
-    // Strip h1 & legacy #index
-    tmp.querySelectorAll('h1, #index').forEach((el) => el.remove());
-    // Ensure single custom-article-div wrapper
-    let root = tmp.querySelector('#custom-article-div');
-    if (!root) {
-      root = document.createElement('div');
-      root.id = 'custom-article-div';
-      root.setAttribute('title', FIXED_JS_THEME);
-      while (tmp.firstChild) root.appendChild(tmp.firstChild);
-      tmp.appendChild(root);
-    } else {
-      root.setAttribute('title', FIXED_JS_THEME);
-    }
-    // Fix sequential main .section IDs (a, b, c...)
-    const mainSections = Array.from(root.querySelectorAll('.section')).filter((sec) => !sec.parentElement || !sec.parentElement.closest('.section'));
-    mainSections.forEach((sec, idx) => sec.setAttribute('id', String.fromCharCode(97 + idx)));
-    // ref-dynamic -> ref-modal
-    root.querySelectorAll('.ref-dynamic').forEach((el) => { el.classList.remove('ref-dynamic'); el.classList.add('ref-modal'); });
-    // Unwrap <em>/<strong>/<b>/<i> inside .ref-modal triggers (never touches src/href!)
-    root.querySelectorAll('.ref-modal em, .ref-modal strong, .ref-modal b, .ref-modal i').forEach((el) => {
-      const p = el.parentNode;
-      while (el.firstChild) p.insertBefore(el.firstChild, el);
-      el.remove();
-    });
-    // Close up spaced/hyphenated abbreviated units in text nodes ONLY (never touches URLs/attributes)
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
-    let node;
-    while ((node = walker.nextNode())) {
-      node.nodeValue = node.nodeValue.replace(/\b(\d+(?:\.\d+)?)(?:\s+|-)(VAC|VDC|kVA|kW|Hz|mm|cm|kg|Pa|dB|°C)\b/g, '$1$2');
-    }
-    return root.outerHTML;
-  }
-
-  async function runDevelopAuditBatch(items) {
-    developState.logEntries = [];
-    developState.lastCleanHtml = '';
-    developState.counts = { files: 0, passed: 0, warnings: 0, errors: 0 };
-    ui.devLog.innerHTML = '';
-    for (let i = 0; i < items.length; i++) {
-      const it = items[i];
-      const res = auditEgainArticleHtml(it.rawText, it.name);
-      developState.counts.files++;
-      developState.counts.errors += res.errors.length;
-      developState.counts.warnings += res.warnings.length;
-      if (res.errors.length === 0 && res.warnings.length === 0) {
-        developState.counts.passed++;
-        addDevelopLog('✅', `${it.name} — 100% compliant`, '#6ee7b7', it.name);
+      if (!src || /^file:/i.test(src) || /^data:/i.test(src) || !/^https?:\/\//i.test(src)) {
+        unlinkedImgSrcs.push(src || '(empty src)');
       } else {
-        for (const err of res.errors) addDevelopLog('❌', `${it.name}: ${err}`, '#fda4af', it.name);
-        for (const w of res.warnings) addDevelopLog('⚠️', `${it.name}: ${w}`, '#fcd34d', it.name);
+        liveCheckImgUrls.add(src);
       }
-      setTabProgress('develop', Math.round(((i + 1) / Math.max(1, items.length)) * 100));
+
+      if (fileName && /\.png$/i.test(fileName)) {
+        const stem = fileName.replace(/\.png$/i, '');
+        if (/[A-Z]/.test(fileName) || /[ijlo]$/i.test(stem)) {
+          badNameImgs.push(fileName);
+        }
+      }
     }
-    updateDevelopStatsUI();
-    const c = developState.counts;
-    const tone = c.errors > 0 ? 'error' : c.warnings > 0 ? 'warn' : 'done';
-    setDevelopStatus(`Checked ${c.files} file(s): ${c.passed} passed · ${c.warnings} warning(s) · ${c.errors} error(s).`, tone);
+
+    if (badAltSrcs.length) {
+      pushFinding('Accessibility', 'Images', `${badAltSrcs.length} image(s) lack meaningful alt text. ${badAltSrcs.slice(0, 3).join('; ')}`, 'Add concise, accurate alt text. Preserve each src and all media URLs exactly.');
+    }
+
+    const dupImgs = Array.from(imgSrcCounts.entries()).filter(([, n]) => n > 1);
+    for (const [src, count] of dupImgs) {
+      pushFinding('Media placement', 'Repeated image elements', `${src} (${count} occurrences)`, 'Inspect the repeated placements. Remove accidental duplicate displays, retaining the intended modal target and unchanged URL.');
+    }
+
+    if (unlinkedImgSrcs.length) {
+      pushFinding('Media linking', 'Image src', `${unlinkedImgSrcs.length} image(s) not linked to eGain Media Server: ${unlinkedImgSrcs.slice(0, 3).join('; ')}`, 'Upload the image(s) to eGain Media Server and replace the local/relative src with the Media Server URL.', true);
+    }
+
+    if (badNameImgs.length) {
+      pushFinding('Media naming', 'Image filenames', `Non-compliant PNG filename(s) (uppercase or prohibited suffix i/j/l/o): ${Array.from(new Set(badNameImgs)).slice(0, 5).join(', ')}`, 'Verify image filenames follow lowercase PNG convention and skip suffix letters i, j, l, and o (only rename if authorized).');
+    }
+
+    if (testMedia && liveCheckImgUrls.size > 0) {
+      const brokenImgs = [];
+      for (const url of liveCheckImgUrls) {
+        const res = await testMediaImageUrl(url);
+        if (res.ok === false) brokenImgs.push(url);
+      }
+      if (brokenImgs.length) {
+        pushFinding('Media linking', 'Broken image', `${brokenImgs.length} linked image(s) failed to load in browser: ${brokenImgs.slice(0, 3).join('; ')}`, 'Verify the file exists on eGain Media Server and re-link the correct Media Server URL.', true);
+      }
+    }
+
+    // ref-dynamic & ref-modal emphasis checks
+    const refDyn = Array.from(body.querySelectorAll('.ref-dynamic'));
+    if (refDyn.length) {
+      pushFinding('Media placement', 'Image triggers', `${refDyn.length} ref-dynamic trigger(s) found instead of ref-modal.`, 'Replace ref-dynamic with ref-modal unless explicitly requested otherwise.');
+    }
+    const styledTriggers = Array.from(body.querySelectorAll('.ref-modal')).filter((el) => el.closest('em, strong, b, i') || el.querySelector('em, strong, b, i'));
+    if (styledTriggers.length) {
+      pushFinding('Media placement', 'Image triggers', `${styledTriggers.length} ref-modal trigger(s) wrapped in or containing emphasis/bold tags. Example: ${cleanText(styledTriggers[0].textContent).slice(0, 80)}`, 'Leave ref-modal trigger text un-emphasized; remove <em>, <strong>, <b>, or <i> from linked triggers.');
+    }
+
+    // 10. Links: PDFs, DWGs, internal #anchors, cross-article links, Markdown-in-HTML
+    const links = Array.from(body.querySelectorAll('a'));
+    const unlinkedMediaHrefs = [];
+    const missingPdfClass = [];
+    const missingDwgClass = [];
+    const brokenAnchors = [];
+    const unlinkedArticleHrefs = [];
+    const emptyHrefs = [];
+    const styledLinks = [];
+    const liveCheckPdfUrls = new Set();
+
+    for (const a of links) {
+      const href = (a.getAttribute('href') || '').trim();
+      const txt = cleanText(a.textContent);
+      const cls = (a.getAttribute('class') || '').toLowerCase();
+
+      if (a.closest('em, strong, b, i') || a.querySelector('em, strong, b, i')) {
+        styledLinks.push(txt || href);
+      }
+
+      if (!href || href === '#' || /^javascript:/i.test(href)) {
+        emptyHrefs.push(`"${txt.slice(0, 60)}" (href="${href}")`);
+        continue;
+      }
+
+      if (/^#/.test(href)) {
+        const targetId = href.slice(1);
+        if (targetId && !idCounts.has(targetId)) {
+          brokenAnchors.push(`"${txt.slice(0, 50)}" -> ${href}`);
+        }
+        continue;
+      }
+
+      if (/^mailto:|^tel:/i.test(href)) continue;
+
+      const isHttp = /^https?:\/\//i.test(href);
+      const isPdfOrDwg = /\.(pdf|dwg|dxf|docx?|xlsx?)(\?|#|$)/i.test(href);
+      const isHtmLink = /\.html?(\?|#|$)/i.test(href);
+      const looksSchematic = /\.(dwg|dxf)(\?|#|$)/i.test(href) || /schematic|wiring\s+diagram|drawing|dwg/i.test(txt + ' ' + href);
+
+      if (isPdfOrDwg) {
+        if (!isHttp) {
+          unlinkedMediaHrefs.push(`"${txt.slice(0, 50)}" -> ${href}`);
+        } else {
+          liveCheckPdfUrls.add(href);
+        }
+        if (/\.pdf(\?|#|$)/i.test(href) || /\.dwg(\?|#|$)/i.test(href)) {
+          if (looksSchematic && !/\bdwg\b/.test(cls)) {
+            missingDwgClass.push(`"${txt.slice(0, 50)}" (${href.split('/').pop()})`);
+          } else if (!looksSchematic && /\.pdf(\?|#|$)/i.test(href) && !/\bpdf\b/.test(cls)) {
+            missingPdfClass.push(`"${txt.slice(0, 50)}" (${href.split('/').pop()})`);
+          }
+        }
+      } else if (isHtmLink && !isHttp) {
+        unlinkedArticleHrefs.push(`"${txt.slice(0, 50)}" -> ${href}`);
+      } else if (!isHttp && !href.startsWith('/')) {
+        unlinkedArticleHrefs.push(`"${txt.slice(0, 50)}" -> ${href}`);
+      }
+    }
+
+    if (unlinkedMediaHrefs.length) {
+      pushFinding('Media linking', 'Linked PDF/DWG', `${unlinkedMediaHrefs.length} file link(s) use relative/local paths instead of Media Server URLs: ${unlinkedMediaHrefs.slice(0, 3).join('; ')}`, 'Upload the PDF/DWG file(s) to eGain Media Server and update href to the Media Server URL.', true);
+    }
+    if (missingPdfClass.length) {
+      pushFinding('Media linking', 'PDF link class', `${missingPdfClass.length} PDF link(s) missing class="pdf": ${missingPdfClass.slice(0, 3).join('; ')}`, 'Add class="pdf" to non-drawing PDF document links while preserving the exact media URL.', true);
+    }
+    if (missingDwgClass.length) {
+      pushFinding('Media linking', 'Schematic/DWG link class', `${missingDwgClass.length} schematic/drawing link(s) missing class="dwg": ${missingDwgClass.slice(0, 3).join('; ')}`, 'Use class="dwg" for schematic or drawing file links while preserving the exact media URL.', true);
+    }
+    if (brokenAnchors.length) {
+      pushFinding('Article linking', 'Internal anchor', `${brokenAnchors.length} internal fragment link(s) point to missing IDs: ${brokenAnchors.slice(0, 3).join('; ')}`, 'Fix each #anchor href to match an existing section/element ID in this article.', true);
+    }
+    if (unlinkedArticleHrefs.length) {
+      pushFinding('Article linking', 'Article link', `${unlinkedArticleHrefs.length} unlinked local/relative article href(s): ${unlinkedArticleHrefs.slice(0, 3).join('; ')}`, 'Replace local/relative .htm links with valid eGain article links.', true);
+    }
+    if (emptyHrefs.length) {
+      pushFinding('Article linking', 'Empty or placeholder link', `${emptyHrefs.length} link(s) have empty or placeholder href: ${emptyHrefs.slice(0, 3).join('; ')}`, 'Link each anchor to its valid eGain article or media target, or remove unused anchor tags.', true);
+    }
+    if (styledLinks.length) {
+      pushFinding('Style / SGO', 'Linked text formatting', `${styledLinks.length} linked phrase(s) formatted with bold/italic tags. Example: ${styledLinks[0].slice(0, 80)}`, 'Do not italicize or bold words/phrases that link to an image, article, or file.');
+    }
+    if (/\[[^\]]+\]\((https?:\/\/|\.\.\/|media\/)/i.test(raw)) {
+      pushFinding('HTML', 'Markdown syntax', 'Raw Markdown link syntax [text](url) detected inside HTML.', 'Convert Markdown syntax to proper HTML <a> or <img> markup.');
+    }
+
+    if (testMedia && liveCheckPdfUrls.size > 0) {
+      const brokenPdfs = [];
+      for (const url of liveCheckPdfUrls) {
+        const res = await testMediaLinkUrl(url);
+        if (res.ok === false) brokenPdfs.push(`${url} (${res.reason})`);
+      }
+      if (brokenPdfs.length) {
+        pushFinding('Media linking', 'Broken PDF/file link', `${brokenPdfs.length} linked file(s) returned 404/410: ${brokenPdfs.slice(0, 2).join('; ')}`, 'Verify the file exists on eGain Media Server and update the link to the valid Media Server URL.', true);
+      }
+    }
+
+    // 11. SGO Style & Procedure checks (/develop-egain-content Sec 5A & 5B)
+    const legacyTags = Array.from(body.querySelectorAll('b, i'));
+    if (legacyTags.length) {
+      pushFinding('Style / SGO', 'Semantic markup', `${legacyTags.length} non-semantic <b> or <i> tag(s) found.`, 'Use <em> for software UI labels and <strong> for physical buttons, switches, or controls instead of <i> or <b>.');
+    }
+
+    const spacedUnits = plain.match(/\b\d+(?:\.\d+)?(?:\s+|-)(?:V|VAC|VDC|A|Hz|kHz|MHz|W|kW|kVA|VA|mm|cm|m|g|kg|Pa|kPa|dB|°C|°F)\b/g);
+    if (spacedUnits && spacedUnits.length) {
+      const uniq = Array.from(new Set(spacedUnits)).slice(0, 6);
+      pushFinding('Style / SGO', 'Unit notation', `Spaced or hyphenated numeric-unit form(s): ${uniq.join(', ')}`, 'Close up numeric quantities with abbreviated/symbolic units (e.g., 5V, 32A, 19mm, 3kVA, 220VAC).');
+    }
+
+    const uiVerbMatches = plain.match(/\b(?:click\s+on|click\s+at|press\s+the\s+\w+\s+button|click\s+the\s+\w+\s+button)\b/gi);
+    if (uiVerbMatches && uiVerbMatches.length) {
+      const uniq = Array.from(new Set(uiVerbMatches)).slice(0, 4);
+      pushFinding('Style / SGO', 'UI action wording', `Non-SGO UI action wording: ${uniq.join(', ')}`, 'Use SGO action wording (e.g., Click Save, Press ON); omit "button" after a named button and avoid "click on" / "click at".');
+    }
+
+    const olSteps = Array.from(body.querySelectorAll('ol > li'));
+    const responseSteps = [];
+    for (const li of olSteps) {
+      const t = cleanText(li.textContent);
+      if (/^The\s+[^.]{2,60}\s+(?:appears|is\s+displayed|opens|is\s+shown|turns\s+(?:on|off|green|red)|starts|completes|reboots)\b/i.test(t)) {
+        responseSteps.push(t.slice(0, 110));
+      }
+    }
+    if (responseSteps.length) {
+      pushFinding('Procedure', 'Numbered step', `${responseSteps.length} numbered step(s) appear to be system responses rather than user actions. Example: ${responseSteps[0]}`, 'Check whether this is a system response rather than a user action. Keep a pure result with its initiating action; preserve sequence.');
+    }
+
+    return {
+      findings,
+      reviewScope: testMedia
+        ? 'Reviewed live HTML and prose; linked media and article links tested'
+        : 'Reviewed live HTML, prose, and link syntax',
+    };
   }
 
-  ui.tabDevelop.addEventListener('click', () => switchTab('develop'));
-  ui.devLive.addEventListener('click', () => {
-    const html = readOpenArticleBodyHtml();
-    const titleEl = document.querySelector('.article-name-component_input-span');
-    const title = titleEl ? cleanText(titleEl.getAttribute('title') || titleEl.textContent) : 'Open Article';
-    if (!html) {
-      setDevelopStatus('Open an eGain article first so ePilot can audit its HTML body.', 'warn');
+  function sanitizeReviewCsvName(articleId, title) {
+    const idPart = (articleId || 'NO-ID').replace(/[<>:"/\\|?*\x00-\x1F]+/g, '').trim();
+    const titlePart = (title || 'Untitled').replace(/[<>:"/\\|?*\x00-\x1F]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 110);
+    return `${idPart}_${titlePart}_Review.csv`;
+  }
+
+  function buildReviewZipAndDownload() {
+    if (!reviewState.results.length) return '';
+    const csvCell = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+    const entries = [];
+
+    const regLines = ['Article ID,Article Title,Comments,Review Scope,Folder Path'];
+    const usedNames = new Set(['Article_Review_Register.csv']);
+
+    for (const r of reviewState.results) {
+      regLines.push([
+        csvCell(r.articleId),
+        csvCell(r.articleTitle),
+        csvCell(r.findings.length),
+        csvCell(r.reviewScope),
+        csvCell(r.folderPath),
+      ].join(','));
+
+      let csvName = sanitizeReviewCsvName(r.articleId, r.articleTitle);
+      if (usedNames.has(csvName)) {
+        let n = 2;
+        const base = csvName.replace(/_Review\.csv$/i, '');
+        while (usedNames.has(`${base}_${n}_Review.csv`)) n++;
+        csvName = `${base}_${n}_Review.csv`;
+      }
+      usedNames.add(csvName);
+
+      const artLines = ['Article ID,Article Title,Category,Location,Evidence / Current Content,Recommended Correction'];
+      if (r.findings.length === 0) {
+        artLines.push([
+          csvCell(r.articleId),
+          csvCell(r.articleTitle),
+          csvCell('Status'),
+          csvCell('Entire article'),
+          csvCell('No issues found.'),
+          csvCell('Article passed all automated eGain, SGO, media-linking, and article-linking checks.'),
+        ].join(','));
+      } else {
+        for (const f of r.findings) {
+          artLines.push([
+            csvCell(r.articleId),
+            csvCell(r.articleTitle),
+            csvCell(f.category),
+            csvCell(f.location),
+            csvCell(f.evidence),
+            csvCell(f.recommendation),
+          ].join(','));
+        }
+      }
+      entries.push({ name: csvName, content: '\uFEFF' + artLines.join('\r\n') });
+    }
+
+    entries.unshift({ name: 'Article_Review_Register.csv', content: '\uFEFF' + regLines.join('\r\n') });
+
+    const zipBytes = makeZipUint8(entries);
+    const zipName = `${sanitizeFilename(reviewState.rootName || 'eGain')}_Article_Peer_Review.zip`;
+    triggerDownload(zipBytes, zipName, 'application/zip');
+    showPanelToast(`📦 Saved ${zipName} (${reviewState.results.length} CSVs + Register)`, 'ok');
+    return zipName;
+  }
+
+  async function runReview(resume = false) {
+    if (state.running) return;
+    const canResume = resume && reviewState.stoppedMidRun && reviewState.folders.length > 0 && reviewState.resumeIndex < reviewState.folders.length;
+    const rootTr = getSelectedFolderRow();
+    if (!canResume && !rootTr) {
+      setReviewStatus('Please click a folder in the eGain Folders tree first, then click Start Review.', 'warn');
       return;
     }
-    runDevelopAuditBatch([{ name: title, rawText: html }]);
-  });
-  ui.devFix.addEventListener('click', async () => {
-    const html = readOpenArticleBodyHtml();
-    const titleEl = document.querySelector('.article-name-component_input-span');
-    const title = titleEl ? cleanText(titleEl.getAttribute('title') || titleEl.textContent) : 'Open Article';
-    if (!html) {
-      setDevelopStatus('Open an eGain article first to run Safe Auto-Fix.', 'warn');
-      return;
+
+    const optTestMedia = ui.revTestMedia ? !!ui.revTestMedia.checked : true;
+    const optAutoZip = ui.revAutoZip ? !!ui.revAutoZip.checked : true;
+
+    state.running = true;
+    state.paused = false;
+    state.stopRequested = false;
+    activeRunTab = 'review';
+    activeRunStartedAt = Date.now();
+    renderTabRunIndicators();
+
+    if (!canResume) {
+      reviewState.stoppedMidRun = false;
+      reviewState.resumeIndex = 0;
+      reviewState.doneKeys = new Set();
+      reviewState.results = [];
+      reviewState.counts = { reviewed: 0, clean: 0, comments: 0, linkIssues: 0 };
+      reviewState.mediaCache = new Map();
+      const rootInfo = getFolderInfo(rootTr);
+      reviewState.rootName = rootInfo.name;
+      reviewState.rootPath = computeFolderPath(rootTr);
+      ui.revLog.innerHTML = '';
+      updateReviewStatsUI();
+      updateReviewButtons();
+      setTabProgress('review', 2);
+      setReviewStatus(`Expanding all subfolders under "${reviewState.rootName}"...`, 'info');
+    } else {
+      reviewState.stoppedMidRun = false;
+      updateReviewButtons();
+      setReviewStatus(`Resuming review of "${reviewState.rootName}" from folder ${reviewState.resumeIndex + 1}/${reviewState.folders.length}...`, 'info');
     }
-    const fixed = safeAutoFixEgainHtml(html);
-    developState.lastCleanHtml = fixed;
-    // If CKEditor is currently in editable Draft mode, apply directly into editor; otherwise copy to clipboard!
-    const f = document.querySelector('iframe.cke_wysiwyg_frame');
-    const inEdit = Boolean((f && f.contentDocument && f.contentDocument.body && f.contentDocument.body.getAttribute('contenteditable') === 'true') || document.querySelector('textarea.cke_source'));
-    if (inEdit) {
-      try {
-        await setEditorBodyHtml(fixed);
-        await runDevelopAuditBatch([{ name: title, rawText: fixed }]);
-        setDevelopStatus('✨ Applied safe auto-fixes directly into CKEditor (all media URLs preserved)! Review & Save when ready.', 'done');
-        return;
-      } catch (_) {}
-    }
-    await runDevelopAuditBatch([{ name: title, rawText: fixed }]);
-    try { await navigator.clipboard.writeText(fixed); } catch (_) {}
-    setDevelopStatus('✨ Safe Auto-Fix ready & copied to clipboard (open Edit mode to apply directly into CKEditor).', 'done');
-  });
-  ui.devCopyHtml.addEventListener('click', async () => {
-    if (!developState.lastCleanHtml) return;
+
+    let lastBodyHtml = '';
+    let lastArticleId = '';
+
     try {
-      await navigator.clipboard.writeText(developState.lastCleanHtml);
-      showPanelToast('✅ Copied cleaned eGain HTML!', 'ok');
-    } catch (_) {}
-  });
-  ui.devExport.addEventListener('click', () => exportCsvLog(developState.logEntries, 'ePilot_Develop_Audit'));
-  ui.devPick.addEventListener('click', () => ui.devDir.click());
-  ui.devZipPick.addEventListener('click', () => ui.devZip.click());
-  ui.devDir.addEventListener('change', async (e) => {
-    const files = Array.from(e.target.files || []).filter((f) => /\.(html?|xhtml)$/i.test(f.name) && !f.name.startsWith('.'));
-    if (!files.length) { e.target.value = ''; return; }
-    setDevelopStatus(`Auditing ${files.length} .htm file(s)...`, 'info');
-    const items = [];
-    for (const f of files) {
-      let rawText = '';
-      try { rawText = await f.text(); } catch (err) { rawText = ''; }
-      items.push({ name: f.name, rawText });
-    }
-    await runDevelopAuditBatch(items);
-    e.target.value = '';
-  });
-  ui.devZip.addEventListener('change', async (e) => {
-    const zf = e.target.files && e.target.files[0];
-    if (!zf) return;
-    try {
-      setDevelopStatus(`Auditing ${zf.name}...`, 'info');
-      const buf = await zf.arrayBuffer();
-      const bytes = new Uint8Array(buf);
-      const dv = new DataView(buf);
-      let eocd = -1;
-      for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
-        if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+      const folders = canResume ? reviewState.folders : await expandSubtree(rootTr);
+      reviewState.folders = folders;
+      state.folders = folders;
+      state.stats.foldersTotal = folders.length;
+      renderLiveTree(true);
+
+      for (let fIdx = canResume ? reviewState.resumeIndex : 0; fIdx < folders.length; fIdx++) {
+        if (state.stopRequested) {
+          reviewState.resumeIndex = fIdx;
+          break;
+        }
+        await waitWhilePaused();
+        if (state.stopRequested) {
+          reviewState.resumeIndex = fIdx;
+          break;
+        }
+
+        const folder = folders[fIdx];
+        folder.status = 'scanning';
+        folder.currentArticle = '';
+        renderLiveTree(true);
+        setReviewStatus(`Folder ${fIdx + 1}/${folders.length}: ${folder.name}`, 'info');
+        setTabProgress('review', Math.max(5, Math.round((fIdx / Math.max(1, folders.length)) * 100)));
+
+        try {
+          await selectFolderAndWait(folder);
+
+          if (!isArticleListEmpty()) {
+            let pageNum = 1;
+            let totalPages = 1;
+
+            do {
+              if (state.stopRequested) break;
+              await waitWhilePaused();
+
+              const pag = getPaginationInfo();
+              pageNum = pag.current;
+              totalPages = pag.total;
+
+              const pageTargets = getArticleRows()
+                .map((tr) => parseArticleRowMetadata(tr))
+                .filter((m) => m.title || m.articleId);
+
+              for (let rIdx = 0; rIdx < pageTargets.length; rIdx++) {
+                if (state.stopRequested) break;
+                await waitWhilePaused();
+                if (state.stopRequested) break;
+
+                const target = pageTargets[rIdx];
+                const dedupeKey = target.articleId || `${folder.path}::${target.title}`;
+                if (reviewState.doneKeys.has(dedupeKey)) continue;
+
+                const liveTr = getArticleRows().find((tr) => {
+                  const m = parseArticleRowMetadata(tr);
+                  return (target.articleId && m.articleId === target.articleId) || m.title === target.title;
+                });
+                if (!liveTr) continue;
+
+                const rowMeta = parseArticleRowMetadata(liveTr);
+                if (!rowMeta.title && !rowMeta.articleId) continue;
+
+                folder.currentArticle = rowMeta.title;
+                setTreeArticleStatus(folder, rowMeta.articleId || rowMeta.title, rowMeta.title, 'active');
+                renderLiveTree(true);
+                setReviewStatus(`Folder ${fIdx + 1}/${folders.length} (${folder.name}) · Reviewing ${rIdx + 1}/${pageTargets.length}: ${rowMeta.title}`, 'info');
+
+                try {
+                  let detail = await openAndExtractArticle(rowMeta);
+                  if (lastArticleId && rowMeta.articleId && lastArticleId !== rowMeta.articleId && detail.bodyHtml && detail.bodyHtml.length > 50 && detail.bodyHtml === lastBodyHtml) {
+                    await sleep(1200);
+                    detail = await openAndExtractArticle(rowMeta);
+                  }
+                  lastBodyHtml = detail.bodyHtml || '';
+                  lastArticleId = rowMeta.articleId || '';
+
+                  const urlOwnerFolderId = detail.url ? (detail.url.match(/\/folder\/(\d+)/) || [])[1] || '' : '';
+                  let resolvedFolder = folder;
+                  if (urlOwnerFolderId && folder.folderId && urlOwnerFolderId !== folder.folderId) {
+                    const matched = folders.find((f) => f.folderId === urlOwnerFolderId);
+                    if (matched) resolvedFolder = matched;
+                  }
+
+                  const rev = await reviewArticleForPeerCsv({
+                    articleId: rowMeta.articleId || detail.numericId || '',
+                    title: rowMeta.title || 'Untitled',
+                    folderPath: resolvedFolder.path || folder.path,
+                    bodyHtml: detail.bodyHtml || '',
+                    bodyText: detail.bodyText || '',
+                    testMedia: optTestMedia,
+                  });
+
+                  reviewState.doneKeys.add(dedupeKey);
+                  reviewState.results.push({
+                    articleId: rowMeta.articleId || detail.numericId || '',
+                    articleTitle: rowMeta.title || 'Untitled',
+                    folderPath: resolvedFolder.path || folder.path,
+                    reviewScope: rev.reviewScope,
+                    findings: rev.findings,
+                  });
+
+                  const linkCount = rev.findings.filter((f) => f.isLinkIssue).length;
+                  reviewState.counts.reviewed++;
+                  if (rev.findings.length === 0) {
+                    reviewState.counts.clean++;
+                    addReviewLog('✅', `${rowMeta.articleId || ''} ${rowMeta.title} — 0 issues`, '#6ee7b7');
+                  } else {
+                    reviewState.counts.comments += rev.findings.length;
+                    reviewState.counts.linkIssues += linkCount;
+                    const tag = linkCount > 0 ? `${rev.findings.length} comment(s), ${linkCount} link issue(s)` : `${rev.findings.length} comment(s)`;
+                    addReviewLog(linkCount > 0 ? '🔗' : '⚠️', `${rowMeta.articleId || ''} ${rowMeta.title} — ${tag}`, linkCount > 0 ? '#fda4af' : '#fcd34d');
+                  }
+                  updateReviewStatsUI();
+                  setTreeArticleStatus(folder, rowMeta.articleId || rowMeta.title, rowMeta.title, 'done');
+                } catch (err) {
+                  setTreeArticleStatus(folder, rowMeta.articleId || rowMeta.title, rowMeta.title, 'error');
+                  addReviewLog('❌', `${rowMeta.title}: ${err.message || err}`, '#fda4af');
+                }
+              }
+
+              if (state.stopRequested) break;
+              if (pageNum < totalPages) {
+                const moved = await goToNextPage();
+                if (!moved) break;
+              }
+            } while (pageNum < totalPages);
+          }
+
+          folder.status = 'done';
+          state.stats.foldersDone = fIdx + 1;
+          renderLiveTree(true);
+        } catch (err) {
+          folder.status = 'error';
+          addReviewLog('❌', `Folder "${folder.name}": ${err.message || err}`, '#fda4af');
+        }
       }
-      if (eocd === -1) throw new Error('Invalid .zip archive.');
-      const cdCount = dv.getUint16(eocd + 10, true);
-      const cdOffset = dv.getUint32(eocd + 16, true);
-      const dec = new TextDecoder('utf-8');
-      const items = [];
-      let p = cdOffset;
-      for (let i = 0; i < cdCount; i++) {
-        if (dv.getUint32(p, true) !== 0x02014b50) break;
-        const method = dv.getUint16(p + 10, true);
-        const compSize = dv.getUint32(p + 20, true);
-        const nameLen = dv.getUint16(p + 28, true);
-        const extraLen = dv.getUint16(p + 30, true);
-        const commentLen = dv.getUint16(p + 32, true);
-        const localOff = dv.getUint32(p + 42, true);
-        const name = dec.decode(bytes.subarray(p + 46, p + 46 + nameLen)).replace(/\\/g, '/');
-        p += 46 + nameLen + extraLen + commentLen;
-        if (!name || name.endsWith('/') || name.startsWith('__MACOSX/')) continue;
-        const base = name.split('/').pop() || '';
-        if (!/\.(html?|xhtml)$/i.test(base) || base.startsWith('.')) continue;
-        const rawText = await readZipEntryText(bytes, dv, { name, method, compSize, localOff });
-        items.push({ name: base, rawText });
+
+      if (state.stopRequested) {
+        reviewState.stoppedMidRun = true;
+        setReviewStatus(`Stopped at folder ${reviewState.resumeIndex + 1}/${folders.length}. Reviewed ${reviewState.counts.reviewed} article(s) — click Resume Review or Download Review ZIP.`, 'warn');
+      } else {
+        reviewState.stoppedMidRun = false;
+        setTabProgress('review', 100);
+        let zipMsg = '';
+        if (optAutoZip && reviewState.results.length > 0) {
+          const zName = buildReviewZipAndDownload();
+          zipMsg = ` Saved ${zName} to Downloads!`;
+        }
+        setReviewStatus(`Review complete! ${reviewState.counts.reviewed} article(s) reviewed (${reviewState.counts.clean} clean · ${reviewState.counts.comments} comment(s) · ${reviewState.counts.linkIssues} link issue(s)).${zipMsg}`, 'done');
       }
-      await runDevelopAuditBatch(items);
     } catch (err) {
-      setDevelopStatus(`⚠️ Could not audit ZIP: ${err.message || err}`, 'error');
+      setReviewStatus(`⚠️ Review error: ${err.message || err}`, 'error');
+    } finally {
+      state.running = false;
+      state.paused = false;
+      state.stopRequested = false;
+      activeRunTab = '';
+      renderTabRunIndicators();
+      updateReviewButtons();
+      updateHeaderProgress();
     }
-    e.target.value = '';
+  }
+
+  ui.tabReview.addEventListener('click', () => switchTab('review'));
+  ui.revStart.addEventListener('click', () => runReview(reviewState.stoppedMidRun));
+  ui.revReset.addEventListener('click', () => {
+    reviewState.stoppedMidRun = false;
+    reviewState.resumeIndex = 0;
+    reviewState.doneKeys = new Set();
+    reviewState.results = [];
+    reviewState.counts = { reviewed: 0, clean: 0, comments: 0, linkIssues: 0 };
+    reviewState.mediaCache = new Map();
+    updateReviewStatsUI();
+    ui.revLog.innerHTML = '<div style="color:#64748b;text-align:center;padding:10px;">Peer review results will appear here.</div>';
+    setReviewStatus('Progress cleared. Select a folder in eGain and click Start Review.', 'info');
+    setTabProgress('review', 0);
+    updateReviewButtons();
   });
+  ui.revPause.addEventListener('click', () => {
+    state.paused = !state.paused;
+    updateReviewButtons();
+    setReviewStatus(state.paused ? 'Paused. Click Resume to continue.' : 'Resuming review...', 'info');
+  });
+  ui.revStop.addEventListener('click', () => {
+    state.stopRequested = true;
+    state.paused = false;
+    setReviewStatus('Stopping after current article...', 'info');
+  });
+  ui.revExportZip.addEventListener('click', () => buildReviewZipAndDownload());
+  updateReviewButtons();
 
   // Expose API on window for debugging/testing if needed
-  window.__egainScanner = { state, uploadState, importState, mediaState, roadmapState, developState, runScan, runUploadApply, runImportFolder, runLinkMedia, auditRoadmapXlsx, auditEgainArticleHtml, safeAutoFixEgainHtml, parseXlsxBuffer, exportExcel, exportJSON, exportHTMLReport };
+  window.__egainScanner = { state, uploadState, importState, mediaState, reviewState, runScan, runReview, reviewArticleForPeerCsv, buildReviewZipAndDownload, runUploadApply, runImportFolder, runLinkMedia, parseXlsxBuffer, exportExcel, exportJSON, exportHTMLReport };
 })();
