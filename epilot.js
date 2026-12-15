@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.1.0';
+  const VERSION = '7.1.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3387,11 +3387,6 @@ renderList();
       </div>
 
       <div id="egs-pane-actions" style="display:none;flex-direction:column;gap:7px;">
-        <label class="egs-safety-pill" style="margin-top:0;">
-          <input type="checkbox" id="egs-act-test-mode" checked />
-          <span>Test Mode (Zzz Archive only · block Publish)</span>
-        </label>
-
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
           <button id="egs-act-checkin" class="egs-btn egs-btn-sky">${SVG.checkin}<span>Check-In All</span></button>
           <button id="egs-act-publish" class="egs-btn egs-btn-emerald">${SVG.publish}<span>Publish All</span></button>
@@ -3500,10 +3495,6 @@ renderList();
         </div>
 
         <div class="egs-card" style="display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:#1e293b;">
-          <label class="egs-safety-pill" style="margin-top:0;">
-            <input type="checkbox" id="egs-imp-test-mode" checked />
-            <span>Test Mode (Zzz Archive only · block All Products &amp; Publish)</span>
-          </label>
           <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
             <span style="color:#475569;">After create</span>
             <select id="egs-imp-mode">
@@ -6750,17 +6741,8 @@ renderList();
       return;
     }
 
-    // Release Gate 3: Hard-stop safety boundary (when Test Mode is enabled)
-    if (testMode && postMode === 'publish') {
-      setImportStatus('🛑 SAFETY STOP: Publish is disabled while Test Mode is checked.', 'error');
-      return;
-    }
     if (postMode === 'publish' && /\bZzz Archive\b/i.test(destPath)) {
       setImportStatus('🛑 SAFETY STOP: Publishing inside Zzz Archive is permanently disabled. Switch to "Save & Check-In".', 'error');
-      return;
-    }
-    if (testMode && (/\bAll Products\b/i.test(destPath) || !/\bZzz Archive\b/i.test(destPath))) {
-      setImportStatus(`🛑 SAFETY STOP: Test Mode is ON — destination "${destPath}" must be inside Zzz Archive (writes to All Products are blocked).`, 'error');
       return;
     }
 
