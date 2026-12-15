@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '6.3.6';
+  const VERSION = '6.3.7';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1014,7 +1014,15 @@
       };
 
       const quietWait = 750;
-      const emptyExtraWait = 800;
+      const emptyExtraWait = 2000;
+
+      const hasFolderArticleXhrDone = () => {
+        if (!newFolderId) return false;
+        return getRecentApiResources(clickPerfTime).some((e) => {
+          const nm = String(e.name || '').toLowerCase();
+          return nm.includes(String(newFolderId).toLowerCase()) && (nm.includes('article') || nm.includes('content')) && e.responseEnd > 0;
+        });
+      };
 
       await waitForApiSettle(clickPerfTime, [newFolderId, 'article'], quietWait, 12000, hasNewRowsNow);
 
@@ -1026,13 +1034,24 @@
         }, 8000, 60);
       } else {
         await waitFor(() => !hasVisibleLoader(articleListWrap), 6000, 60);
-        // When moving from an empty folder to another folder, wait briefly in case the article-list XHR was queued after folder metadata
+        // When moving from an empty folder to another folder, wait until either real rows appear OR the target folder's article XHR completes and empty holds steady
         if (isArticleListEmpty()) {
-          await waitFor(hasNewRowsNow, emptyExtraWait, 60);
+          await waitFor(() => hasNewRowsNow() || hasFolderArticleXhrDone(), emptyExtraWait, 60);
+          if (isArticleListEmpty()) {
+            await sleep(350);
+            if (!hasNewRowsNow()) await waitFor(hasNewRowsNow, 500, 60);
+          }
         }
       }
 
-      await sleep(120);
+      // Require 2 consecutive identical article-list signatures 160ms apart so React has finished rendering
+      let stableSig = getArticleListSignature();
+      for (let st = 0; st < 8; st++) {
+        await sleep(160);
+        const nextSig = getArticleListSignature();
+        if (nextSig === stableSig && nextSig !== '__LOADING__' && !hasVisibleLoader(articleListWrap)) break;
+        stableSig = nextSig;
+      }
     }
 
     // Final check: wait for either real article rows or "No article to display"
@@ -1405,18 +1424,71 @@
               }
               renderLiveTree(false);
 
+              const findScanRowWithRecovery = async (target) => {
+                const matchRow = () => getArticleRows().find((tr) => {
+                  const m = parseArticleRowMetadata(tr);
+                  return (target.articleId && m.articleId === target.articleId) || (target.title && m.title === target.title);
+                });
+                let row = await waitFor(matchRow, 2200, 80);
+                if (row) return row;
+                // Scroll sweep for folders with 6+ / virtualized rows
+                const listWrap = document.querySelector('div.article_list_css');
+                if (listWrap) {
+                  for (const pos of [0, Math.floor(listWrap.scrollHeight / 2), listWrap.scrollHeight, 0]) {
+                    listWrap.scrollTop = pos;
+                    await sleep(160);
+                    row = matchRow();
+                    if (row) return row;
+                  }
+                }
+                // Force re-select the folder in case eGain drifted the article list
+                try {
+                  await selectFolderAndWait(folder, true);
+                  if (pageNum > 1) {
+                    const pInfo = getPaginationInfo();
+                    if (pInfo.current !== pageNum && pInfo.nextBtn) {
+                      for (let p = pInfo.current; p < pageNum; p++) {
+                        const np = getPaginationInfo();
+                        if (!np.nextBtn) break;
+                        np.nextBtn.click();
+                        await waitFor(() => getPaginationInfo().current === p + 1, 6000, 80);
+                        await sleep(300);
+                      }
+                    }
+                  }
+                } catch (_) {}
+                row = await waitFor(matchRow, 2500, 80);
+                if (row) return row;
+                if (listWrap) {
+                  for (const pos of [0, Math.floor(listWrap.scrollHeight / 2), listWrap.scrollHeight, 0]) {
+                    listWrap.scrollTop = pos;
+                    await sleep(160);
+                    row = matchRow();
+                    if (row) return row;
+                  }
+                }
+                return null;
+              };
+
               for (let rIdx = 0; rIdx < pageTargets.length; rIdx++) {
                 if (state.stopRequested) break;
                 await waitWhilePaused();
                 if (state.stopRequested) break;
 
                 const target = pageTargets[rIdx];
-                // Re-query the live row matching this articleId (or title)
-                const liveTr = getArticleRows().find((tr) => {
-                  const m = parseArticleRowMetadata(tr);
-                  return (target.articleId && m.articleId === target.articleId) || m.title === target.title;
-                });
-                if (!liveTr) continue;
+                // Re-query the live row with scroll-sweep & folder re-select recovery (never silently skip!)
+                const liveTr = await findScanRowWithRecovery(target);
+                if (!liveTr) {
+                  setTreeArticleStatus(folder, target.articleId || target.title, target.title || target.articleId, 'error');
+                  state.errors.push({
+                    folderPath: folder.path,
+                    articleTitle: target.title || '',
+                    articleId: target.articleId || '',
+                    error: 'Article row not found in list after scroll & folder re-select recovery',
+                  });
+                  renderLiveTree(false);
+                  continue;
+                }
 
                 const rowMeta = parseArticleRowMetadata(liveTr);
                 if (!rowMeta.title && !rowMeta.articleId) continue;
@@ -1487,6 +1559,19 @@
                   const matchedFolder = state.folders.find((f) => f.folderId === urlOwnerFolderId);
                   if (matchedFolder) {
                     resolvedFolder = matchedFolder;
+                    // Move Live Tree article row from stale folder to its true owning folder
+                    const artK = rowMeta.articleId || rowMeta.title;
+                    if (folder.treeArticles) {
+                      const stIdx = folder.treeArticles.findIndex((x) => x.key === artK);
+                      if (stIdx >= 0) {
+                        folder.treeArticles.splice(stIdx, 1);
+                        folder.articleCount = Math.max(0, (folder.articleCount || 1) - 1);
+                        folder.articleTotal = Math.max(folder.articleCount, (folder.articleTotal || 1) - 1);
+                      }
+                    }
+                    setTreeArticleStatus(matchedFolder, artK, rowMeta.title, 'done');
+                    matchedFolder.articleCount = (matchedFolder.articleCount || 0) + 1;
+                    matchedFolder.articleTotal = Math.max(matchedFolder.articleTotal || 0, matchedFolder.articleCount);
                     // Remove any false "Empty Folder" placeholder previously recorded for that true folder
                     for (let k = state.articles.length - 1; k >= 0; k--) {
                       if (
@@ -1616,12 +1701,14 @@
 
       const elapsed = formatDuration(Date.now() - state.startedAt);
       const acc = computeScanAccuracy();
+      const missedPending = state.folders.reduce((sum, f) => sum + (f.treeArticles ? f.treeArticles.filter((a) => a.status === 'pending').length : 0), 0);
       if (state.stopRequested && state.resumeIndex < state.folders.length) {
         state.stoppedMidScan = true;
         setStatus(`Stopped at folder ${state.resumeIndex}/${state.stats.foldersTotal} (${state.stats.articlesDone} articles · ${acc.pct}% accuracy). Click Resume Scan to continue or export partial results below.`);
       } else {
         state.stoppedMidScan = false;
-        setStatus(`Done in ${elapsed}! Scanned ${state.stats.foldersDone} folders and ${state.stats.articlesDone} articles (${acc.pct}% accuracy).`);
+        const missNote = missedPending > 0 ? ` · ⚠️ ${missedPending} missed` : '';
+        setStatus(`Done in ${elapsed}! Scanned ${state.stats.foldersDone} folders and ${state.stats.articlesDone} articles (${acc.pct}% accuracy${missNote}).`, missedPending > 0);
       }
       updateAccuracyUI();
     } catch (err) {
