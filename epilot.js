@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.1.4';
+  const VERSION = '7.2.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3484,7 +3484,7 @@ renderList();
         <div id="egs-imp-med-info" style="display:none;border-radius:9px;padding:6px 10px;font-size:11px;line-height:1.35;border:1px solid #38bdf8;background:#f0f9ff;color:#0369a1;"></div>
 
         <div id="egs-imp-tpl-box" class="egs-card" style="font-size:11px;color:#334155;line-height:1.35;padding:6px 10px;">
-          <div id="egs-imp-tpl-text"><span style="font-size:9.5px;text-transform:uppercase;letter-spacing:0.05em;color:#475569;font-weight:700;margin-right:6px;">Attributes</span><b style="color:#2563eb;">fLoadTKOTheme</b> · pauses on Article #1 to capture template</div>
+          <div id="egs-imp-tpl-text"><span style="font-size:9.5px;text-transform:uppercase;letter-spacing:0.05em;color:#475569;font-weight:700;margin-right:6px;">Attributes</span><b style="color:#2563eb;">fLoadTKOTheme</b> · opens on Article #1 right away, then runs hands-free</div>
           <button id="egs-imp-continue" class="egs-btn egs-btn-emerald" style="display:none;width:100%;margin-top:7px;">${SVG.play}<span>Continue Import (Use These Attributes)</span></button>
         </div>
 
@@ -6851,82 +6851,12 @@ renderList();
         return parentObj;
       };
 
-      // PHASE 1 (optional): Upload local Media folder to Media Server & build live Media Map before creating articles!
-      if (hasLocalMedia && !state.stopRequested) {
-        await uploadLocalMediaFolderForImport();
-        if (state.stopRequested) throw new Error('Stopped during Media Server upload.');
-      }
+      let mediaUploadedYet = false;
 
-      // PHASE 2: Create ALL folders first (top-down, parent-first) before creating any articles!
-      const folderPathsToEnsure = Array.from(new Set(
-        importState.folderOrder
-          .map((relKey) => {
-            const parts = relKey.split('/').filter(Boolean);
-            return (includeRoot ? parts : parts.slice(1)).join('/');
-          })
-          .filter(Boolean)
-      )).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b, undefined, { numeric: true }));
-
-      const phaseLbl = hasLocalMedia ? 'Phase 2/3' : 'Phase 1/2';
-      setImportStatus(`${phaseLbl}: Creating ${folderPathsToEnsure.length} folder(s)...`, 'info');
-      addImportLog('📁', `${phaseLbl}: Creating ${folderPathsToEnsure.length} folder(s) first...`, '#0369a1');
-
-      const failedFolders = [];
-      for (let fIdx = 0; fIdx < folderPathsToEnsure.length; fIdx++) {
-        if (state.stopRequested) break;
-        await waitWhilePaused();
-        if (state.stopRequested) break;
-        const relKey = folderPathsToEnsure[fIdx];
-        const parts = relKey.split('/');
-        setImportStatus(`Phase 1/2 — Folder ${fIdx + 1}/${folderPathsToEnsure.length}: ${relKey}`, 'info');
-        try {
-          await ensureFolderChain(parts);
-        } catch (err) {
-          failedFolders.push({ relKey, parts, err });
-          addImportLog('🔄', `Deferring folder retry (${relKey}): ${err.message || err}`, '#6b7280');
-        }
-        setTabProgress('import', Math.min(32, Math.round(((fIdx + 1) / Math.max(1, folderPathsToEnsure.length)) * 32)));
-      }
-
-      // Retry any deferred folders before Phase 2 begins so ALL folders exist before any article is created!
-      if (failedFolders.length > 0 && !state.stopRequested) {
-        setImportStatus(`Phase 1/2 — Retrying ${failedFolders.length} folder(s)...`, 'info');
-        const refreshBtn = document.querySelector('[data-testid*="refresh-folder" i], [title="Refresh"], button[aria-label="Refresh"]');
-        if (isElVisible(refreshBtn) && !panel.contains(refreshBtn)) {
-          refreshBtn.click();
-          await sleep(800);
-        }
-        await ensureAncestorChainExpanded(baseFolderObj.path);
-        for (let rIdx = 0; rIdx < failedFolders.length; rIdx++) {
-          if (state.stopRequested) break;
-          await waitWhilePaused();
-          if (state.stopRequested) break;
-          const { relKey, parts } = failedFolders[rIdx];
-          setImportStatus(`Phase 1/2 — Retrying folder ${rIdx + 1}/${failedFolders.length}: ${relKey}`, 'info');
-          try {
-            await ensureFolderChain(parts);
-          } catch (err) {
-            c.errors++;
-            updateImportStatsUI();
-            addImportLog('⚠️', `Folder failed (${relKey}): ${err.message || err}`, '#b91c1c');
-          }
-        }
-      }
-      setTabProgress('import', 35);
-
-      if (!state.stopRequested) {
-        addImportLog('✅', `Phase 1 complete (${c.folders} folder(s) ready). Starting Phase 2/2: Articles...`, '#047857');
-      }
-
-      // PHASE 2: Create ALL articles inside the already-created folder tree!
-      for (let i = canResume ? importState.resumeIndex : 0; i < importState.items.length; i++) {
-        if (state.stopRequested) { importState.resumeIndex = i; break; }
-        await waitWhilePaused();
-        if (state.stopRequested) { importState.resumeIndex = i; break; }
-
+      const processOneArticleItem = async (i) => {
         const item = importState.items[i];
         const itemKey = `${item.relFolderKey}/${item.fileName}`;
-        if (importState.doneKeys.has(itemKey)) continue;
+        if (importState.doneKeys.has(itemKey)) return;
 
         const targetParts = includeRoot
           ? item.relFolderParts
@@ -7104,7 +7034,23 @@ renderList();
             let chosenCtype = '';
             if (!importState.capturedTemplate) {
               await pauseForUserTemplateAttributes();
-              if (state.stopRequested) break;
+              if (state.stopRequested) return;
+              // Right after user clicks Continue Import, upload local Media folder (if selected) so Article #1 is also auto-linked before Save & Check-In!
+              if (hasLocalMedia && !mediaUploadedYet && !state.stopRequested) {
+                await uploadLocalMediaFolderForImport();
+                mediaUploadedYet = true;
+                if (state.stopRequested) return;
+                if (mediaState.map) {
+                  const medRes = rewriteHtmlWithMediaMap(bodyHtml, mediaState.map, { linkImgs: true, linkFiles: true, skipLinked: true });
+                  if (medRes.changed) {
+                    finalBodyHtml = medRes.html;
+                    await setEditorBodyHtml(finalBodyHtml);
+                  }
+                  if (medRes.linkedCount > 0 || medRes.missingFiles.length > 0) {
+                    mediaMatchNote = ` · assets: ${medRes.linkedCount} matched` + (medRes.missingFiles.length ? `, ${medRes.missingFiles.length} missing (${medRes.missingFiles.join(', ')})` : '');
+                  }
+                }
+              }
             } else {
               const attrsToApply = importState.capturedTemplate.map((a) => ({ ...a }));
               if (autoCtype) {
@@ -7203,10 +7149,98 @@ renderList();
           treeEntry.currentArticle = '';
           state.stats.foldersDone = treeEntries.filter((t) => t.status === 'done').length;
         }
-        importState.resumeIndex = i + 1;
         updateImportStatsUI();
-        setTabProgress('import', Math.min(99, 35 + Math.round(((i + 1) / Math.max(1, importState.items.length)) * 64)));
         renderLiveTree(false);
+      };
+
+      // STEP 1 (Article #1 First — ~10s!): Capture Custom Attributes template right away so the user can walk away hands-free!
+      if (!canResume && !importState.capturedTemplate && importState.items.length > 0 && !state.stopRequested) {
+        addImportLog('⚡', 'Step 1: Opening Article #1 right away to capture Custom Attributes template (hands-free after you click Continue)...', '#0369a1');
+        for (let bIdx = 0; bIdx < importState.items.length; bIdx++) {
+          if (state.stopRequested || importState.capturedTemplate) break;
+          await waitWhilePaused();
+          if (state.stopRequested || importState.capturedTemplate) break;
+          await processOneArticleItem(bIdx);
+          if (importState.capturedTemplate) break;
+        }
+      }
+
+      // STEP 2 (optional): Upload local Media folder if not already uploaded during Article #1 bootstrap
+      if (hasLocalMedia && !mediaUploadedYet && !state.stopRequested) {
+        await uploadLocalMediaFolderForImport();
+        mediaUploadedYet = true;
+        if (state.stopRequested) throw new Error('Stopped during Media Server upload.');
+      }
+
+      // STEP 3: Create ALL remaining folders top-down before importing Articles #2..N!
+      const folderPathsToEnsure = Array.from(new Set(
+        importState.folderOrder
+          .map((relKey) => {
+            const parts = relKey.split('/').filter(Boolean);
+            return (includeRoot ? parts : parts.slice(1)).join('/');
+          })
+          .filter(Boolean)
+      )).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b, undefined, { numeric: true }));
+
+      if (!state.stopRequested) {
+        setImportStatus(`Creating remaining folders (${folderPathsToEnsure.length} total)...`, 'info');
+        addImportLog('📁', `Creating remaining folders (${folderPathsToEnsure.length} total)...`, '#0369a1');
+      }
+
+      const failedFolders = [];
+      for (let fIdx = 0; fIdx < folderPathsToEnsure.length; fIdx++) {
+        if (state.stopRequested) break;
+        await waitWhilePaused();
+        if (state.stopRequested) break;
+        const relKey = folderPathsToEnsure[fIdx];
+        const parts = relKey.split('/');
+        setImportStatus(`Folders ${fIdx + 1}/${folderPathsToEnsure.length}: ${relKey}`, 'info');
+        try {
+          await ensureFolderChain(parts);
+        } catch (err) {
+          failedFolders.push({ relKey, parts, err });
+          addImportLog('🔄', `Deferring folder retry (${relKey}): ${err.message || err}`, '#6b7280');
+        }
+        setTabProgress('import', Math.min(32, Math.round(((fIdx + 1) / Math.max(1, folderPathsToEnsure.length)) * 32)));
+      }
+
+      if (failedFolders.length > 0 && !state.stopRequested) {
+        setImportStatus(`Retrying ${failedFolders.length} folder(s)...`, 'info');
+        const refreshBtn = document.querySelector('[data-testid*="refresh-folder" i], [title="Refresh"], button[aria-label="Refresh"]');
+        if (isElVisible(refreshBtn) && !panel.contains(refreshBtn)) {
+          refreshBtn.click();
+          await sleep(800);
+        }
+        await ensureAncestorChainExpanded(baseFolderObj.path);
+        for (let rIdx = 0; rIdx < failedFolders.length; rIdx++) {
+          if (state.stopRequested) break;
+          await waitWhilePaused();
+          if (state.stopRequested) break;
+          const { relKey, parts } = failedFolders[rIdx];
+          setImportStatus(`Retrying folder ${rIdx + 1}/${failedFolders.length}: ${relKey}`, 'info');
+          try {
+            await ensureFolderChain(parts);
+          } catch (err) {
+            c.errors++;
+            updateImportStatsUI();
+            addImportLog('⚠️', `Folder failed (${relKey}): ${err.message || err}`, '#b91c1c');
+          }
+        }
+      }
+      setTabProgress('import', 35);
+
+      if (!state.stopRequested) {
+        addImportLog('✅', `All ${c.folders} folder(s) ready. Importing remaining articles hands-free...`, '#047857');
+      }
+
+      // STEP 4: Import all remaining articles hands-free!
+      for (let i = canResume ? importState.resumeIndex : 0; i < importState.items.length; i++) {
+        if (state.stopRequested) { importState.resumeIndex = i; break; }
+        await waitWhilePaused();
+        if (state.stopRequested) { importState.resumeIndex = i; break; }
+        await processOneArticleItem(i);
+        importState.resumeIndex = i + 1;
+        setTabProgress('import', Math.min(99, 35 + Math.round(((i + 1) / Math.max(1, importState.items.length)) * 64)));
       }
 
       const elapsed = formatDuration(Date.now() - (importState.startedAt || Date.now()));
