@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.1.1';
+  const VERSION = '7.1.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3438,6 +3438,7 @@ renderList();
               <option value="save">Save Only (Checked Out)</option>
             </select>
           </label>
+          <div id="egs-up-pub-note" style="display:none;font-size:11px;line-height:1.35;padding:5px 8px;border-radius:7px;font-weight:600;"></div>
         </div>
 
         <div style="display:flex;gap:6px;">
@@ -3503,6 +3504,7 @@ renderList();
               <option value="save">Save Only (Checked Out)</option>
             </select>
           </label>
+          <div id="egs-imp-pub-note" style="display:none;font-size:11px;line-height:1.35;padding:5px 8px;border-radius:7px;font-weight:600;"></div>
           <details style="font-size:11px;color:#475569;padding-top:4px;border-top:1px solid #e2e8f0;">
             <summary style="cursor:pointer;user-select:none;font-weight:600;color:#475569;">Options</summary>
             <label style="display:flex;align-items:center;gap:7px;cursor:pointer;margin-top:6px;color:#1e293b;font-size:11.5px;">
@@ -3581,6 +3583,7 @@ renderList();
               <option value="save">Save Only (Checked Out)</option>
             </select>
           </label>
+          <div id="egs-med-pub-note" style="display:none;font-size:11px;line-height:1.35;padding:5px 8px;border-radius:7px;font-weight:600;"></div>
         </div>
 
         <div style="display:flex;gap:6px;">
@@ -3688,6 +3691,7 @@ renderList();
     upOnlyChanged: panel.querySelector('#egs-up-only-changed'),
     upUpdateTitle: panel.querySelector('#egs-up-update-title'),
     upMode: panel.querySelector('#egs-up-mode'),
+    upPubNote: panel.querySelector('#egs-up-pub-note'),
     upApply: panel.querySelector('#egs-up-apply'),
     upReset: panel.querySelector('#egs-up-reset'),
     upPause: panel.querySelector('#egs-up-pause'),
@@ -3718,6 +3722,7 @@ renderList();
     impAutoMediaLbl: panel.querySelector('#egs-imp-auto-media-lbl'),
     impTestMode: panel.querySelector('#egs-imp-test-mode'),
     impMode: panel.querySelector('#egs-imp-mode'),
+    impPubNote: panel.querySelector('#egs-imp-pub-note'),
     impStart: panel.querySelector('#egs-imp-start'),
     impReset: panel.querySelector('#egs-imp-reset'),
     impPause: panel.querySelector('#egs-imp-pause'),
@@ -3745,6 +3750,7 @@ renderList();
     medFiles: panel.querySelector('#egs-med-files'),
     medSkipLinked: panel.querySelector('#egs-med-skip-linked'),
     medMode: panel.querySelector('#egs-med-mode'),
+    medPubNote: panel.querySelector('#egs-med-pub-note'),
     medStart: panel.querySelector('#egs-med-start'),
     medReset: panel.querySelector('#egs-med-reset'),
     medPause: panel.querySelector('#egs-med-pause'),
@@ -8873,6 +8879,41 @@ renderList();
   }
 
   ui.revExportZip.addEventListener('click', () => buildReviewZipAndDownload());
+
+  function syncPublishModeNotes() {
+    const selTr = getSelectedFolderRow();
+    const selPath = selTr ? (computeFolderPath(selTr) || getFolderInfo(selTr).name) : '';
+    const inZzz = /\bZzz Archive\b/i.test(selPath);
+    const pairs = [
+      [ui.upMode, ui.upPubNote],
+      [ui.impMode, ui.impPubNote],
+      [ui.medMode, ui.medPubNote],
+    ];
+    for (const [sel, note] of pairs) {
+      if (!sel || !note) continue;
+      if (sel.value === 'publish') {
+        note.style.display = 'block';
+        if (inZzz) {
+          note.style.background = '#fff1f2';
+          note.style.border = '1px solid #fecdd3';
+          note.style.color = '#be123c';
+          note.textContent = '🛑 Publishing inside Zzz Archive is permanently blocked. Switch to "Save & Check-In".';
+        } else {
+          note.style.background = '#fffbeb';
+          note.style.border = '1px solid #fde68a';
+          note.style.color = '#92400e';
+          note.textContent = '⚠️ Save & Publish makes articles LIVE immediately (blocked inside Zzz Archive).';
+        }
+      } else {
+        note.style.display = 'none';
+      }
+    }
+  }
+  if (ui.upMode) ui.upMode.addEventListener('change', syncPublishModeNotes);
+  if (ui.impMode) ui.impMode.addEventListener('change', syncPublishModeNotes);
+  if (ui.medMode) ui.medMode.addEventListener('change', syncPublishModeNotes);
+  setInterval(syncPublishModeNotes, 1200);
+  syncPublishModeNotes();
 
   // Expose API on window for debugging/testing if needed
   window.__egainScanner = { state, uploadState, importState, mediaState, reviewState, runScan, reviewArticleForPeerCsv, buildReviewZipAndDownload, runUploadApply, runImportFolder, runLinkMedia, parseXlsxBuffer, exportExcel, exportJSON, exportHTMLReport };
