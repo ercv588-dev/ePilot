@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.2.0';
+  const VERSION = '7.2.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6332,29 +6332,63 @@ renderList();
       await applyCustomAttributes([{ name: 'JS Theme', value: FIXED_JS_THEME }], false);
     }
 
-    setImportStatus('Waiting for you to fill Custom Attributes on Article #1...', 'warn');
+    setImportStatus('Fill Custom Attributes in eGain & click Done — import resumes automatically!', 'warn');
     setImportTemplateBanner(
-      `<b>Step 1 of 2:</b> Fill out Custom Attributes in eGain (<b style="color:#2563eb;">JS Theme = ${FIXED_JS_THEME}</b> is already set), then click <b>Continue Import</b> below (you can click Done in eGain first, or let ePilot click Done for you).`,
+      `<b>Step 1:</b> Fill out Custom Attributes in eGain (<b style="color:#2563eb;">JS Theme = ${FIXED_JS_THEME}</b> is already set) and click <b>Done</b> — ePilot will automatically capture them and continue hands-free!`,
       'wait',
       true
     );
 
+    let preCaptured = [];
+    let userClickedDone = false;
+    let watchTimer = null;
+    const onDocDown = (ev) => {
+      const target = ev.target && ev.target.closest ? ev.target.closest('button, [role="button"]') : null;
+      if (!target || !modal || !modal.contains(target)) return;
+      const lbl = cleanText(target.textContent || target.getAttribute('title') || target.getAttribute('aria-label') || '').toLowerCase();
+      if (lbl === 'done' || lbl === 'save' || lbl === 'ok') {
+        userClickedDone = true;
+        try { preCaptured = readAllAttributesFromModal(modal); } catch (_) {}
+      }
+    };
+    document.addEventListener('pointerdown', onDocDown, true);
+    document.addEventListener('click', onDocDown, true);
+
     importState.waitingForTemplateConfirm = true;
-    await new Promise((resolve) => { importState.continueResolver = resolve; });
+    await new Promise((resolve) => {
+      const finish = () => {
+        if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
+        document.removeEventListener('pointerdown', onDocDown, true);
+        document.removeEventListener('click', onDocDown, true);
+        resolve();
+      };
+      importState.continueResolver = finish;
+      if (modal) {
+        watchTimer = setInterval(() => {
+          if (state.stopRequested) { finish(); return; }
+          if (userClickedDone && !isElVisible(modal)) {
+            setTimeout(finish, 300);
+            if (watchTimer) { clearInterval(watchTimer); watchTimer = null; }
+          }
+        }, 180);
+      }
+    });
     importState.waitingForTemplateConfirm = false;
     importState.continueResolver = null;
     if (state.stopRequested) return null;
 
-    // Capture every attribute the user configured (if modal is still open, read directly & click Done; otherwise also read right panel)
-    let capModal = await openCustomAttributesModal();
-    let captured = [];
-    if (capModal) {
-      captured = readAllAttributesFromModal(capModal);
-      const doneBtn = findVisibleButton('Done', capModal) || findVisibleButton('Save', capModal) || findVisibleButton('OK', capModal);
-      if (doneBtn) {
-        doneBtn.click();
-        await waitFor(() => !isElVisible(capModal), 5000, 80);
-        await sleep(250);
+    // Use attributes captured when user clicked Done (no redundant modal flash!); if user clicked Continue Import while modal was still open, read & close it cleanly
+    let captured = preCaptured.slice();
+    if (!userClickedDone) {
+      let capModal = await openCustomAttributesModal();
+      if (capModal) {
+        captured = readAllAttributesFromModal(capModal);
+        const doneBtn = findVisibleButton('Done', capModal) || findVisibleButton('Save', capModal) || findVisibleButton('OK', capModal);
+        if (doneBtn) {
+          doneBtn.click();
+          await waitFor(() => !isElVisible(capModal), 5000, 80);
+          await sleep(250);
+        }
       }
     }
     // Merge any visible right-panel Custom Attributes as fallback so nothing is ever missed
