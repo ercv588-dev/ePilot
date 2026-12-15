@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.1.2';
+  const VERSION = '7.1.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -5538,8 +5538,8 @@ renderList();
       } else {
         ui.selected.innerHTML = sel ? `<b style="color:#0f172a;font-weight:600;">${escapeHtml(txt)}</b>` : escapeHtml(txt);
       }
+      if (typeof syncPublishModeNotes === 'function') syncPublishModeNotes();
     }
-    if (typeof syncImportTestModeUI === 'function') syncImportTestModeUI();
   }, 600);
 
   // Draggable header (ignore clicks on buttons/icons and keep panel within viewport)
@@ -5788,18 +5788,7 @@ renderList();
     counts: { folders: 0, created: 0, skipped: 0, errors: 0 },
   };
 
-  function syncImportTestModeUI() {
-    if (!ui.impMode) return;
-    const lockPublish = Boolean(ui.impTestMode && ui.impTestMode.checked);
-    const pubOpt = ui.impMode.querySelector('option[value="publish"]');
-    if (pubOpt) {
-      pubOpt.disabled = lockPublish;
-      pubOpt.textContent = lockPublish ? 'Save & Publish (blocked in Test Mode)' : 'Save & Publish';
-    }
-    if (lockPublish && ui.impMode.value === 'publish') {
-      ui.impMode.value = 'checkin';
-    }
-  }
+  function syncImportTestModeUI() {}
 
   function extractMediaStats(htmlStr) {
     const tmp = document.createElement('div');
@@ -8912,7 +8901,6 @@ renderList();
   if (ui.upMode) ui.upMode.addEventListener('change', syncPublishModeNotes);
   if (ui.impMode) ui.impMode.addEventListener('change', syncPublishModeNotes);
   if (ui.medMode) ui.medMode.addEventListener('change', syncPublishModeNotes);
-  setInterval(syncPublishModeNotes, 1200);
   syncPublishModeNotes();
 
   // Expose API on window for debugging/testing if needed
