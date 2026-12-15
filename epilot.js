@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '6.2';
+  const VERSION = '6.2.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -89,9 +89,9 @@
     msPanel.id = PANEL_ID;
     msPanel.style.cssText = [
       'position:fixed', 'top:16px', 'right:16px', 'width:370px', 'max-height:88vh',
-      'display:flex', 'flex-direction:column', 'background:#1e2433', 'color:#f1f5f9',
-      'border:1px solid rgba(148,163,184,0.22)', 'border-radius:14px',
-      'box-shadow:0 18px 48px rgba(0,0,0,0.52)', 'z-index:2147483647',
+      'display:flex', 'flex-direction:column', 'background:#ffffff', 'color:#0f172a',
+      'color-scheme:light', 'border:1px solid #cbd5e1', 'border-radius:14px',
+      'box-shadow:0 18px 46px rgba(15,23,42,0.18),0 2px 8px rgba(15,23,42,0.08)', 'z-index:2147483647',
       'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif',
       'font-size:12.5px', 'overflow:hidden'
     ].join(';');
@@ -100,74 +100,74 @@
       <style>
         #${PANEL_ID} *{box-sizing:border-box;}
         #${PANEL_ID} button{transition:background 0.15s,opacity 0.15s;font-family:inherit;}
-        #${PANEL_ID} button:not(:disabled):hover{filter:brightness(1.12);}
-        #${PANEL_ID} input[type="checkbox"]{accent-color:#6366f1;width:14px;height:14px;cursor:pointer;margin:0;}
+        #${PANEL_ID} button:not(:disabled):hover{filter:brightness(0.97);}
+        #${PANEL_ID} input[type="checkbox"]{accent-color:#2563eb;width:14px;height:14px;cursor:pointer;margin:0;}
       </style>
-      <div id="egs-ms-hdr" style="background:linear-gradient(135deg,#171c28 0%,#232b3e 100%);padding:10px 12px 10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none;border-bottom:1px solid rgba(148,163,184,0.14);">
-        <div style="font-weight:700;font-size:13px;display:flex;align-items:center;gap:7px;">
+      <div id="egs-ms-hdr" style="background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 100%);color:#ffffff;padding:10px 12px 10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none;">
+        <div style="font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:7px;">
           <span>🧭 ePilot</span>
-          <span style="font-size:10px;font-weight:600;background:rgba(99,102,241,0.22);color:#c7d2fe;border:1px solid rgba(129,140,248,0.32);padding:1.5px 7px;border-radius:999px;">v${VERSION}</span>
-          <span style="font-size:10px;font-weight:600;background:rgba(16,185,129,0.2);color:#6ee7b7;border:1px solid rgba(52,211,153,0.32);padding:1.5px 7px;border-radius:999px;">Media Server</span>
+          <span style="font-size:10px;font-weight:700;background:rgba(255,255,255,0.18);color:#ffffff;border:1px solid rgba(255,255,255,0.32);padding:1.5px 7px;border-radius:999px;">v${VERSION}</span>
+          <span style="font-size:10px;font-weight:700;background:rgba(16,185,129,0.28);color:#ecfdf5;border:1px solid rgba(167,243,208,0.45);padding:1.5px 7px;border-radius:999px;">Media Server</span>
         </div>
         <div style="display:flex;gap:4px;align-items:center;">
-          <button id="egs-ms-refresh" title="Check for ePilot update" style="width:26px;height:26px;border-radius:7px;background:transparent;border:none;color:#a5b4fc;cursor:pointer;font-size:14px;line-height:1;">↻</button>
-          <button id="egs-ms-close" title="Close" style="width:26px;height:26px;border-radius:7px;background:transparent;border:none;color:#94a3b8;cursor:pointer;font-size:16px;line-height:1;">×</button>
+          <button id="egs-ms-refresh" title="Check for ePilot update" style="width:27px;height:27px;border-radius:8px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);color:#ffffff;cursor:pointer;font-size:14px;line-height:1;">↻</button>
+          <button id="egs-ms-close" title="Close" style="width:27px;height:27px;border-radius:8px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);color:#ffffff;cursor:pointer;font-size:16px;line-height:1;">×</button>
         </div>
       </div>
-      <div style="padding:10px 12px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;">
-        <div style="background:#262e40;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:7px 10px;display:flex;justify-content:space-between;align-items:center;gap:6px;">
-          <div id="egs-ms-status" style="font-size:11px;color:#6ee7b7;line-height:1.35;">Connecting...</div>
-          <button id="egs-ms-copy-key" style="background:#2f3950;color:#e2e8f0;border:1px solid rgba(148,163,184,0.22);border-radius:7px;padding:4px 8px;font-size:10.5px;font-weight:600;cursor:pointer;white-space:nowrap;">Copy Key</button>
+      <div style="padding:10px 12px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;background:#ffffff;">
+        <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:7px 10px;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <div id="egs-ms-status" style="font-size:11.5px;font-weight:600;color:#047857;line-height:1.35;">Connecting...</div>
+          <button id="egs-ms-copy-key" style="background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;border-radius:7px;padding:4px 9px;font-size:10.5px;font-weight:600;cursor:pointer;white-space:nowrap;">Copy Key</button>
         </div>
 
-        <div style="background:#262e40;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:9px 10px;display:flex;flex-direction:column;gap:7px;">
-          <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;font-weight:700;">Upload Local Folder to Media Server</div>
+        <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:9px 10px;display:flex;flex-direction:column;gap:7px;">
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.04em;color:#475569;font-weight:700;">Upload Local Folder to Media Server</div>
           <input type="file" id="egs-ms-dir" webkitdirectory directory multiple style="display:none;" />
-          <button id="egs-ms-pick" style="width:100%;background:#2f3950;color:#e2e8f0;border:1px solid rgba(148,163,184,0.22);border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer;">📁 Choose Local Folder (e.g. cvrg_q33)</button>
-          <div id="egs-ms-info" style="display:none;border-radius:8px;padding:6px 9px;font-size:11px;line-height:1.35;border:1px solid rgba(52,211,153,0.32);background:rgba(16,185,129,0.14);color:#6ee7b7;"></div>
+          <button id="egs-ms-pick" style="width:100%;background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer;">📁 Choose Local Folder (e.g. cvrg_q33)</button>
+          <div id="egs-ms-info" style="display:none;border-radius:8px;padding:6px 9px;font-size:11px;line-height:1.35;border:1px solid #34d399;background:#ecfdf5;color:#065f46;font-weight:600;"></div>
 
-          <details style="font-size:11px;color:#94a3b8;">
-            <summary style="cursor:pointer;user-select:none;font-weight:600;color:#94a3b8;padding:1px 0;">Options</summary>
-            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;margin-top:6px;color:#e2e8f0;font-size:11.5px;">
+          <details style="font-size:11px;color:#475569;">
+            <summary style="cursor:pointer;user-select:none;font-weight:600;color:#334155;padding:1px 0;">Options</summary>
+            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;margin-top:6px;color:#1e293b;font-size:11.5px;">
               <input type="checkbox" id="egs-ms-skip-ex" checked />
               <span>Skip existing files (uncheck to upload new version)</span>
             </label>
           </details>
 
-          <div style="background:#171c28;height:4px;border-radius:999px;overflow:hidden;">
-            <div id="egs-ms-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#6366f1,#34d399);transition:width 0.2s ease;"></div>
+          <div style="background:#e2e8f0;height:4px;border-radius:999px;overflow:hidden;">
+            <div id="egs-ms-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#2563eb,#059669);transition:width 0.2s ease;"></div>
           </div>
 
           <div style="display:flex;gap:6px;">
-            <button id="egs-ms-upload" disabled style="flex:1;background:linear-gradient(180deg,#6366f1 0%,#4f46e5 100%);color:#fff;border:none;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;opacity:0.45;">Upload Folder</button>
-            <button id="egs-ms-pause" disabled style="background:rgba(245,158,11,0.15);color:#fbbf24;border:1px solid rgba(245,158,11,0.34);border-radius:8px;padding:7px 9px;font-size:11.5px;font-weight:600;cursor:pointer;opacity:0.45;">Pause</button>
-            <button id="egs-ms-stop" disabled style="background:rgba(244,63,94,0.15);color:#fda4af;border:1px solid rgba(244,63,94,0.34);border-radius:8px;padding:7px 9px;font-size:11.5px;font-weight:600;cursor:pointer;opacity:0.45;">Stop</button>
+            <button id="egs-ms-upload" disabled style="flex:1;background:linear-gradient(180deg,#2563eb 0%,#1d4ed8 100%);color:#ffffff;border:none;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;opacity:0.45;">Upload Folder</button>
+            <button id="egs-ms-pause" disabled style="background:#fef3c7;color:#92400e;border:1px solid #f59e0b;border-radius:8px;padding:7px 9px;font-size:11.5px;font-weight:600;cursor:pointer;opacity:0.45;">Pause</button>
+            <button id="egs-ms-stop" disabled style="background:#ffe4e6;color:#be123c;border:1px solid #fb7185;border-radius:8px;padding:7px 9px;font-size:11.5px;font-weight:600;cursor:pointer;opacity:0.45;">Stop</button>
           </div>
 
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center;">
-            <div style="background:#171c28;border:1px solid rgba(148,163,184,0.14);border-radius:8px;padding:5px 3px;">
-              <div id="egs-ms-cfold" style="font-weight:700;font-size:13px;color:#a5b4fc;">0</div>
-              <div style="font-size:9.5px;color:#94a3b8;">Folders</div>
+            <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;padding:5px 3px;">
+              <div id="egs-ms-cfold" style="font-weight:700;font-size:13px;color:#2563eb;">0</div>
+              <div style="font-size:9.5px;color:#475569;">Folders</div>
             </div>
-            <div style="background:#171c28;border:1px solid rgba(148,163,184,0.14);border-radius:8px;padding:5px 3px;">
-              <div id="egs-ms-cup" style="font-weight:700;font-size:13px;color:#6ee7b7;">0</div>
-              <div style="font-size:9.5px;color:#94a3b8;">Uploaded</div>
+            <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;padding:5px 3px;">
+              <div id="egs-ms-cup" style="font-weight:700;font-size:13px;color:#059669;">0</div>
+              <div style="font-size:9.5px;color:#475569;">Uploaded</div>
             </div>
-            <div style="background:#171c28;border:1px solid rgba(148,163,184,0.14);border-radius:8px;padding:5px 3px;">
-              <div id="egs-ms-cskip" style="font-weight:700;font-size:13px;color:#94a3b8;">0</div>
-              <div style="font-size:9.5px;color:#94a3b8;">Skipped</div>
+            <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;padding:5px 3px;">
+              <div id="egs-ms-cskip" style="font-weight:700;font-size:13px;color:#475569;">0</div>
+              <div style="font-size:9.5px;color:#475569;">Skipped</div>
             </div>
-            <div style="background:#171c28;border:1px solid rgba(148,163,184,0.14);border-radius:8px;padding:5px 3px;">
-              <div id="egs-ms-cerr" style="font-weight:700;font-size:13px;color:#fda4af;">0</div>
-              <div style="font-size:9.5px;color:#94a3b8;">Errors</div>
+            <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;padding:5px 3px;">
+              <div id="egs-ms-cerr" style="font-weight:700;font-size:13px;color:#dc2626;">0</div>
+              <div style="font-size:9.5px;color:#475569;">Errors</div>
             </div>
           </div>
 
-          <div id="egs-ms-up-status" style="font-size:11px;color:#cbd5e1;line-height:1.4;">Choose a local folder (like cvrg_q33) and click Upload Folder.</div>
-          <div id="egs-ms-log" style="max-height:150px;overflow-y:auto;border:1px solid rgba(148,163,184,0.16);border-radius:8px;padding:6px;background:#171c28;font-size:10.5px;display:flex;flex-direction:column;gap:3px;">
+          <div id="egs-ms-up-status" style="font-size:11px;color:#334155;line-height:1.4;">Choose a local folder (like cvrg_q33) and click Upload Folder.</div>
+          <div id="egs-ms-log" style="max-height:150px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:8px;padding:6px;background:#ffffff;font-size:10.5px;display:flex;flex-direction:column;gap:3px;">
             <div style="color:#64748b;text-align:center;padding:8px;">Upload log will appear here.</div>
           </div>
-          <button id="egs-ms-reload" style="display:none;width:100%;background:rgba(16,185,129,0.16);color:#6ee7b7;border:1px solid rgba(52,211,153,0.34);border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:600;cursor:pointer;">Refresh Media Server View</button>
+          <button id="egs-ms-reload" style="display:none;width:100%;background:#ecfdf5;color:#065f46;border:1px solid #34d399;border-radius:8px;padding:6px 10px;font-size:11.5px;font-weight:600;cursor:pointer;">Refresh Media Server View</button>
         </div>
       </div>
     `;
@@ -218,7 +218,7 @@
     const copySessionKey = async (allowAutoClose = false) => {
       const sess = getMediaServerSession();
       if (!sess.token) {
-        msStatus.style.color = '#fda4af';
+        msStatus.style.color = '#be123c';
         msStatus.textContent = '⚠️ Sign in to Media Server first';
         return;
       }
@@ -249,7 +249,7 @@
           ta.remove();
         } catch (__) {}
       }
-      msStatus.style.color = '#6ee7b7';
+      msStatus.style.color = '#047857';
       msStatus.textContent = sentViaOpener ? '✅ Connected to eGain (ready to upload or link!)' : '✅ Key copied for eGain (ready to upload!)';
       if (allowAutoClose && sentViaOpener && location.hash === '#epilot-autoconnect') {
         setTimeout(() => { try { window.close(); } catch (_) {} }, 500);
@@ -261,7 +261,7 @@
 
     // Media Server Folder Uploader State & Helpers
     const msState = { items: [], folderOrder: [], rootName: '', running: false, paused: false, stopReq: false };
-    const addMsLog = (icon, txt, color = '#cbd5e1') => {
+    const addMsLog = (icon, txt, color = '#334155') => {
       const row = document.createElement('div');
       row.style.cssText = `color:${color};line-height:1.3;word-break:break-word;`;
       row.textContent = `${icon} ${txt}`;
@@ -1953,25 +1953,16 @@
     }).replace(/<\/script/gi, '<\\/script');
 
     const html = `<!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>ePilot Report — ${escapeHtml(state.rootName)}</title>
 <style>
   :root {
-    --bg: #141925; --surface: #1e2433; --elev: #262e40; --inset: #171c28;
-    --border: rgba(148,163,184,0.18); --text: #f1f5f9; --muted: #94a3b8; --dim: #64748b;
-    --accent: #6366f1; --accent-soft: rgba(99,102,241,0.18); --accent-text: #c7d2fe;
-    --ok-bg: rgba(16,185,129,0.16); --ok-tx: #6ee7b7;
-    --warn-bg: rgba(245,158,11,0.16); --warn-tx: #fcd34d;
-    --err-bg: rgba(244,63,94,0.16); --err-tx: #fda4af;
-    --paper: #ffffff; --paper-tx: #111827;
-  }
-  [data-theme="light"] {
     --bg: #f1f5f9; --surface: #ffffff; --elev: #f8fafc; --inset: #f1f5f9;
-    --border: #e2e8f0; --text: #0f172a; --muted: #475569; --dim: #94a3b8;
-    --accent: #4f46e5; --accent-soft: #eef2ff; --accent-text: #3730a3;
+    --border: #cbd5e1; --text: #0f172a; --muted: #475569; --dim: #64748b;
+    --accent: #2563eb; --accent-soft: #eff6ff; --accent-text: #1d4ed8;
     --ok-bg: #dcfce7; --ok-tx: #166534;
     --warn-bg: #fef3c7; --warn-tx: #92400e;
     --err-bg: #fee2e2; --err-tx: #991b1b;
@@ -2127,19 +2118,12 @@ document.getElementById('r-date').textContent = REPORT.exportedAt;
 
 function renderTopRight() {
   const accPct = REPORT.accuracy ? REPORT.accuracy.pct : 100;
-  const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
   document.getElementById('r-top-right').innerHTML =
     '<span class="pill"><b>' + folders.length + '</b> Folders</span>' +
     '<span class="pill"><b>' + REPORT.articles.length + '</b> Articles</span>' +
     (REPORT.stats.checkedOutArticles ? '<span class="pill"><b>' + REPORT.stats.checkedOutArticles + '</b> Locked</span>' : '') +
     (REPORT.stats.emptyArticles ? '<span class="pill"><b>' + REPORT.stats.emptyArticles + '</b> Empty</span>' : '') +
-    '<span class="pill ok"><b>' + accPct + '%</b> Accuracy</span>' +
-    '<button class="btn" id="btn-theme">' + (isDark ? 'Light Mode' : 'Dark Mode') + '</button>';
-  document.getElementById('btn-theme').onclick = () => {
-    const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-    document.documentElement.setAttribute('data-theme', next);
-    renderTopRight();
-  };
+    '<span class="pill ok"><b>' + accPct + '%</b> Accuracy</span>';
 }
 
 function isHiddenByAncestor(path) {
