@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.2.1';
+  const VERSION = '7.2.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -5513,11 +5513,20 @@ renderList();
     }
   }
 
-  // Keep selected folder breadcrumb & live elapsed timer synced
+  // Keep selected folder breadcrumb & live elapsed timer synced (+ active-run keep-alive while a job is running)
   let lastSelTxt = '';
+  let lastActiveKeepAliveAt = 0;
   const syncTimer = setInterval(() => {
     updateHeaderProgress();
-    if (state.running) return;
+    if (state.running) {
+      if (Date.now() - lastActiveKeepAliveAt >= 45000) {
+        lastActiveKeepAliveAt = Date.now();
+        try {
+          document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 10, clientY: 10 }));
+        } catch (_) {}
+      }
+      return;
+    }
     const sel = getSelectedFolderRow();
     const txt = sel ? (computeFolderPath(sel) || getFolderInfo(sel).name) : '(Click a folder in eGain)';
     if (txt !== lastSelTxt) {
