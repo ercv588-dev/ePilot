@@ -1,6 +1,6 @@
 # 🧭 ePilot (eGain Knowledge Hub Scanner & Suite)
 
-A zero-install, cross-browser bookmarklet suite (**v6.2**) for **eGain AI Knowledge Hub** (`vertiv.egain.cloud`). Features a crisp **High-Contrast Daylight Modern UI**, a clean **Tool Selector** (`Import`, `Media`, `Actions`, `Update`, `Review`, `Scan`) paired with a separate **Live Tree** tab (always showing both folders and articles), **Auto-Updating Bookmarklet + 1-click `↻` Update Check**, **Automated Folder & Article Peer Review** (`/develop-egain-content` + media & article link verification with per-article CSV ZIP export to Downloads), **Bulk Import & Media Server Upload/Linking**, **Bulk Actions**, **Update from Excel**, and **Recursive Folder/Article Scanning**.
+A zero-install, cross-browser bookmarklet suite (**v6.3**) for **eGain AI Knowledge Hub** (`vertiv.egain.cloud`). Features a crisp **High-Contrast Daylight Modern UI**, a clean 5-tool **Tool Selector** (`Import`, `Media`, `Actions`, `Update`, `Scan & Review`) paired with a separate **Live Tree** tab (always showing both folders and articles), **Auto-Updating Bookmarklet + 1-click `↻` Update Check**, **Single-Pass Scan & Peer Review** (`/develop-egain-content` + media & article link verification with **Peer Review ZIP**, **Excel**, **HTML Report**, **JSON**, and **Markdown** exports), **Bulk Import & Media Server Upload/Linking**, **Bulk Actions**, and **Update from Excel**.
 
 Works on **Chrome, Edge, Firefox, and Safari** across both **macOS and Windows** (no Python, Node, or admin privileges required).
 
@@ -32,10 +32,10 @@ Works on **Chrome, Edge, Firefox, and Safari** across both **macOS and Windows**
    - **Full JSON** — Lossless folder hierarchy + full article records + raw HTML.
    - **Copy Markdown** — Copies a clean Markdown summary table to your clipboard.
 
-### Review (`Review` Tab — `/develop-egain-content` + Media/Article Link Check)
-1. Select any folder in eGain and switch to the **Review** tab.
-2. Click **Start Review** to recursively audit every subfolder and article against `/develop-egain-content` & SGO rules (wrapper, `<h1>`, `<p>` vs `<div>`, sequential `.section` IDs, notices, single-item lists, Vertiv Manuals format, `alt` text, repeated images, `ref-modal`, PNG naming, units, procedures) **and** verify all media & article links (unlinked local paths, live image load checks, PDF/DWG `class="pdf"` / `class="dwg"`, internal `#anchor` targets, and cross-article links).
-3. Automatically packages `Article_Review_Register.csv` + one individual `<ArticleID>_<ArticleTitle>_Review.csv` per article into `<FolderName>_Article_Peer_Review.zip` and saves it directly to your **Downloads** folder.
+### Scan & Review (`Scan & Review` Tab — Inventory + `/develop-egain-content` Peer Review)
+1. Select any folder in eGain and choose **Scan & Review** in the Tool Selector.
+2. Click **Start Scan & Review** to recursively crawl every subfolder and article **in one single pass**, simultaneously building the full inventory and auditing every article against `/develop-egain-content`, SGO, and media/article linking rules (with live progress in the separate **Tree** tab).
+3. When done, export any or all formats directly from **Export Results**: **Download Peer Review ZIP (`.zip`)** (`Article_Review_Register.csv` + per-article CSVs), **Excel (`.xlsx`)**, **HTML Report**, **Full JSON**, or **Copy Markdown**.
 
 ### Bulk Actions (`Actions` Tab)
 1. Click any folder in eGain, open **🧭 ePilot**, and switch to the **Actions** tab.

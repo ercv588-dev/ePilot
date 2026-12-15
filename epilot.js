@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '6.2.2';
+  const VERSION = '6.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1241,6 +1241,12 @@
       const rootInfo = getFolderInfo(rootTr);
       state.rootName = rootInfo.name;
       state.rootPath = computeFolderPath(rootTr);
+      reviewState.rootName = state.rootName;
+      reviewState.rootPath = state.rootPath;
+      reviewState.results = [];
+      reviewState.counts = { reviewed: 0, clean: 0, comments: 0, linkIssues: 0 };
+      reviewState.mediaCache = new Map();
+      if (ui.revLog) ui.revLog.innerHTML = '';
       ui.accuracy.style.display = 'none';
       updateButtons();
       updateStatsUI();
@@ -1478,6 +1484,35 @@
                 state.stats.articlesDone++;
                 if (record.isEmpty === 'TRUE') state.stats.emptyArticles++;
                 if (rowMeta.isCheckedOut) state.stats.checkedOutArticles++;
+                try {
+                  const optTestMedia = ui.revTestMedia ? !!ui.revTestMedia.checked : true;
+                  const rev = await reviewArticleForPeerCsv({
+                    articleId: record.articleId || record.numericId || '',
+                    title: record.title || 'Untitled',
+                    folderPath: record.folderPath || folder.path,
+                    bodyHtml: record.bodyHtml || '',
+                    bodyText: record.bodyText || '',
+                    testMedia: optTestMedia,
+                  });
+                  reviewState.results.push({
+                    articleId: record.articleId || record.numericId || '',
+                    articleTitle: record.title || 'Untitled',
+                    folderPath: record.folderPath || folder.path,
+                    reviewScope: rev.reviewScope,
+                    findings: rev.findings,
+                  });
+                  const linkCount = rev.findings.filter((f) => f.isLinkIssue).length;
+                  reviewState.counts.reviewed++;
+                  if (rev.findings.length === 0) {
+                    reviewState.counts.clean++;
+                    addReviewLog('✅', `${record.articleId || ''} ${record.title} — 0 issues`, '#047857');
+                  } else {
+                    reviewState.counts.comments += rev.findings.length;
+                    reviewState.counts.linkIssues += linkCount;
+                    const tag = linkCount > 0 ? `${rev.findings.length} comment(s), ${linkCount} link issue(s)` : `${rev.findings.length} comment(s)`;
+                    addReviewLog(linkCount > 0 ? '🔗' : '⚠️', `${record.articleId || ''} ${record.title} — ${tag}`, linkCount > 0 ? '#be123c' : '#b45309');
+                  }
+                } catch (_) {}
                 const frac = (fIdx + (rIdx + 1) / Math.max(1, pageTargets.length)) / Math.max(1, folders.length);
                 setTabProgress('overview', Math.min(99, Math.round(frac * 100)));
                 updateStatsUI();
@@ -2566,8 +2601,7 @@ renderList();
             <option value="media">Media</option>
             <option value="actions">Actions</option>
             <option value="upload">Update</option>
-            <option value="review">Review</option>
-            <option value="overview">Scan</option>
+            <option value="overview">Scan &amp; Review</option>
           </select>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);pointer-events:none;"><polyline points="6 9 12 15 18 9"/></svg>
         </div>
@@ -2578,12 +2612,12 @@ renderList();
         <div id="egs-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#2563eb,#06b6d4);transition:width 0.25s ease;"></div>
       </div>
 
-      <div id="egs-pane-review" style="display:none;flex-direction:column;gap:7px;">
-        <div style="display:flex;gap:5px;">
-          <button id="egs-rev-start" class="egs-btn egs-btn-primary" style="flex:1;">${SVG.eye}<span>Start Review</span></button>
-          <button id="egs-rev-reset" class="egs-btn egs-btn-soft" style="display:none;" title="Clear progress and start fresh">Reset</button>
-          <button id="egs-rev-pause" disabled class="egs-btn egs-btn-warn" style="opacity:0.45;">Pause</button>
-          <button id="egs-rev-stop" disabled class="egs-btn egs-btn-danger" style="opacity:0.45;">Stop</button>
+      <div id="egs-pane-overview" style="display:none;flex-direction:column;gap:7px;">
+        <div style="display:flex;gap:6px;">
+          <button id="egs-start" class="egs-btn egs-btn-primary" style="flex:1;">${SVG.play}<span>Start Scan &amp; Review</span></button>
+          <button id="egs-reset" class="egs-btn egs-btn-soft" style="display:none;" title="Clear progress and start fresh">Reset</button>
+          <button id="egs-pause" disabled class="egs-btn egs-btn-warn" style="opacity:0.45;">Pause</button>
+          <button id="egs-stop" disabled class="egs-btn egs-btn-danger" style="opacity:0.45;">Stop</button>
         </div>
 
         <details class="egs-opt-drawer">
@@ -2595,12 +2629,12 @@ renderList();
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center;">
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-rv-done" style="font-weight:700;font-size:13px;color:#0f172a;">0</div>
-            <div style="font-size:9.5px;color:#475569;">Reviewed</div>
+            <div id="egs-s-folders" style="font-weight:700;font-size:13px;color:#0f172a;">0/0</div>
+            <div style="font-size:9.5px;color:#475569;">Folders</div>
           </div>
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-rv-clean" style="font-weight:700;font-size:13px;color:#047857;">0</div>
-            <div style="font-size:9.5px;color:#475569;">Clean</div>
+            <div id="egs-s-articles" style="font-weight:700;font-size:13px;color:#2563eb;">0</div>
+            <div style="font-size:9.5px;color:#475569;">Articles</div>
           </div>
           <div class="egs-card" style="padding:5px 4px;">
             <div id="egs-rv-issues" style="font-weight:700;font-size:13px;color:#b45309;">0</div>
@@ -2612,56 +2646,32 @@ renderList();
           </div>
         </div>
 
-        <div id="egs-rev-status" style="font-size:11.5px;color:#334155;line-height:1.4;">Select a folder in eGain and click <b>Start Review</b> to audit all subfolders &amp; articles against eGain/SGO + media/article linking rules, and save per-article CSVs in a ZIP.</div>
-        <div id="egs-rev-log" style="max-height:175px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:10px;padding:7px;background:#f8fafc;font-size:11px;display:flex;flex-direction:column;gap:4px;">
-          <div style="color:#64748b;text-align:center;padding:10px;">Peer review results will appear here.</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:#475569;padding:0 2px;">
+          <span>Clean: <b id="egs-rv-clean" style="color:#047857;">0</b></span>
+          <span>Locked: <b id="egs-s-locked" style="color:#b45309;">0</b></span>
+          <span>Empty: <b id="egs-s-empty" style="color:#be123c;">0</b></span>
         </div>
-        <button id="egs-rev-export-zip" class="egs-btn egs-btn-emerald" style="display:none;padding:7px 10px;font-size:11.5px;">${SVG.download}<span>Download Review ZIP (.zip)</span></button>
-      </div>
 
-      <div id="egs-pane-overview" style="display:none;flex-direction:column;gap:7px;">
+        <div id="egs-accuracy" style="display:none;border-radius:8px;padding:6px 9px;font-size:11.5px;border:1px solid #34d399;background:#ecfdf5;color:#047857;"></div>
 
-      <div style="display:flex;gap:6px;">
-        <button id="egs-start" class="egs-btn egs-btn-primary" style="flex:1;">${SVG.play}<span>Start Scan</span></button>
-        <button id="egs-reset" class="egs-btn egs-btn-soft" style="display:none;" title="Clear progress and start fresh">Reset</button>
-        <button id="egs-pause" disabled class="egs-btn egs-btn-warn" style="opacity:0.45;">Pause</button>
-        <button id="egs-stop" disabled class="egs-btn egs-btn-danger" style="opacity:0.45;">Stop</button>
-      </div>
-
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center;">
-        <div class="egs-card" style="padding:5px 4px;">
-          <div id="egs-s-folders" style="font-weight:700;font-size:13px;color:#0f172a;">0/0</div>
-          <div style="font-size:9.5px;color:#475569;">Folders</div>
+        <div id="egs-status" style="font-size:11.5px;color:#334155;min-height:18px;line-height:1.35;word-break:break-word;">
+          Select any folder in eGain and click <b style="color:#0f172a;">Start Scan &amp; Review</b> to inventory &amp; peer-review all subfolders and articles in one pass.
         </div>
-        <div class="egs-card" style="padding:5px 4px;">
-          <div id="egs-s-articles" style="font-weight:700;font-size:13px;color:#2563eb;">0</div>
-          <div style="font-size:9.5px;color:#475569;">Articles</div>
-        </div>
-        <div class="egs-card" style="padding:5px 4px;">
-          <div id="egs-s-locked" style="font-weight:700;font-size:13px;color:#b45309;">0</div>
-          <div style="font-size:9.5px;color:#475569;">Locked</div>
-        </div>
-        <div class="egs-card" style="padding:5px 4px;">
-          <div id="egs-s-empty" style="font-weight:700;font-size:13px;color:#be123c;">0</div>
-          <div style="font-size:9.5px;color:#475569;">Empty</div>
-        </div>
-      </div>
 
-      <div id="egs-accuracy" style="display:none;border-radius:8px;padding:6px 9px;font-size:11.5px;border:1px solid #34d399;background:#ecfdf5;color:#047857;"></div>
-
-      <div id="egs-status" style="font-size:11.5px;color:#334155;min-height:18px;line-height:1.35;word-break:break-word;">
-        Select any folder in eGain and click <b style="color:#0f172a;">Start Scan</b>.
-      </div>
-
-      <div id="egs-exports" style="display:none;flex-direction:column;gap:5px;border-top:1px solid #e2e8f0;padding-top:7px;">
-        <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.04em;font-weight:600;color:#475569;">Export Results</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
-          <button id="egs-exp-xlsx" class="egs-btn egs-btn-emerald" style="padding:6px 8px;font-size:11.5px;">${SVG.download}<span>Excel (.xlsx)</span></button>
-          <button id="egs-exp-html" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">HTML Report</button>
-          <button id="egs-exp-json" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">Full JSON</button>
-          <button id="egs-exp-md" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">Copy Markdown</button>
+        <div id="egs-rev-log" style="max-height:150px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:10px;padding:7px;background:#f8fafc;font-size:11px;display:flex;flex-direction:column;gap:4px;">
+          <div style="color:#64748b;text-align:center;padding:8px;">Live peer review results will appear here.</div>
         </div>
-      </div>
+
+        <div id="egs-exports" style="display:none;flex-direction:column;gap:5px;border-top:1px solid #e2e8f0;padding-top:7px;">
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.04em;font-weight:700;color:#475569;">Export Results</div>
+          <button id="egs-rev-export-zip" class="egs-btn egs-btn-emerald" style="width:100%;padding:7px 10px;font-size:12px;">${SVG.download}<span>Download Peer Review ZIP (.zip)</span></button>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+            <button id="egs-exp-xlsx" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">${SVG.download}<span>Excel (.xlsx)</span></button>
+            <button id="egs-exp-html" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">HTML Report</button>
+            <button id="egs-exp-json" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">Full JSON</button>
+            <button id="egs-exp-md" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">Copy Markdown</button>
+          </div>
+        </div>
       </div>
 
       <div id="egs-pane-tree" style="display:none;flex-direction:column;gap:6px;">
@@ -2948,24 +2958,17 @@ renderList();
     btnMd: panel.querySelector('#egs-exp-md'),
     tabSelect: panel.querySelector('#egs-tab-select'),
     tabTree: panel.querySelector('#egs-tab-tree'),
-    paneReview: panel.querySelector('#egs-pane-review'),
+
     paneOverview: panel.querySelector('#egs-pane-overview'),
     paneTree: panel.querySelector('#egs-pane-tree'),
     paneActions: panel.querySelector('#egs-pane-actions'),
     paneUpload: panel.querySelector('#egs-pane-upload'),
     paneImport: panel.querySelector('#egs-pane-import'),
     paneMedia: panel.querySelector('#egs-pane-media'),
-    revStart: panel.querySelector('#egs-rev-start'),
-    revReset: panel.querySelector('#egs-rev-reset'),
-    revPause: panel.querySelector('#egs-rev-pause'),
-    revStop: panel.querySelector('#egs-rev-stop'),
     revTestMedia: panel.querySelector('#egs-rev-test-media'),
-    revAutoZip: panel.querySelector('#egs-rev-auto-zip'),
-    rvDone: panel.querySelector('#egs-rv-done'),
     rvClean: panel.querySelector('#egs-rv-clean'),
     rvIssues: panel.querySelector('#egs-rv-issues'),
     rvLinks: panel.querySelector('#egs-rv-links'),
-    revStatus: panel.querySelector('#egs-rev-status'),
     revLog: panel.querySelector('#egs-rev-log'),
     revExportZip: panel.querySelector('#egs-rev-export-zip'),
     treeList: panel.querySelector('#egs-tree-list'),
@@ -3066,7 +3069,7 @@ renderList();
   let lastToolTab = 'import';
   let activeRunTab = '';
   let activeRunStartedAt = 0;
-  const tabProgress = { import: 0, media: 0, actions: 0, upload: 0, review: 0, overview: 0 };
+  const tabProgress = { import: 0, media: 0, actions: 0, upload: 0, overview: 0 };
 
   function setTabProgress(tab, pct) {
     const clamped = Math.max(0, Math.min(100, Math.round(pct || 0)));
@@ -3077,7 +3080,7 @@ renderList();
   }
 
   function renderTabRunIndicators() {
-    const baseLabels = { import: 'Import', media: 'Media', actions: 'Actions', upload: 'Update', review: 'Review', overview: 'Scan' };
+    const baseLabels = { import: 'Import', media: 'Media', actions: 'Actions', upload: 'Update', overview: 'Scan & Review' };
     if (ui.tabSelect) {
       for (const opt of Array.from(ui.tabSelect.options)) {
         const base = baseLabels[opt.value] || opt.value;
@@ -3112,7 +3115,6 @@ renderList();
       ['media', ui.paneMedia],
       ['actions', ui.paneActions],
       ['upload', ui.paneUpload],
-      ['review', ui.paneReview],
       ['overview', ui.paneOverview],
       ['tree', ui.paneTree],
     ];
@@ -4630,6 +4632,10 @@ renderList();
     ui.sArticles.textContent = String(state.stats.articlesDone);
     ui.sLocked.textContent = String(state.stats.checkedOutArticles);
     ui.sEmpty.textContent = String(state.stats.emptyArticles);
+    if (ui.rvClean) ui.rvClean.textContent = String(reviewState.counts.clean);
+    if (ui.rvIssues) ui.rvIssues.textContent = String(reviewState.counts.comments);
+    if (ui.rvLinks) ui.rvLinks.textContent = String(reviewState.counts.linkIssues);
+    if (ui.revExportZip) ui.revExportZip.style.display = reviewState.results.length > 0 ? 'inline-flex' : 'none';
     const pct = state.stats.foldersTotal > 0 ? Math.round((state.stats.foldersDone / state.stats.foldersTotal) * 100) : 0;
     setTabProgress('overview', pct);
     ui.exports.style.display = (!state.running && state.articles.length > 0) ? 'flex' : 'none';
@@ -4640,7 +4646,7 @@ renderList();
     if (ui.liveDot) ui.liveDot.style.display = state.running ? 'inline-block' : 'none';
     ui.btnStart.disabled = state.running;
     ui.btnStart.style.opacity = state.running ? '0.45' : '1';
-    ui.btnStart.innerHTML = `${SVG.play}<span>${canResume ? 'Resume Scan' : 'Start Scan'}</span>`;
+    ui.btnStart.innerHTML = `${SVG.play}<span>${canResume ? 'Resume Scan & Review' : 'Start Scan & Review'}</span>`;
     ui.btnStart.className = canResume ? 'egs-btn egs-btn-emerald' : 'egs-btn egs-btn-primary';
     ui.btnReset.style.display = canResume ? 'inline-flex' : 'none';
     ui.btnPause.disabled = !state.running;
@@ -4706,6 +4712,9 @@ renderList();
     state.folders = [];
     state.articles = [];
     state.errors = [];
+    reviewState.results = [];
+    reviewState.counts = { reviewed: 0, clean: 0, comments: 0, linkIssues: 0 };
+    if (ui.revLog) ui.revLog.innerHTML = '<div style="color:#64748b;text-align:center;padding:8px;">Live peer review results will appear here.</div>';
     state.stats = { foldersTotal: 0, foldersDone: 0, articlesDone: 0, emptyArticles: 0, checkedOutArticles: 0 };
     ui.exports.style.display = 'none';
     ui.accuracy.style.display = 'none';
@@ -7396,47 +7405,6 @@ renderList();
     mediaCache: new Map(),
   };
 
-  function setReviewStatus(msg, tone = 'info') {
-    ui.revStatus.textContent = msg;
-    if (tone === 'done') {
-      ui.revStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:#ecfdf5;border:1px solid #34d399;color:#047857;';
-    } else if (tone === 'warn') {
-      ui.revStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:#fffbeb;border:1px solid #f59e0b;color:#b45309;';
-    } else if (tone === 'error') {
-      ui.revStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:#fff1f2;border:1px solid #fb7185;color:#be123c;';
-    } else {
-      ui.revStatus.style.cssText = 'font-size:11.5px;font-weight:400;line-height:1.4;padding:0;border:none;background:transparent;color:#334155;';
-    }
-  }
-
-  function updateReviewStatsUI() {
-    const c = reviewState.counts;
-    ui.rvDone.textContent = String(c.reviewed);
-    ui.rvClean.textContent = String(c.clean);
-    ui.rvIssues.textContent = String(c.comments);
-    ui.rvLinks.textContent = String(c.linkIssues);
-    ui.revExportZip.style.display = reviewState.results.length > 0 ? 'inline-flex' : 'none';
-  }
-
-  function updateReviewButtons() {
-    const busy = state.running;
-    const canResume = !busy && reviewState.stoppedMidRun && reviewState.folders.length > 0 && reviewState.resumeIndex < reviewState.folders.length;
-    ui.revStart.disabled = busy;
-    ui.revStart.style.opacity = busy ? '0.5' : '1';
-    ui.revStart.innerHTML = busy
-      ? `${SVG.eye}<span>Reviewing...</span>`
-      : canResume
-        ? `${SVG.play}<span>Resume Review</span>`
-        : `${SVG.eye}<span>Start Review</span>`;
-    ui.revReset.style.display = canResume ? 'inline-flex' : 'none';
-    const activeHere = busy && activeRunTab === 'review';
-    ui.revPause.disabled = !activeHere;
-    ui.revPause.style.opacity = activeHere ? '1' : '0.45';
-    ui.revPause.textContent = state.paused ? 'Resume' : 'Pause';
-    ui.revStop.disabled = !activeHere;
-    ui.revStop.style.opacity = activeHere ? '1' : '0.45';
-  }
-
   function addReviewLog(icon, text, color = '#334155') {
     if (ui.revLog.children.length === 1 && ui.revLog.firstElementChild.style.textAlign === 'center') ui.revLog.innerHTML = '';
     const row = document.createElement('div');
@@ -7871,241 +7839,8 @@ renderList();
     return zipName;
   }
 
-  async function runReview(resume = false) {
-    if (state.running) return;
-    const canResume = resume && reviewState.stoppedMidRun && reviewState.folders.length > 0 && reviewState.resumeIndex < reviewState.folders.length;
-    const rootTr = getSelectedFolderRow();
-    if (!canResume && !rootTr) {
-      setReviewStatus('Please click a folder in the eGain Folders tree first, then click Start Review.', 'warn');
-      return;
-    }
-
-    const optTestMedia = ui.revTestMedia ? !!ui.revTestMedia.checked : true;
-
-    state.running = true;
-    state.paused = false;
-    state.stopRequested = false;
-    activeRunTab = 'review';
-    activeRunStartedAt = Date.now();
-    renderTabRunIndicators();
-
-    if (!canResume) {
-      reviewState.stoppedMidRun = false;
-      reviewState.resumeIndex = 0;
-      reviewState.doneKeys = new Set();
-      reviewState.results = [];
-      reviewState.counts = { reviewed: 0, clean: 0, comments: 0, linkIssues: 0 };
-      reviewState.mediaCache = new Map();
-      const rootInfo = getFolderInfo(rootTr);
-      reviewState.rootName = rootInfo.name;
-      reviewState.rootPath = computeFolderPath(rootTr);
-      ui.revLog.innerHTML = '';
-      updateReviewStatsUI();
-      updateReviewButtons();
-      setTabProgress('review', 2);
-      setReviewStatus(`Expanding all subfolders under "${reviewState.rootName}"...`, 'info');
-    } else {
-      reviewState.stoppedMidRun = false;
-      updateReviewButtons();
-      setReviewStatus(`Resuming review of "${reviewState.rootName}" from folder ${reviewState.resumeIndex + 1}/${reviewState.folders.length}...`, 'info');
-    }
-
-    let lastBodyHtml = '';
-    let lastArticleId = '';
-
-    try {
-      const folders = canResume ? reviewState.folders : await expandSubtree(rootTr);
-      reviewState.folders = folders;
-      state.folders = folders;
-      state.stats.foldersTotal = folders.length;
-      renderLiveTree(true);
-
-      for (let fIdx = canResume ? reviewState.resumeIndex : 0; fIdx < folders.length; fIdx++) {
-        if (state.stopRequested) {
-          reviewState.resumeIndex = fIdx;
-          break;
-        }
-        await waitWhilePaused();
-        if (state.stopRequested) {
-          reviewState.resumeIndex = fIdx;
-          break;
-        }
-
-        const folder = folders[fIdx];
-        folder.status = 'scanning';
-        folder.currentArticle = '';
-        renderLiveTree(true);
-        setReviewStatus(`Folder ${fIdx + 1}/${folders.length}: ${folder.name}`, 'info');
-        setTabProgress('review', Math.max(5, Math.round((fIdx / Math.max(1, folders.length)) * 100)));
-
-        try {
-          await selectFolderAndWait(folder);
-
-          if (!isArticleListEmpty()) {
-            let pageNum = 1;
-            let totalPages = 1;
-
-            do {
-              if (state.stopRequested) break;
-              await waitWhilePaused();
-
-              const pag = getPaginationInfo();
-              pageNum = pag.current;
-              totalPages = pag.total;
-
-              const pageTargets = getArticleRows()
-                .map((tr) => parseArticleRowMetadata(tr))
-                .filter((m) => m.title || m.articleId);
-              folder.articleTotal = pageNum === 1 ? pageTargets.length : (folder.articleTotal || 0) + pageTargets.length;
-              if (!folder.treeArticles) folder.treeArticles = [];
-              for (const pt of pageTargets) {
-                const k = pt.articleId || pt.title;
-                if (!folder.treeArticles.some((x) => x.key === k)) folder.treeArticles.push({ key: k, title: pt.title || pt.articleId, status: 'pending' });
-              }
-              renderLiveTree(false);
-
-              for (let rIdx = 0; rIdx < pageTargets.length; rIdx++) {
-                if (state.stopRequested) break;
-                await waitWhilePaused();
-                if (state.stopRequested) break;
-
-                const target = pageTargets[rIdx];
-                const dedupeKey = target.articleId || `${folder.path}::${target.title}`;
-                if (reviewState.doneKeys.has(dedupeKey)) continue;
-
-                const liveTr = getArticleRows().find((tr) => {
-                  const m = parseArticleRowMetadata(tr);
-                  return (target.articleId && m.articleId === target.articleId) || m.title === target.title;
-                });
-                if (!liveTr) continue;
-
-                const rowMeta = parseArticleRowMetadata(liveTr);
-                if (!rowMeta.title && !rowMeta.articleId) continue;
-
-                folder.currentArticle = rowMeta.title;
-                setTreeArticleStatus(folder, rowMeta.articleId || rowMeta.title, rowMeta.title, 'active');
-                renderLiveTree(true);
-                setReviewStatus(`Folder ${fIdx + 1}/${folders.length} (${folder.name}) · Reviewing ${rIdx + 1}/${pageTargets.length}: ${rowMeta.title}`, 'info');
-
-                try {
-                  let detail = await openAndExtractArticle(rowMeta);
-                  if (lastArticleId && rowMeta.articleId && lastArticleId !== rowMeta.articleId && detail.bodyHtml && detail.bodyHtml.length > 50 && detail.bodyHtml === lastBodyHtml) {
-                    await sleep(1200);
-                    detail = await openAndExtractArticle(rowMeta);
-                  }
-                  lastBodyHtml = detail.bodyHtml || '';
-                  lastArticleId = rowMeta.articleId || '';
-
-                  const urlOwnerFolderId = detail.url ? (detail.url.match(/\/folder\/(\d+)/) || [])[1] || '' : '';
-                  let resolvedFolder = folder;
-                  if (urlOwnerFolderId && folder.folderId && urlOwnerFolderId !== folder.folderId) {
-                    const matched = folders.find((f) => f.folderId === urlOwnerFolderId);
-                    if (matched) resolvedFolder = matched;
-                  }
-
-                  const rev = await reviewArticleForPeerCsv({
-                    articleId: rowMeta.articleId || detail.numericId || '',
-                    title: rowMeta.title || 'Untitled',
-                    folderPath: resolvedFolder.path || folder.path,
-                    bodyHtml: detail.bodyHtml || '',
-                    bodyText: detail.bodyText || '',
-                    testMedia: optTestMedia,
-                  });
-
-                  reviewState.doneKeys.add(dedupeKey);
-                  reviewState.results.push({
-                    articleId: rowMeta.articleId || detail.numericId || '',
-                    articleTitle: rowMeta.title || 'Untitled',
-                    folderPath: resolvedFolder.path || folder.path,
-                    reviewScope: rev.reviewScope,
-                    findings: rev.findings,
-                  });
-
-                  const linkCount = rev.findings.filter((f) => f.isLinkIssue).length;
-                  reviewState.counts.reviewed++;
-                  if (rev.findings.length === 0) {
-                    reviewState.counts.clean++;
-                    addReviewLog('✅', `${rowMeta.articleId || ''} ${rowMeta.title} — 0 issues`, '#047857');
-                  } else {
-                    reviewState.counts.comments += rev.findings.length;
-                    reviewState.counts.linkIssues += linkCount;
-                    const tag = linkCount > 0 ? `${rev.findings.length} comment(s), ${linkCount} link issue(s)` : `${rev.findings.length} comment(s)`;
-                    addReviewLog(linkCount > 0 ? '🔗' : '⚠️', `${rowMeta.articleId || ''} ${rowMeta.title} — ${tag}`, linkCount > 0 ? '#be123c' : '#b45309');
-                  }
-                  updateReviewStatsUI();
-                  setTreeArticleStatus(folder, rowMeta.articleId || rowMeta.title, rowMeta.title, 'done');
-                } catch (err) {
-                  setTreeArticleStatus(folder, rowMeta.articleId || rowMeta.title, rowMeta.title, 'error');
-                  addReviewLog('❌', `${rowMeta.title}: ${err.message || err}`, '#be123c');
-                }
-              }
-
-              if (state.stopRequested) break;
-              if (pageNum < totalPages) {
-                const moved = await goToNextPage();
-                if (!moved) break;
-              }
-            } while (pageNum < totalPages);
-          }
-
-          folder.status = 'done';
-          state.stats.foldersDone = fIdx + 1;
-          renderLiveTree(true);
-        } catch (err) {
-          folder.status = 'error';
-          addReviewLog('❌', `Folder "${folder.name}": ${err.message || err}`, '#be123c');
-        }
-      }
-
-      if (state.stopRequested) {
-        reviewState.stoppedMidRun = true;
-        setReviewStatus(`Stopped at folder ${reviewState.resumeIndex + 1}/${folders.length}. Reviewed ${reviewState.counts.reviewed} article(s) — click Resume Review or Download Review ZIP.`, 'warn');
-      } else {
-        reviewState.stoppedMidRun = false;
-        setTabProgress('review', 100);
-        setReviewStatus(`Review complete! ${reviewState.counts.reviewed} article(s) reviewed (${reviewState.counts.clean} clean · ${reviewState.counts.comments} comment(s) · ${reviewState.counts.linkIssues} link issue(s)). Click Download Review ZIP (.zip) below.`, 'done');
-      }
-    } catch (err) {
-      setReviewStatus(`⚠️ Review error: ${err.message || err}`, 'error');
-    } finally {
-      state.running = false;
-      state.paused = false;
-      state.stopRequested = false;
-      activeRunTab = '';
-      renderTabRunIndicators();
-      updateReviewButtons();
-      updateHeaderProgress();
-    }
-  }
-
-
-  ui.revStart.addEventListener('click', () => runReview(reviewState.stoppedMidRun));
-  ui.revReset.addEventListener('click', () => {
-    reviewState.stoppedMidRun = false;
-    reviewState.resumeIndex = 0;
-    reviewState.doneKeys = new Set();
-    reviewState.results = [];
-    reviewState.counts = { reviewed: 0, clean: 0, comments: 0, linkIssues: 0 };
-    reviewState.mediaCache = new Map();
-    updateReviewStatsUI();
-    ui.revLog.innerHTML = '<div style="color:#64748b;text-align:center;padding:10px;">Peer review results will appear here.</div>';
-    setReviewStatus('Progress cleared. Select a folder in eGain and click Start Review.', 'info');
-    setTabProgress('review', 0);
-    updateReviewButtons();
-  });
-  ui.revPause.addEventListener('click', () => {
-    state.paused = !state.paused;
-    updateReviewButtons();
-    setReviewStatus(state.paused ? 'Paused. Click Resume to continue.' : 'Resuming review...', 'info');
-  });
-  ui.revStop.addEventListener('click', () => {
-    state.stopRequested = true;
-    state.paused = false;
-    setReviewStatus('Stopping after current article...', 'info');
-  });
   ui.revExportZip.addEventListener('click', () => buildReviewZipAndDownload());
-  updateReviewButtons();
 
   // Expose API on window for debugging/testing if needed
-  window.__egainScanner = { state, uploadState, importState, mediaState, reviewState, runScan, runReview, reviewArticleForPeerCsv, buildReviewZipAndDownload, runUploadApply, runImportFolder, runLinkMedia, parseXlsxBuffer, exportExcel, exportJSON, exportHTMLReport };
+  window.__egainScanner = { state, uploadState, importState, mediaState, reviewState, runScan, reviewArticleForPeerCsv, buildReviewZipAndDownload, runUploadApply, runImportFolder, runLinkMedia, parseXlsxBuffer, exportExcel, exportJSON, exportHTMLReport };
 })();
