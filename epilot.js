@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '6.3.9';
+  const VERSION = '6.3.10';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -952,6 +952,14 @@
   async function selectFolderAndWait(folderObj, forceClick = false) {
     const prevFolderId = parseFolderIdFromUrl();
     const prevSig = getArticleListSignature();
+    const prevRowKeys = new Set(
+      getArticleRows()
+        .map((tr) => {
+          const m = parseArticleRowMetadata(tr);
+          return m.articleId || m.title || '';
+        })
+        .filter(Boolean)
+    );
     const clickPerfTime = performance.now();
 
     let liveTr = findLiveFolderRow(folderObj);
@@ -1003,12 +1011,25 @@
       const newFolderId = parseFolderIdFromUrl() || folderObj.folderId || '';
       const articleListWrap = document.querySelector('div.article_list_css') || document;
 
+      const hasNoOverlapWithPrev = () => {
+        if (prevRowKeys.size === 0) return true;
+        if (isArticleListEmpty()) return true;
+        const curRows = getArticleRows();
+        if (!curRows.length) return false;
+        return curRows.every((tr) => {
+          const m = parseArticleRowMetadata(tr);
+          const k = m.articleId || m.title || '';
+          return !k || !prevRowKeys.has(k);
+        });
+      };
+
       const hasNewRowsNow = () => {
         const curSig = getArticleListSignature();
         return (
           curSig !== '__LOADING__' &&
           curSig !== '__EMPTY__' &&
           curSig !== prevSig &&
+          hasNoOverlapWithPrev() &&
           !hasVisibleLoader(articleListWrap)
         );
       };
@@ -1026,11 +1047,11 @@
 
       await waitForApiSettle(clickPerfTime, [newFolderId, 'article'], quietWait, 12000, hasNewRowsNow);
 
-      // If previous folder had articles, ensure the DOM list actually updated away from prevSig
+      // If previous folder had articles, ensure the DOM list actually updated away from prevSig with zero leftover rows
       if (prevSig !== '__EMPTY__' && prevSig !== '__LOADING__') {
         await waitFor(() => {
           const curSig = getArticleListSignature();
-          return curSig !== '__LOADING__' && curSig !== prevSig && !hasVisibleLoader(articleListWrap);
+          return curSig !== '__LOADING__' && curSig !== prevSig && (hasNoOverlapWithPrev() || hasFolderArticleXhrDone()) && !hasVisibleLoader(articleListWrap);
         }, 8000, 60);
       } else {
         await waitFor(() => !hasVisibleLoader(articleListWrap), 6000, 60);
