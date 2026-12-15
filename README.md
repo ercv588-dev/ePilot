@@ -1,6 +1,6 @@
 # 🧭 ePilot (eGain Knowledge Hub Scanner & Suite)
 
-A zero-install, cross-browser bookmarklet suite (**v6.3**) for **eGain AI Knowledge Hub** (`vertiv.egain.cloud`). Features a crisp **High-Contrast Daylight Modern UI**, a clean 5-tool **Tool Selector** (`Import`, `Media`, `Actions`, `Update`, `Scan & Review`) paired with a separate **Live Tree** tab (always showing both folders and articles), **Auto-Updating Bookmarklet + 1-click `↻` Update Check**, **Single-Pass Scan & Peer Review** (`/develop-egain-content` + media & article link verification with **Peer Review ZIP**, **Excel**, **HTML Report**, **JSON**, and **Markdown** exports), **Bulk Import & Media Server Upload/Linking**, **Bulk Actions**, and **Update from Excel**.
+A zero-install, cross-browser bookmarklet suite (**v6.3.4**) for **eGain AI Knowledge Hub**. Features a crisp **High-Contrast Daylight Modern UI**, a clean 5-tool **Tool Selector** (`Import`, `Media`, `Actions`, `Update`, `Scan & Review`) paired with a separate **Live Tree** tab (always showing both folders and articles), **Auto-Updating Bookmarklet + 1-click `↻` Update Check**, **Single-Pass Scan & Peer Review** (HTML/style/media & article link verification with **Review ZIP**, **Excel**, **HTML Report**, **JSON**, and **Markdown** exports), **Bulk Import & Media Server Upload/Linking**, **Bulk Actions**, and **Update from Excel**.
 
 Works on **Chrome, Edge, Firefox, and Safari** across both **macOS and Windows** (no Python, Node, or admin privileges required).
 
@@ -15,7 +15,7 @@ Works on **Chrome, Edge, Firefox, and Safari** across both **macOS and Windows**
 
 ## How to Use
 
-1. Log in to **eGain AI Knowledge Hub** and click any folder in the **Folders** tree (e.g., `SmartCabinet2-M`).
+1. Log in to **eGain AI Knowledge Hub** and click any folder in the **Folders** tree.
 2. Click **🧭 ePilot** in your Bookmarks Bar.
 3. Choose your options in the floating panel:
    - **Include Article Body & Properties** — ON by default (uncheck for a fast metadata-only inventory).

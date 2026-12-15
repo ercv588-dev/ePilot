@@ -11,12 +11,67 @@
 (function () {
   'use strict';
 
-  const VERSION = '6.3.3';
+  const VERSION = '6.3.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
   const PANEL_ID = 'egain-kb-scanner-panel';
-  const MEDIA_SERVER_LANDING_URL = 'https://apps.egain.services/media-server/web/v2/landing?tenantId=TMPROD67434354&region=NA&domain=vertiv.egain.cloud';
+  const TENANT_STORAGE_KEY = 'epilot_egain_tenant_id_v1';
+
+  function detectTenantId() {
+    try {
+      const saved = localStorage.getItem(TENANT_STORAGE_KEY) || '';
+      if (saved) return saved.trim();
+    } catch (_) {}
+    try {
+      const q = new URLSearchParams(location.search).get('tenantId');
+      if (q) {
+        try { localStorage.setItem(TENANT_STORAGE_KEY, q.trim()); } catch (_) {}
+        return q.trim();
+      }
+    } catch (_) {}
+    const scanText = (txt) => {
+      if (!txt) return '';
+      const m = String(txt).match(/tenantId=([A-Za-z0-9_-]{6,})/i) || String(txt).match(/\b(TM(?:PROD|STAGE|DEV)[A-Za-z0-9]{4,})\b/);
+      return m ? m[1] : '';
+    };
+    try {
+      const sTid = sessionStorage.getItem('eg_tenantId');
+      if (sTid) { try { localStorage.setItem(TENANT_STORAGE_KEY, sTid.trim()); } catch (_) {} return sTid.trim(); }
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const hit = scanText(sessionStorage.getItem(sessionStorage.key(i)));
+        if (hit) { try { localStorage.setItem(TENANT_STORAGE_KEY, hit); } catch (_) {} return hit; }
+      }
+      for (let i = 0; i < localStorage.length; i++) {
+        const hit = scanText(localStorage.getItem(localStorage.key(i)));
+        if (hit) { try { localStorage.setItem(TENANT_STORAGE_KEY, hit); } catch (_) {} return hit; }
+      }
+    } catch (_) {}
+    try {
+      const entries = performance.getEntriesByType ? performance.getEntriesByType('resource') : [];
+      for (const e of entries) {
+        const hit = scanText(e && e.name);
+        if (hit) { try { localStorage.setItem(TENANT_STORAGE_KEY, hit); } catch (_) {} return hit; }
+      }
+    } catch (_) {}
+    try {
+      const hit = scanText(document.documentElement ? document.documentElement.innerHTML.slice(0, 120000) : '');
+      if (hit) { try { localStorage.setItem(TENANT_STORAGE_KEY, hit); } catch (_) {} return hit; }
+    } catch (_) {}
+    return '';
+  }
+
+  function getMediaServerLandingUrl(hash = '') {
+    let tid = (typeof mediaState !== 'undefined' && mediaState.auth && mediaState.auth.tenantId) || detectTenantId();
+    if (!tid) {
+      const entered = window.prompt('Enter your eGain Media Server Tenant ID (saved locally in this browser only):', '');
+      if (!entered || !entered.trim()) return '';
+      tid = entered.trim();
+      try { localStorage.setItem(TENANT_STORAGE_KEY, tid); } catch (_) {}
+    }
+    const dom = location.hostname || '';
+    return `https://apps.egain.services/media-server/web/v2/landing?tenantId=${encodeURIComponent(tid)}&region=NA&domain=${encodeURIComponent(dom)}${hash}`;
+  }
 
   // Always replace any older panel version on click so upgrading bookmarklets takes effect immediately
   const existing = document.getElementById(PANEL_ID);
@@ -45,9 +100,10 @@
           }
         }
       }
-      const tenantId = sessionStorage.getItem('eg_tenantId') || 'TMPROD67434354';
+      const tenantId = sessionStorage.getItem('eg_tenantId') || detectTenantId() || '';
+      if (tenantId) { try { localStorage.setItem(TENANT_STORAGE_KEY, tenantId); } catch (_) {} }
       const deptId = sessionStorage.getItem('eg_selectedDepartment') || '999';
-      const domain = sessionStorage.getItem('eg_domain') || 'vertiv.egain.cloud';
+      const domain = sessionStorage.getItem('eg_domain') || new URLSearchParams(location.search).get('domain') || '';
       let serviceHost = (sessionStorage.getItem('eg_serviceHost') || 'https://napsapps.egain.services').replace(/\/+$/, '');
       if (!/^https?:\/\//i.test(serviceHost)) serviceHost = `https://${serviceHost}`;
       return { token, tenantId, deptId, domain, serviceHost };
@@ -123,7 +179,7 @@
         <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:9px 10px;display:flex;flex-direction:column;gap:7px;">
           <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.04em;color:#475569;font-weight:700;">Upload Local Folder to Media Server</div>
           <input type="file" id="egs-ms-dir" webkitdirectory directory multiple style="display:none;" />
-          <button id="egs-ms-pick" style="width:100%;background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer;">📁 Choose Local Folder (e.g. cvrg_q33)</button>
+          <button id="egs-ms-pick" style="width:100%;background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer;">📁 Choose Local Folder (e.g. media_folder)</button>
           <div id="egs-ms-info" style="display:none;border-radius:8px;padding:6px 9px;font-size:11px;line-height:1.35;border:1px solid #34d399;background:#ecfdf5;color:#065f46;font-weight:600;"></div>
 
           <details style="font-size:11px;color:#475569;">
@@ -163,7 +219,7 @@
             </div>
           </div>
 
-          <div id="egs-ms-up-status" style="font-size:11px;color:#334155;line-height:1.4;">Choose a local folder (like cvrg_q33) and click Upload Folder.</div>
+          <div id="egs-ms-up-status" style="font-size:11px;color:#334155;line-height:1.4;">Choose a local folder (like media_folder) and click Upload Folder.</div>
           <div id="egs-ms-log" style="max-height:150px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:8px;padding:6px;background:#ffffff;font-size:10.5px;display:flex;flex-direction:column;gap:3px;">
             <div style="color:#64748b;text-align:center;padding:8px;">Upload log will appear here.</div>
           </div>
@@ -234,7 +290,7 @@
       let sentViaOpener = false;
       try {
         if (window.opener && !window.opener.closed) {
-          window.opener.postMessage(keyObj, 'https://vertiv.egain.cloud');
+          window.opener.postMessage(keyObj, sess.domain ? `https://${sess.domain}` : '*');
           sentViaOpener = true;
         }
       } catch (_) {}
@@ -2787,7 +2843,7 @@ renderList();
 
         <input type="file" id="egs-imp-med-dir" webkitdirectory directory multiple style="display:none;" />
         <div style="display:flex;gap:5px;">
-          <button id="egs-imp-med-pick" class="egs-btn egs-btn-soft" style="flex:1;padding:6px 8px;font-size:11.5px;">📁 + Local Media Folder (optional, e.g. cvrg_q33)</button>
+          <button id="egs-imp-med-pick" class="egs-btn egs-btn-soft" style="flex:1;padding:6px 8px;font-size:11.5px;">📁 + Local Media Folder (optional)</button>
           <button id="egs-imp-med-clear" class="egs-btn egs-btn-danger" style="display:none;padding:6px 8px;font-size:11px;" title="Remove local media folder">×</button>
         </div>
         <div id="egs-imp-med-info" style="display:none;border-radius:9px;padding:6px 10px;font-size:11px;line-height:1.35;border:1px solid #38bdf8;background:#f0f9ff;color:#0369a1;"></div>
@@ -2873,7 +2929,7 @@ renderList();
 
         <div class="egs-card" style="display:flex;flex-direction:column;gap:5px;">
           <label for="egs-med-folder" style="font-size:10.5px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.04em;">Media Server Folder Name</label>
-          <input type="text" id="egs-med-folder" placeholder="e.g. cvrg_q33" style="width:100%;background:#ffffff;color:#0f172a;border:1px solid #94a3b8;border-radius:8px;padding:7px 10px;font-size:12px;outline:none;" />
+          <input type="text" id="egs-med-folder" placeholder="e.g. product_media" style="width:100%;background:#ffffff;color:#0f172a;border:1px solid #94a3b8;border-radius:8px;padding:7px 10px;font-size:12px;outline:none;" />
           <div id="egs-med-choices" style="display:none;flex-direction:column;gap:4px;max-height:120px;overflow-y:auto;"></div>
         </div>
 
@@ -4909,7 +4965,7 @@ renderList();
     items: [], // { relFolderParts: string[], fileName: string, file: File }
     folderOrder: [], // unique relative folder paths in parent-first order
     mediaRootName: '',
-    mediaItems: [], // optional local media folder (e.g. cvrg_q33) to upload to Media Server + auto-link in one go!
+    mediaItems: [], // optional local media folder to upload to Media Server + auto-link in one go!
     mediaFolderOrder: [],
     capturedTemplate: null, // array of { name, value } captured from Article #1 after user fills Custom Attributes
     waitingForTemplateConfirm: false,
@@ -5669,7 +5725,7 @@ renderList();
     const rootName = importState.mediaRootName || 'Media';
     if (!items.length) return null;
 
-    const domain = 'vertiv.egain.cloud';
+    const domain = location.hostname || '';
     const inferMime = (name) => {
       const n = String(name || '').toLowerCase();
       if (n.endsWith('.pdf')) return 'application/pdf';
@@ -5857,8 +5913,13 @@ renderList();
     const hasLocalMedia = importState.mediaItems && importState.mediaItems.length > 0;
     if (hasLocalMedia && (!mediaState.auth || !mediaState.auth.token)) {
       pendingAutoImportAfterConnect = true;
+      const msUrl = getMediaServerLandingUrl('#epilot-autoconnect');
+      if (!msUrl) {
+        setImportStatus('Cancelled: Tenant ID is required to open Media Server.', 'warn');
+        return;
+      }
       setImportStatus(`Opening Media Server to connect for "${importState.mediaRootName}" — click your ePilot bookmarklet once there and Import will start automatically!`, 'warn');
-      window.open(`${MEDIA_SERVER_LANDING_URL}#epilot-autoconnect`, '_blank');
+      window.open(msUrl, '_blank');
       return;
     }
 
@@ -6775,15 +6836,17 @@ renderList();
       return false;
     }
     if (parsed && parsed.__epilotMediaAuth && parsed.token) {
+      const tid = parsed.tenantId || detectTenantId() || '';
+      if (tid) { try { localStorage.setItem(TENANT_STORAGE_KEY, tid); } catch (_) {} }
       mediaState.auth = {
         token: parsed.token,
-        tenantId: parsed.tenantId || 'TMPROD67434354',
+        tenantId: tid,
         deptId: parsed.deptId || '999',
         serviceHost: (parsed.serviceHost || 'https://napsapps.egain.services').replace(/\/+$/, ''),
       };
       try { sessionStorage.setItem(MEDIA_AUTH_STORAGE_KEY, JSON.stringify(mediaState.auth)); } catch (_) {}
       ui.medPasteBox.style.display = 'none';
-      setMediaStatus('✅ Media Server connected! Just type the folder name (e.g. cvrg_q33) and click Link Media to eGain.', 'done');
+      setMediaStatus('✅ Media Server connected! Type the Media Server folder name and click Link Media to eGain.', 'done');
       updateMediaButtons();
       if (ui.medFolder) ui.medFolder.focus();
       return true;
@@ -7039,8 +7102,13 @@ renderList();
     const hasMapForFolder = Boolean(mediaState.map && (!folderQuery || cleanText(mediaState.map.folderName).toLowerCase() === folderQuery.toLowerCase()));
     if (!hasMapForFolder && (!mediaState.auth || !mediaState.auth.token)) {
       pendingAutoLinkAfterConnect = true;
+      const msUrl = getMediaServerLandingUrl('#epilot-autoconnect');
+      if (!msUrl) {
+        setMediaStatus('Cancelled: Tenant ID is required to open Media Server.', 'warn');
+        return;
+      }
       setMediaStatus('Opening Media Server — click your ePilot bookmarklet once there and linking will start automatically!', 'warn');
-      window.open(`${MEDIA_SERVER_LANDING_URL}#epilot-autoconnect`, '_blank');
+      window.open(msUrl, '_blank');
       return;
     }
     const needFetch = Boolean(folderQuery && (!mediaState.map || cleanText(mediaState.map.folderName).toLowerCase() !== folderQuery.toLowerCase()));
@@ -7054,7 +7122,7 @@ renderList();
       }
     }
     if (!mediaState.map || !mediaState.map.files) {
-      setMediaStatus('Connect Media Server once, type a folder name (e.g. cvrg_q33), and click Link Media to eGain.', 'error');
+      setMediaStatus('Connect Media Server once, type the folder name, and click Link Media to eGain.', 'error');
       return;
     }
     const canResume = resumeMode && mediaState.stoppedMidRun && mediaState.folders.length > 0 && mediaState.resumeIndex < mediaState.folders.length;
@@ -7329,7 +7397,8 @@ renderList();
 
 
   ui.medOpen.addEventListener('click', () => {
-    window.open(MEDIA_SERVER_LANDING_URL, '_blank');
+    const msUrl = getMediaServerLandingUrl();
+    if (msUrl) window.open(msUrl, '_blank');
   });
   const handleAutoConnectSuccess = () => {
     if (pendingAutoImportAfterConnect && !state.running && importState.items.length > 0) {
@@ -7573,13 +7642,13 @@ renderList();
       pushFinding('HTML', 'Notices', `${badNotices.length} notice container(s) violate flat notice format: ${badNotices.slice(0, 2).join(' | ')}`, 'Use one flat notice container starting directly with Note:, Caution:, or Warning: without nested .label or <p> wrappers.');
     }
 
-    // 8. Vertiv Manuals literature-card structure (/develop-egain-content Sec 7A)
-    if (/^vertiv\s+manuals$/i.test(cleanText(title))) {
+    // 8. Product Manuals literature-card structure
+    if (/\bmanuals$/i.test(cleanText(title))) {
       const hasOverview = !!body.querySelector('.overview');
       const cards = Array.from(body.querySelectorAll('.product_info2'));
       const badCard = cards.some((c) => !c.querySelector('.lit_name') || !c.querySelector('.lit_info') || !c.querySelector('.lit_info2'));
       if (!hasOverview || !cards.length || badCard) {
-        pushFinding('Vertiv Manuals format', 'Entire article', 'Article does not follow the required .overview + .product_info2 (lit_name, lit_info, lit_info2) literature-card structure.', 'Use one literature card per manual in lit_name, lit_info, lit_info2 order. Verify versions/dates printed inside each manual. Preserve existing PDF media URLs exactly.');
+        pushFinding('Manuals format', 'Entire article', 'Article does not follow the required .overview + .product_info2 (lit_name, lit_info, lit_info2) literature-card structure.', 'Use one literature card per manual in lit_name, lit_info, lit_info2 order. Verify versions/dates printed inside each manual. Preserve existing PDF media URLs exactly.');
       }
     }
 

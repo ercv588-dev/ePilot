@@ -256,8 +256,8 @@ const installerHtml = `<!DOCTYPE html>
 
       <h2>How to Use</h2>
       <ol>
-        <li>Open <b>eGain AI Knowledge Hub</b> (<code>vertiv.egain.cloud</code>) in any browser.</li>
-        <li>Click any product or archive folder in the left <b>Folders</b> tree (for example, <code>SmartCabinet2-M</code>).</li>
+        <li>Open <b>eGain AI Knowledge Hub</b> in any browser.</li>
+        <li>Click any product or archive folder in the left <b>Folders</b> tree.</li>
         <li>Click the <b>&#129517; ePilot</b> bookmark in your bookmarks bar.</li>
         <li>A floating <b>ePilot</b> panel appears in the top-right corner with <b>Scan</b>, <b>Tree</b>, <b>Actions</b>, <b>Update</b>, and <b>Import</b> tabs.</li>
         <li>When finished (or even if you click <b>Stop</b> partway through), export as <b>Excel (.xlsx)</b>, <b>Interactive HTML Report</b>, <b>Full JSON</b>, or <b>Markdown</b>.</li>
