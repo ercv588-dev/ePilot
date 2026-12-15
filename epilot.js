@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.2.3';
+  const VERSION = '7.2.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3316,10 +3316,10 @@ renderList();
       <div style="display:flex;align-items:center;gap:6px;">
         <div style="position:relative;flex:1;min-width:0;">
           <select id="egs-tab-select" aria-label="Select ePilot tool" style="width:100%;height:35px;padding:0 30px 0 11px;font-size:12.5px;font-weight:700;color:#0f172a;background:#eff6ff;border:1.5px solid #2563eb;border-radius:9px;cursor:pointer;appearance:none;-webkit-appearance:none;">
-            <option value="import" selected>Import</option>
-            <option value="media">Media</option>
-            <option value="actions">Actions</option>
-            <option value="upload">Update</option>
+            <option value="import" selected>Import Flow</option>
+            <option value="media">Media Linker</option>
+            <option value="actions">Bulk Actions</option>
+            <option value="upload">Excel Update</option>
             <option value="overview">Scan &amp; Review</option>
           </select>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);pointer-events:none;"><polyline points="6 9 12 15 18 9"/></svg>
@@ -3789,7 +3789,7 @@ renderList();
   }
 
   function renderTabRunIndicators() {
-    const baseLabels = { import: 'Import', media: 'Media', actions: 'Actions', upload: 'Update', overview: 'Scan & Review' };
+    const baseLabels = { import: 'Import Flow', media: 'Media Linker', actions: 'Bulk Actions', upload: 'Excel Update', overview: 'Scan & Review' };
     if (ui.tabSelect) {
       for (const opt of Array.from(ui.tabSelect.options)) {
         const base = baseLabels[opt.value] || opt.value;
