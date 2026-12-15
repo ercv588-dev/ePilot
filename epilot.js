@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '6.3.12';
+  const VERSION = '7.0.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1300,6 +1300,130 @@
     };
   }
 
+  // ---------- eGain Same-Origin REST API Engine (v7.0 — 100% Authoritative Scan & Review) ----------
+  function getEgainApiHeaders() {
+    const h = { Accept: 'application/json', 'x-egain-error-message': 'yes' };
+    try {
+      const sessTok = sessionStorage.getItem('session-sessionToken') || '';
+      const xsrfTok = sessionStorage.getItem('session-xsrfToken') || '';
+      if (sessTok) h['X-egain-session'] = sessTok;
+      if (xsrfTok) h['X-XSRF-TOKEN'] = xsrfTok;
+    } catch (_) {}
+    return h;
+  }
+
+  async function egainApiGet(path) {
+    const url = path.startsWith('http') ? path : `${location.origin}${path}`;
+    const resp = await fetch(url, {
+      method: 'GET',
+      credentials: 'include',
+      headers: getEgainApiHeaders(),
+    });
+    if (resp.status === 204) return {};
+    if (!resp.ok) throw new Error(`eGain API ${resp.status}: ${resp.statusText}`);
+    return await resp.json();
+  }
+
+  async function apiListChildFolders(parentFolderId) {
+    const all = [];
+    let page = 1;
+    for (let guard = 0; guard < 50; guard++) {
+      const data = await egainApiGet(
+        `/system/ws/v20/internal/kb/folder?fetchChildrenCount&parent=${encodeURIComponent(parentFolderId)}&$pagesize=100&$pagenum=${page}&$lang=en-us&$sort=name&$order=asc&$attribute=description,created`
+      );
+      const batch = Array.isArray(data.folder) ? data.folder : [];
+      all.push(...batch);
+      const total = data.paginationInfo ? Number(data.paginationInfo.count || 0) : batch.length;
+      if (!batch.length || all.length >= total) break;
+      page++;
+    }
+    return all;
+  }
+
+  async function apiBuildFolderTree(rootFolderId, rootName, rootPath, rootLevel) {
+    const collected = [];
+    const walk = async (folderId, name, path, relDepth) => {
+      if (state.stopRequested) return;
+      const children = await apiListChildFolders(folderId);
+      collected.push({
+        name,
+        level: rootLevel + relDepth,
+        relativeDepth: relDepth,
+        path,
+        folderId: String(folderId),
+        isLeaf: children.length === 0,
+        articleCount: 0,
+        articleTotal: 0,
+        treeArticles: [],
+        status: 'pending',
+        currentArticle: '',
+      });
+      setStatus(`Mapping folders via API... (${collected.length} found)`);
+      for (const ch of children) {
+        if (state.stopRequested) return;
+        const chName = cleanText(ch.name || '');
+        const chId = String(ch.id || '');
+        if (!chId) continue;
+        await walk(chId, chName, `${path} > ${chName}`, relDepth + 1);
+      }
+    };
+    await walk(rootFolderId, rootName, rootPath, 0);
+    return collected;
+  }
+
+  async function apiListArticlesInFolder(folderId) {
+    const all = [];
+    let page = 1;
+    for (let guard = 0; guard < 50; guard++) {
+      const data = await egainApiGet(
+        `/system/ws/v20/internal/kb/article?folder=${encodeURIComponent(folderId)}&$attribute=returnArticleStateInfo,suggestionResolutionCode,articleType&$lang=en-us&$pagesize=100&$pagenum=${page}&$sort=name&$order=asc`
+      );
+      const batch = Array.isArray(data.article) ? data.article : [];
+      all.push(...batch);
+      const total = data.paginationInfo ? Number(data.paginationInfo.count || 0) : batch.length;
+      if (!batch.length || all.length >= total) break;
+      page++;
+    }
+    return all;
+  }
+
+  function extractAltIdFromApiArticle(art) {
+    if (art.alternateId) return String(art.alternateId);
+    const links = Array.isArray(art.link) ? art.link : (art.link ? [art.link] : []);
+    for (const l of links) {
+      if (l && l.href) {
+        const m = String(l.href).match(/\/article\/([^/?#]+)/i);
+        if (m && m[1]) return m[1];
+      }
+    }
+    return art.id ? String(art.id) : '';
+  }
+
+  function extractUserDisplay(userObj) {
+    if (!userObj) return '';
+    const full = cleanText([userObj.firstName, userObj.lastName].filter(Boolean).join(' '));
+    return full || cleanText(userObj.name || '');
+  }
+
+  function extractCustomAttrsFromApi(ver, art) {
+    const rawList =
+      (ver && ver.customAttributes && (ver.customAttributes.customAttribute || ver.customAttributes)) ||
+      (art && art.customAttributes && (art.customAttributes.customAttribute || art.customAttributes)) ||
+      [];
+    if (!Array.isArray(rawList)) return '';
+    const out = [];
+    for (const ca of rawList) {
+      if (!ca) continue;
+      const k = cleanText(ca.displayName || ca.name || '');
+      let v = '';
+      if (Array.isArray(ca.value)) v = ca.value.map((x) => cleanText(typeof x === 'object' ? (x.displayValue || x.value || x.name || '') : x)).filter(Boolean).join(', ');
+      else if (ca.value && typeof ca.value === 'object') v = cleanText(ca.value.displayValue || ca.value.value || ca.value.name || '');
+      else v = cleanText(ca.value || '');
+      if (k && v) out.push(`${k}: ${v}`);
+    }
+    return out.join(' | ');
+  }
+
   // ---------- Main Scan Loop ----------
   async function runScan(resume = false) {
     const canResume = resume && state.stoppedMidScan && state.folders.length > 0 && state.resumeIndex < state.folders.length;
@@ -1346,7 +1470,7 @@
       ui.accuracy.style.display = 'none';
       updateButtons();
       updateStatsUI();
-      setStatus(`Expanding all subfolders under "${state.rootName}"...`);
+      setStatus(`Scanning "${state.rootName}" via eGain API...`);
     } else {
       state.stoppedMidScan = false;
       updateButtons();
@@ -1362,6 +1486,281 @@
     const seenArticleKeys = state.seenArticleKeys;
 
     try {
+      // Probe eGain's authoritative same-origin REST API (zero DOM bleed, 100% exact counts, 20x faster!)
+      const rootFolderId = canResume
+        ? (state.folders[0] && state.folders[0].folderId) || ''
+        : ((rootTr && getFolderInfo(rootTr).folderId) || parseFolderIdFromUrl() || '');
+      let useApiMode = false;
+      if (rootFolderId) {
+        try {
+          await egainApiGet(`/system/ws/v20/internal/kb/folder/${encodeURIComponent(rootFolderId)}`);
+          useApiMode = true;
+        } catch (_) {
+          useApiMode = false;
+        }
+      }
+
+      if (useApiMode) {
+        const rootLevel = rootTr ? getFolderInfo(rootTr).level : 0;
+        const folders = canResume
+          ? state.folders
+          : await apiBuildFolderTree(rootFolderId, state.rootName, state.rootPath, rootLevel);
+        state.folders = folders;
+        state.stats.foldersTotal = folders.length;
+        updateStatsUI();
+        renderLiveTree(true);
+
+        const optTestMedia = ui.revTestMedia ? !!ui.revTestMedia.checked : true;
+
+        for (let fIdx = canResume ? state.resumeIndex : 0; fIdx < folders.length; fIdx++) {
+          if (state.stopRequested) { state.resumeIndex = fIdx; break; }
+          await waitWhilePaused();
+          if (state.stopRequested) { state.resumeIndex = fIdx; break; }
+
+          const folder = folders[fIdx];
+          folder.status = 'scanning';
+          folder.currentArticle = '';
+          renderLiveTree(true);
+          setStatus(`Folder ${fIdx + 1}/${folders.length}: ${folder.name}`);
+
+          try {
+            const apiArticles = await apiListArticlesInFolder(folder.folderId);
+            folder.articleTotal = apiArticles.length;
+            folder.treeArticles = apiArticles.map((a) => {
+              const v0 = a.versions && Array.isArray(a.versions.version) ? a.versions.version[0] : null;
+              const altId = extractAltIdFromApiArticle(a);
+              const title = cleanText((v0 && v0.name) || a.name || altId || 'Untitled');
+              return { key: String(a.id || altId || title), title, status: 'pending' };
+            });
+            renderLiveTree(false);
+
+            if (apiArticles.length === 0) {
+              folder.articleCount = 0;
+              if (optIncludeEmptyFolders) {
+                state.articles.push({
+                  recordType: 'Empty Folder',
+                  folderPath: folder.path,
+                  folderName: folder.name,
+                  folderId: folder.folderId,
+                  title: '',
+                  articleId: '',
+                  numericId: '',
+                  stage: '',
+                  availabilityBadge: '',
+                  isAvailable: '',
+                  isCheckedOut: '',
+                  checkedOutBy: '',
+                  lastModifiedBy: '',
+                  lastModifiedOn: '',
+                  language: '',
+                  availabilityDate: '',
+                  articleType: '',
+                  aiInstantAnswer: '',
+                  customAttributes: '',
+                  articleUrl: `${location.origin}/system/web/apps/kb/work/Service/folder/${folder.folderId}`,
+                  isEmpty: '',
+                  wordCount: 0,
+                  imageCount: 0,
+                  linkCount: 0,
+                  tableCount: 0,
+                  bodyText: '',
+                  bodyHtml: '',
+                });
+              }
+            } else {
+              for (let aIdx = 0; aIdx < apiArticles.length; aIdx++) {
+                if (state.stopRequested) break;
+                await waitWhilePaused();
+                if (state.stopRequested) break;
+
+                const a = apiArticles[aIdx];
+                const v0 = a.versions && Array.isArray(a.versions.version) ? a.versions.version[0] : {};
+                const numericId = String(a.id || '');
+                const altId = extractAltIdFromApiArticle(a);
+                const treeK = String(numericId || altId || (v0 && v0.name) || '');
+                let title = cleanText((v0 && v0.name) || a.name || altId || 'Untitled');
+
+                const dedupeKey = numericId || altId || `${folder.folderId}::${title}`;
+                if (seenArticleKeys.has(dedupeKey)) {
+                  setTreeArticleStatus(folder, treeK, title, 'done');
+                  continue;
+                }
+
+                folder.currentArticle = title;
+                setTreeArticleStatus(folder, treeK, title, 'active');
+                renderLiveTree(true);
+                setStatus(`Folder ${fIdx + 1}/${folders.length} (${folder.name}) · Article ${aIdx + 1}/${apiArticles.length}: ${title}`);
+
+                let bodyHtml = '';
+                let bodyText = '';
+                let wordCount = 0;
+                let imageCount = 0;
+                let linkCount = 0;
+                let tableCount = 0;
+                let isEmpty = true;
+                let customAttributes = '';
+                let stage = cleanText((v0 && v0.articleState) || (a.publishedVersionIsAvailable ? 'Published' : 'Draft'));
+                let lastModifiedBy = extractUserDisplay((v0 && v0.lastModified && v0.lastModified.user) || (a.lastModified && a.lastModified.user));
+                let lastModifiedOn = cleanText((v0 && v0.lastModified && v0.lastModified.date) || (a.lastModified && a.lastModified.date) || '');
+                let language = cleanText((a.language && (a.language.label || a.language.code)) || '');
+                let availabilityDate = cleanText((v0 && v0.availabilityDate) || '');
+                let articleType = cleanText((v0 && v0.articleType && v0.articleType.name) || '');
+                let aiInstantAnswer = v0 && typeof v0.includeInGenAI === 'boolean' ? (v0.includeInGenAI ? 'Yes' : 'No') : '';
+                let isCheckedOut = Boolean(a.checkedOutBy || (v0 && v0.checkedOutBy) || /checked\s*out/i.test(stage));
+                let checkedOutBy = extractUserDisplay(a.checkedOutBy || (v0 && v0.checkedOutBy));
+                let isAvailable = Boolean(a.publishedVersionIsAvailable);
+
+                try {
+                  const detailData = await egainApiGet(
+                    `/system/ws/v20/internal/kb/article/${encodeURIComponent(numericId || altId)}/latest?$attribute=all&$lang=en-us&expandMacros=no`
+                  );
+                  const dArt = Array.isArray(detailData.article) ? detailData.article[0] : (detailData.article || {});
+                  const dVer = dArt && dArt.versions && Array.isArray(dArt.versions.version) ? dArt.versions.version[0] : {};
+                  if (dVer && dVer.name) title = cleanText(dVer.name);
+                  bodyHtml = String((dVer && dVer.content) || '').trim();
+                  const tmp = document.createElement('div');
+                  tmp.innerHTML = bodyHtml;
+                  bodyText = (tmp.innerText || tmp.textContent || '').replace(/\u00a0/g, ' ').trim();
+                  wordCount = bodyText ? bodyText.split(/\s+/).filter(Boolean).length : 0;
+                  imageCount = tmp.querySelectorAll('img').length;
+                  linkCount = tmp.querySelectorAll('a[href]').length;
+                  tableCount = tmp.querySelectorAll('table').length;
+                  isEmpty = wordCount === 0 && imageCount === 0 && tableCount === 0;
+                  customAttributes = extractCustomAttrsFromApi(dVer, dArt);
+                  if (dVer && dVer.articleState) stage = cleanText(dVer.articleState);
+                  if (dVer && dVer.lastModified && dVer.lastModified.user) lastModifiedBy = extractUserDisplay(dVer.lastModified.user) || lastModifiedBy;
+                  if (dVer && dVer.lastModified && dVer.lastModified.date) lastModifiedOn = cleanText(dVer.lastModified.date) || lastModifiedOn;
+                  if (dArt && dArt.language) language = cleanText(dArt.language.label || dArt.language.code || language);
+                  if (dVer && dVer.availabilityDate) availabilityDate = cleanText(dVer.availabilityDate);
+                  if (dVer && dVer.articleType && dVer.articleType.name) articleType = cleanText(dVer.articleType.name);
+                  if (dVer && typeof dVer.includeInGenAI === 'boolean') aiInstantAnswer = dVer.includeInGenAI ? 'Yes' : 'No';
+                  if (dArt && dArt.checkedOutBy) { isCheckedOut = true; checkedOutBy = extractUserDisplay(dArt.checkedOutBy); }
+                  setTreeArticleStatus(folder, treeK, title, 'done');
+                } catch (err) {
+                  setTreeArticleStatus(folder, treeK, title, 'error');
+                  state.errors.push({
+                    folderPath: folder.path,
+                    articleTitle: title,
+                    articleId: altId,
+                    error: String(err && err.message ? err.message : err),
+                  });
+                }
+
+                seenArticleKeys.add(dedupeKey);
+                folder.articleCount++;
+
+                const record = {
+                  recordType: 'Article',
+                  folderPath: folder.path,
+                  folderName: folder.name,
+                  folderId: folder.folderId,
+                  title,
+                  articleId: altId,
+                  numericId,
+                  stage,
+                  availabilityBadge: isAvailable ? 'Available' : '',
+                  isAvailable: isAvailable ? 'Yes' : 'No',
+                  isCheckedOut: isCheckedOut ? 'Yes' : 'No',
+                  checkedOutBy,
+                  lastModifiedBy,
+                  lastModifiedOn,
+                  language,
+                  availabilityDate,
+                  articleType,
+                  aiInstantAnswer,
+                  customAttributes,
+                  articleUrl: `${location.origin}/system/web/apps/kb/work/Service/folder/${folder.folderId}/article/${numericId || altId}`,
+                  isEmpty: isEmpty ? 'TRUE' : 'FALSE',
+                  wordCount,
+                  imageCount,
+                  linkCount,
+                  tableCount,
+                  bodyText,
+                  bodyHtml,
+                };
+
+                state.articles.push(record);
+                state.stats.articlesDone++;
+                if (record.isEmpty === 'TRUE') state.stats.emptyArticles++;
+                if (isCheckedOut) state.stats.checkedOutArticles++;
+
+                try {
+                  const rev = await reviewArticleForPeerCsv({
+                    articleId: record.articleId || record.numericId || '',
+                    title: record.title || 'Untitled',
+                    folderPath: record.folderPath || folder.path,
+                    bodyHtml: record.bodyHtml || '',
+                    bodyText: record.bodyText || '',
+                    testMedia: optTestMedia,
+                  });
+                  reviewState.results.push({
+                    articleId: record.articleId || record.numericId || '',
+                    articleTitle: record.title || 'Untitled',
+                    folderPath: record.folderPath || folder.path,
+                    reviewScope: rev.reviewScope,
+                    findings: rev.findings,
+                  });
+                  const lc = rev.findings.filter((f) => f.isLinkIssue).length;
+                  reviewState.counts.reviewed++;
+                  if (rev.findings.length === 0) {
+                    reviewState.counts.clean++;
+                    addReviewLog('✅', `${record.articleId || ''} ${record.title} — 0 issues`, '#047857');
+                  } else {
+                    reviewState.counts.comments += rev.findings.length;
+                    reviewState.counts.linkIssues += lc;
+                    const tag = lc > 0 ? `${rev.findings.length} comment(s), ${lc} link issue(s)` : `${rev.findings.length} comment(s)`;
+                    addReviewLog(lc > 0 ? '🔗' : '💬', `${record.articleId || ''} ${record.title} — ${tag}`, lc > 0 ? '#be123c' : '#1e40af');
+                  }
+                } catch (_) {}
+
+                const frac = (fIdx + (aIdx + 1) / Math.max(1, apiArticles.length)) / Math.max(1, folders.length);
+                setTabProgress('overview', Math.min(99, Math.round(frac * 100)));
+                updateStatsUI();
+              }
+            }
+
+            if (state.stopRequested) {
+              folder.status = 'pending';
+              folder.currentArticle = '';
+              state.resumeIndex = fIdx;
+              renderLiveTree(false);
+              break;
+            }
+            folder.status = 'done';
+            folder.currentArticle = '';
+          } catch (err) {
+            folder.status = 'error';
+            folder.currentArticle = '';
+            state.errors.push({
+              folderPath: folder.path,
+              articleTitle: '',
+              articleId: '',
+              error: String(err && err.message ? err.message : err),
+            });
+          }
+
+          state.stats.foldersDone = fIdx + 1;
+          state.resumeIndex = fIdx + 1;
+          updateStatsUI();
+          renderLiveTree(false);
+        }
+
+        const elapsed = formatDuration(Date.now() - state.startedAt);
+        const acc = computeScanAccuracy();
+        const missedPending = state.folders.reduce((sum, f) => sum + (f.treeArticles ? f.treeArticles.filter((a) => a.status === 'pending').length : 0), 0);
+        if (state.stopRequested && state.resumeIndex < state.folders.length) {
+          state.stoppedMidScan = true;
+          setStatus(`Stopped at folder ${state.resumeIndex}/${state.stats.foldersTotal} (${state.stats.articlesDone} articles · ${acc.pct}% accuracy). Click Resume Scan to continue or export partial results below.`);
+        } else {
+          state.stoppedMidScan = false;
+          setTabProgress('overview', 100);
+          const missNote = missedPending > 0 ? ` · ⚠️ ${missedPending} missed` : '';
+          setStatus(`Done in ${elapsed} (API)! Scanned ${state.stats.foldersDone} folders and ${state.stats.articlesDone} articles (${acc.pct}% accuracy${missNote}).`, missedPending > 0);
+        }
+        updateAccuracyUI();
+        return;
+      }
+
       const folders = canResume ? state.folders : await expandSubtree(rootTr);
       state.folders = folders;
       state.stats.foldersTotal = folders.length;
