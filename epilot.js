@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '6.3.8';
+  const VERSION = '6.3.9';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3703,6 +3703,11 @@ renderList();
             .map((tr) => parseArticleRowMetadata(tr))
             .filter((m) => m.title || m.articleId);
           folder.articleTotal = pageNum === 1 ? pageTargets.length : (folder.articleTotal || 0) + pageTargets.length;
+          if (!folder.treeArticles) folder.treeArticles = [];
+          for (const pt of pageTargets) {
+            const k = pt.articleId || pt.title;
+            if (!folder.treeArticles.some((x) => x.key === k)) folder.treeArticles.push({ key: k, title: pt.title || pt.articleId, status: 'pending' });
+          }
           renderLiveTree(false);
 
           for (let rIdx = 0; rIdx < pageTargets.length; rIdx++) {
@@ -3711,36 +3716,61 @@ renderList();
             if (state.stopRequested) break;
             const target = pageTargets[rIdx];
             const artKey = target.articleId || `${folder.folderId}::${target.title}`;
+            const treeK = target.articleId || target.title;
             if (actionState.doneKeys.has(artKey)) continue;
 
-            // Wait for the live row (and self-heal by re-clicking the folder if eGain cleared/drifted the list after Check-In/Publish)
+            // Wait for the live row with scroll-sweep, folder re-select & pageNum restoration
             const findTargetRow = () => getArticleRows().find((tr) => {
               const m = parseArticleRowMetadata(tr);
               return (target.articleId && m.articleId === target.articleId) || m.title === target.title;
             });
-            let liveTr = await waitFor(findTargetRow, 2500, 80);
-            if (!liveTr) {
+            const scrollSweepForRow = async () => {
               const listWrap = document.querySelector('div.article_list_css');
-              if (listWrap) listWrap.scrollTop = 0;
-              const fRow = findLiveFolderRow(folder);
-              if (fRow) {
-                const clickTarget = fRow.querySelector('.listViewForTree .common-ellipses') || fRow.querySelector('td.listViewForTreeContainer') || fRow;
-                clickTarget.click();
-                await sleep(700);
-                await waitFor(() => getArticleRows().length > 0, 5000, 80);
+              if (!listWrap) return null;
+              for (const pos of [0, Math.floor(listWrap.scrollHeight / 2), listWrap.scrollHeight, 0]) {
+                listWrap.scrollTop = pos;
+                await sleep(160);
+                const hit = findTargetRow();
+                if (hit) return hit;
               }
-              liveTr = await waitFor(findTargetRow, 4000, 80);
+              return null;
+            };
+            let liveTr = await waitFor(() => {
+              if (typeof tryClickModifiedFormYesNow === 'function') tryClickModifiedFormYesNow();
+              return findTargetRow();
+            }, 2500, 80);
+            if (!liveTr) liveTr = await scrollSweepForRow();
+            if (!liveTr) {
+              try {
+                await selectFolderAndWait(folder, true);
+                if (pageNum > 1) {
+                  const pInfo = getPaginationInfo();
+                  if (pInfo.current !== pageNum && pInfo.nextBtn) {
+                    for (let p = pInfo.current; p < pageNum; p++) {
+                      const np = getPaginationInfo();
+                      if (!np.nextBtn) break;
+                      np.nextBtn.click();
+                      await waitFor(() => getPaginationInfo().current === p + 1, 6000, 80);
+                      await sleep(300);
+                    }
+                  }
+                }
+              } catch (_) {}
+              liveTr = (await waitFor(findTargetRow, 3000, 80)) || (await scrollSweepForRow());
             }
             if (!liveTr) {
               c.errors++;
+              setTreeArticleStatus(folder, treeK, target.title || target.articleId, 'error');
               addActionLog('⚠️', `Row not found in list: ${target.articleId || target.title}`, '#b91c1c');
+              renderLiveTree(false);
               continue;
             }
             const rowMeta = parseArticleRowMetadata(liveTr);
             const label = rowMeta.articleId ? `${rowMeta.articleId} — ${rowMeta.title}` : rowMeta.title;
 
             folder.currentArticle = `${modeLabel}: ${rowMeta.title}`;
-            renderLiveTree(false);
+            setTreeArticleStatus(folder, treeK, rowMeta.title, 'active');
+            renderLiveTree(true);
             ui.actStatus.textContent = `${modeLabel}: ${rowMeta.title} (${rIdx + 1}/${pageTargets.length})`;
             try {
               await openArticleForAction(rowMeta);
@@ -3751,34 +3781,39 @@ renderList();
                 if (hdr.isDraft) {
                   c.skipped++;
                   didAny = true;
+                  setTreeArticleStatus(folder, treeK, rowMeta.title, 'skipped');
                   addActionLog('⏭️', `Skipped (DRAFT): ${label}`, '#6b7280');
                 } else {
                   let res = await performCheckIn();
                   if (res === 'skipped') { await sleep(800); res = await performCheckIn(); }
-                  if (res === 'done') { c.checkedIn++; folder.articleCount++; didAny = true; addActionLog('✅', `Checked In: ${label}`, '#0369a1'); }
+                  if (res === 'done') { c.checkedIn++; folder.articleCount++; didAny = true; setTreeArticleStatus(folder, treeK, rowMeta.title, 'done'); addActionLog('✅', `Checked In: ${label}`, '#0369a1'); }
                 }
               } else {
                 if (hdr.isPublishedOrLive) {
                   c.skipped++;
                   didAny = true;
+                  setTreeArticleStatus(folder, treeK, rowMeta.title, 'skipped');
                   addActionLog('⏭️', `Skipped (${hdr.fullTxt || 'Published/LIVE'}): ${label}`, '#6b7280');
                 } else {
                   let res = await performPublish();
                   if (res === 'skipped') { await sleep(800); res = await performPublish(); }
-                  if (res === 'done') { c.published++; folder.articleCount++; didAny = true; addActionLog('✅', `Published: ${label}`, '#047857'); }
-                  else if (res === 'error') { c.errors++; didAny = true; addActionLog('⚠️', `Publish failed: ${label}`, '#b91c1c'); }
+                  if (res === 'done') { c.published++; folder.articleCount++; didAny = true; setTreeArticleStatus(folder, treeK, rowMeta.title, 'done'); addActionLog('✅', `Published: ${label}`, '#047857'); }
+                  else if (res === 'error') { c.errors++; didAny = true; setTreeArticleStatus(folder, treeK, rowMeta.title, 'error'); addActionLog('⚠️', `Publish failed: ${label}`, '#b91c1c'); }
                 }
               }
 
               if (!didAny) {
                 c.skipped++;
+                setTreeArticleStatus(folder, treeK, rowMeta.title, 'skipped');
                 addActionLog('⏭️', `Skipped (no button found): ${label}`, '#6b7280');
               }
               actionState.doneKeys.add(artKey);
             } catch (err) {
               c.errors++;
+              setTreeArticleStatus(folder, treeK, rowMeta.title, 'error');
               addActionLog('⚠️', `Error on ${label}: ${err.message || err}`, '#b91c1c');
             }
+            renderLiveTree(false);
             updateActionStatsUI();
             const frac = (fIdx + (rIdx + 1) / Math.max(1, pageTargets.length)) / Math.max(1, folders.length);
             setTabProgress('actions', Math.min(99, Math.round(frac * 100)));
@@ -7339,6 +7374,11 @@ renderList();
             .map((tr) => parseArticleRowMetadata(tr))
             .filter((m) => m.title || m.articleId);
           folder.articleTotal = pageNum === 1 ? pageTargets.length : (folder.articleTotal || 0) + pageTargets.length;
+          if (!folder.treeArticles) folder.treeArticles = [];
+          for (const pt of pageTargets) {
+            const k = pt.articleId || pt.title;
+            if (!folder.treeArticles.some((x) => x.key === k)) folder.treeArticles.push({ key: k, title: pt.title || pt.articleId, status: 'pending' });
+          }
           renderLiveTree(false);
 
           for (let rIdx = 0; rIdx < pageTargets.length; rIdx++) {
@@ -7347,46 +7387,59 @@ renderList();
             if (state.stopRequested) break;
             const target = pageTargets[rIdx];
             const artKey = target.articleId || `${folder.folderId}::${target.title}`;
+            const treeK = target.articleId || target.title;
             if (mediaState.doneKeys.has(artKey)) continue;
 
             const findTargetRow = () => getArticleRows().find((tr) => {
               const m = parseArticleRowMetadata(tr);
               return (target.articleId && m.articleId === target.articleId) || m.title === target.title;
             });
+            const scrollSweepForRow = async () => {
+              const listWrap = document.querySelector('div.article_list_css');
+              if (!listWrap) return null;
+              for (const pos of [0, Math.floor(listWrap.scrollHeight / 2), listWrap.scrollHeight, 0]) {
+                listWrap.scrollTop = pos;
+                await sleep(160);
+                const hit = findTargetRow();
+                if (hit) return hit;
+              }
+              return null;
+            };
             let liveTr = await waitFor(() => {
               if (typeof tryClickModifiedFormYesNow === 'function') tryClickModifiedFormYesNow();
               return findTargetRow();
             }, 2500, 80);
+            if (!liveTr) liveTr = await scrollSweepForRow();
             if (!liveTr) {
-              const listWrap = document.querySelector('div.article_list_css');
-              if (listWrap) {
-                for (const pos of [0, Math.floor(listWrap.scrollHeight / 2), listWrap.scrollHeight, 0]) {
-                  listWrap.scrollTop = pos;
-                  await sleep(180);
-                  liveTr = findTargetRow();
-                  if (liveTr) break;
+              try {
+                await selectFolderAndWait(folder, true);
+                if (pageNum > 1) {
+                  const pInfo = getPaginationInfo();
+                  if (pInfo.current !== pageNum && pInfo.nextBtn) {
+                    for (let p = pInfo.current; p < pageNum; p++) {
+                      const np = getPaginationInfo();
+                      if (!np.nextBtn) break;
+                      np.nextBtn.click();
+                      await waitFor(() => getPaginationInfo().current === p + 1, 6000, 80);
+                      await sleep(300);
+                    }
+                  }
                 }
-              }
-            }
-            if (!liveTr) {
-              const fRow = findLiveFolderRow(folder);
-              if (fRow) {
-                const clickTarget = fRow.querySelector('.listViewForTree .common-ellipses') || fRow.querySelector('td.listViewForTreeContainer') || fRow;
-                clickTarget.click();
-                await sleep(700);
-                await waitFor(() => getArticleRows().length > 0, 5000, 80);
-              }
-              liveTr = await waitFor(findTargetRow, 4000, 80);
+              } catch (_) {}
+              liveTr = (await waitFor(findTargetRow, 3000, 80)) || (await scrollSweepForRow());
             }
             if (!liveTr) {
               c.errors++;
+              setTreeArticleStatus(folder, treeK, target.title || target.articleId, 'error');
               addMediaLog('⚠️', `Row not found: ${target.articleId || target.title}`, '#b91c1c');
+              renderLiveTree(false);
               continue;
             }
             const rowMeta = parseArticleRowMetadata(liveTr);
             const label = rowMeta.articleId ? `${rowMeta.articleId} — ${rowMeta.title}` : rowMeta.title;
             folder.currentArticle = `Linking: ${rowMeta.title}`;
-            renderLiveTree(false);
+            setTreeArticleStatus(folder, treeK, rowMeta.title, 'active');
+            renderLiveTree(true);
             setMediaStatus(`Checking (${rIdx + 1}/${pageTargets.length}): ${rowMeta.title}`, 'info');
 
             try {
@@ -7406,6 +7459,7 @@ renderList();
               if (!res.changed) {
                 mediaState.doneKeys.add(artKey);
                 folder.articleCount++;
+                setTreeArticleStatus(folder, treeK, rowMeta.title, res.missingFiles.length ? 'error' : 'skipped');
                 if (res.missingFiles.length) {
                   addMediaLog('⚠️', `Missing in Media Server (${res.missingFiles.join(', ')}): ${label}`, '#b45309');
                 } else {
@@ -7435,18 +7489,22 @@ renderList();
                   c.linked += editRes.linkedCount;
                   folder.articleCount++;
                   mediaState.doneKeys.add(artKey);
+                  setTreeArticleStatus(folder, treeK, rowMeta.title, 'done');
                   const clsTag = editRes.classesAdded ? ` +${editRes.classesAdded} class` : '';
                   const missTag = editRes.missingFiles.length ? ` (missing: ${editRes.missingFiles.join(', ')})` : '';
                   addMediaLog('✅', `Linked ${editRes.linkedCount}${clsTag}: ${label}${missTag}`, editRes.missingFiles.length ? '#b45309' : '#047857');
                 } else {
                   c.errors++;
+                  setTreeArticleStatus(folder, treeK, rowMeta.title, 'error');
                   addMediaLog('⚠️', `Saved links, but ${postMode} failed: ${label}`, '#b91c1c');
                 }
               }
             } catch (err) {
               c.errors++;
+              setTreeArticleStatus(folder, treeK, rowMeta.title, 'error');
               addMediaLog('⚠️', `Error on ${label}: ${err.message || err}`, '#b91c1c');
             }
+            renderLiveTree(false);
             updateMediaStatsUI();
             const frac = (fIdx + (rIdx + 1) / Math.max(1, pageTargets.length)) / Math.max(1, folders.length);
             setTabProgress('media', Math.min(99, Math.round(frac * 100)));
