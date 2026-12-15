@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.0.0';
+  const VERSION = '7.0.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1300,14 +1300,74 @@
     };
   }
 
-  // ---------- eGain Same-Origin REST API Engine (v7.0 — 100% Authoritative Scan & Review) ----------
+  // ---------- eGain Same-Origin REST API Engine (v7.0.1 — Auto-Captured Auth Headers + 100% Authoritative Scan) ----------
+  const capturedEgainApiHeaders = (window.__epilotCapturedApiHeaders = window.__epilotCapturedApiHeaders || {});
+  if (!window.__epilotXhrHooked) {
+    window.__epilotXhrHooked = true;
+    try {
+      const origOpen = XMLHttpRequest.prototype.open;
+      const origSetHdr = XMLHttpRequest.prototype.setRequestHeader;
+      XMLHttpRequest.prototype.open = function (method, url) {
+        this.__epUrl = String(url || '');
+        return origOpen.apply(this, arguments);
+      };
+      XMLHttpRequest.prototype.setRequestHeader = function (k, v) {
+        if (this.__epUrl && /\/system\/ws\/v\d+\//i.test(this.__epUrl)) {
+          const lk = String(k || '').toLowerCase();
+          if (lk && lk !== 'content-type' && lk !== 'content-length') {
+            capturedEgainApiHeaders[k] = v;
+          }
+        }
+        return origSetHdr.apply(this, arguments);
+      };
+    } catch (_) {}
+    try {
+      const origFetch = window.fetch;
+      window.fetch = function (input, init) {
+        try {
+          const url = typeof input === 'string' ? input : (input && input.url) || '';
+          if (/\/system\/ws\/v\d+\//i.test(url) && init && init.headers) {
+            const entries = init.headers instanceof Headers
+              ? Array.from(init.headers.entries())
+              : (Array.isArray(init.headers) ? init.headers : Object.entries(init.headers));
+            for (const [k, v] of entries) {
+              const lk = String(k || '').toLowerCase();
+              if (lk && lk !== 'content-type' && lk !== 'content-length') {
+                capturedEgainApiHeaders[k] = v;
+              }
+            }
+          }
+        } catch (_) {}
+        return origFetch.apply(this, arguments);
+      };
+    } catch (_) {}
+  }
+
+  function unquoteSessionVal(val) {
+    const s = String(val || '').trim();
+    if (s.startsWith('"') && s.endsWith('"')) {
+      try { return JSON.parse(s); } catch (_) { return s.slice(1, -1); }
+    }
+    return s;
+  }
+
   function getEgainApiHeaders() {
     const h = { Accept: 'application/json', 'x-egain-error-message': 'yes' };
+    // 1. Start with exact headers captured live from eGain's own /system/ws/v20/ requests
+    for (const [k, v] of Object.entries(capturedEgainApiHeaders)) {
+      if (v != null && v !== '') h[k] = v;
+    }
+    // 2. Fallback to sessionStorage keys if not yet captured
     try {
-      const sessTok = sessionStorage.getItem('session-sessionToken') || '';
-      const xsrfTok = sessionStorage.getItem('session-xsrfToken') || '';
-      if (sessTok) h['X-egain-session'] = sessTok;
-      if (xsrfTok) h['X-XSRF-TOKEN'] = xsrfTok;
+      const hasSess = Object.keys(h).some((k) => k.toLowerCase() === 'x-egain-session');
+      const hasXsrf = Object.keys(h).some((k) => k.toLowerCase() === 'x-xsrf-token');
+      const hasAuth = Object.keys(h).some((k) => k.toLowerCase() === 'authorization');
+      const sessTok = unquoteSessionVal(sessionStorage.getItem('session-sessionToken'));
+      const xsrfTok = unquoteSessionVal(sessionStorage.getItem('session-xsrfToken'));
+      const accTok = unquoteSessionVal(sessionStorage.getItem('accessToken'));
+      if (!hasSess && sessTok) h['X-egain-session'] = sessTok;
+      if (!hasXsrf && xsrfTok) h['X-XSRF-TOKEN'] = xsrfTok;
+      if (!hasAuth && !hasSess && accTok) h['X-egain-session'] = accTok;
     } catch (_) {}
     return h;
   }
@@ -1487,17 +1547,35 @@
 
     try {
       // Probe eGain's authoritative same-origin REST API (zero DOM bleed, 100% exact counts, 20x faster!)
-      const rootFolderId = canResume
+      let rootFolderId = canResume
         ? (state.folders[0] && state.folders[0].folderId) || ''
         : ((rootTr && getFolderInfo(rootTr).folderId) || parseFolderIdFromUrl() || '');
       let useApiMode = false;
-      if (rootFolderId) {
+      let apiProbeErr = '';
+      const tryProbe = async () => {
+        if (!rootFolderId) return false;
         try {
           await egainApiGet(`/system/ws/v20/internal/kb/folder/${encodeURIComponent(rootFolderId)}`);
-          useApiMode = true;
-        } catch (_) {
-          useApiMode = false;
+          return true;
+        } catch (err) {
+          apiProbeErr = err && err.message ? err.message : String(err);
+          return false;
         }
+      };
+
+      useApiMode = await tryProbe();
+      // If first probe failed (e.g. eGain hadn't fired an XHR since ePilot loaded), trigger 1 folder click so our passive hook captures eGain's exact live headers!
+      if (!useApiMode && rootTr) {
+        try {
+          const clickTarget = rootTr.querySelector('.listViewForTree .common-ellipses') || rootTr.querySelector('td.listViewForTreeContainer') || rootTr;
+          clickTarget.click();
+          await waitFor(() => Object.keys(capturedEgainApiHeaders).length > 0, 2500, 60);
+          if (!rootFolderId) rootFolderId = parseFolderIdFromUrl() || '';
+          useApiMode = await tryProbe();
+        } catch (_) {}
+      }
+      if (!useApiMode && apiProbeErr) {
+        setStatus(`API unavailable (${apiProbeErr}) — falling back to DOM scan...`);
       }
 
       if (useApiMode) {
