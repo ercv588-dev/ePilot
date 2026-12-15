@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '6.1';
+  const VERSION = '6.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2479,9 +2479,9 @@ renderList();
     }
   }
 
-  // ---------- Floating UI (Soft-Slate Dark Theme) ----------
+  // ---------- Floating UI (High-Contrast Daylight Modern Theme) ----------
   const SVG = {
-    compass: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill="rgba(129,140,248,0.22)"/></svg>',
+    compass: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill="rgba(255,255,255,0.28)"/></svg>',
     refresh: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>',
     min: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>',
     close: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
@@ -2500,14 +2500,14 @@ renderList();
     'position:fixed',
     'top:16px',
     'right:16px',
-    'width:396px',
+    'width:400px',
     'max-width:calc(100vw - 32px)',
-    'background:#131823',
-    'color:#f1f5f9',
-    'color-scheme:dark',
-    'border:1px solid rgba(148,163,184,0.18)',
-    'border-radius:15px',
-    'box-shadow:0 22px 54px rgba(0,0,0,0.56),0 1px 0 rgba(255,255,255,0.06) inset',
+    'background:#ffffff',
+    'color:#0f172a',
+    'color-scheme:light',
+    'border:1px solid #cbd5e1',
+    'border-radius:14px',
+    'box-shadow:0 18px 46px rgba(15,23,42,0.18),0 2px 8px rgba(15,23,42,0.08)',
     'z-index:2147483647',
     'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif',
     'font-size:12.5px',
@@ -2522,70 +2522,76 @@ renderList();
     <style>
       #${PANEL_ID} *{box-sizing:border-box;}
       #${PANEL_ID} button{transition:background 0.15s,border-color 0.15s,opacity 0.15s,transform 0.08s,box-shadow 0.15s;font-family:inherit;}
-      #${PANEL_ID} button:not(:disabled):hover{filter:brightness(1.09);}
+      #${PANEL_ID} button:not(:disabled):hover{filter:brightness(0.97);}
       #${PANEL_ID} button:not(:disabled):active{transform:translateY(0.5px);}
-      #${PANEL_ID} .egs-icon-btn{width:27px;height:27px;border-radius:8px;background:transparent;border:1px solid transparent;color:#94a3b8;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}
-      #${PANEL_ID} .egs-icon-btn:hover{background:rgba(148,163,184,0.12);border-color:rgba(148,163,184,0.16);color:#f8fafc;}
-      #${PANEL_ID} .egs-card{background:#1b2232;border:1px solid rgba(148,163,184,0.14);border-radius:10px;padding:7px 10px;box-shadow:0 1px 0 rgba(255,255,255,0.03) inset;}
+      #${PANEL_ID} .egs-icon-btn{width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.16);color:#ffffff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}
+      #${PANEL_ID} .egs-icon-btn:hover{background:rgba(255,255,255,0.22);border-color:rgba(255,255,255,0.32);color:#ffffff;filter:none;}
+      #${PANEL_ID} .egs-card{background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:7px 10px;}
       #${PANEL_ID} .egs-card > div:first-child{font-variant-numeric:tabular-nums;}
-      #${PANEL_ID} .egs-tab{flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:none;border-radius:7px;padding:6px 5px;font-size:11px;font-weight:600;cursor:pointer;background:transparent;color:#94a3b8;letter-spacing:-0.01em;}
-      #${PANEL_ID} .egs-tab:hover{color:#e2e8f0;}
-      #${PANEL_ID} .egs-safety-pill{display:flex;align-items:center;gap:7px;cursor:pointer;background:rgba(245,158,11,0.09);border:1px solid rgba(251,191,36,0.26);border-radius:7px;padding:5px 8px;color:#fde68a;font-size:11px;font-weight:500;margin-top:2px;}
-      #${PANEL_ID} .egs-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid transparent;line-height:1.15;letter-spacing:-0.01em;}
-      #${PANEL_ID} .egs-btn-primary{background:linear-gradient(180deg,#6366f1 0%,#4f46e5 100%);color:#fff;box-shadow:0 2px 10px rgba(99,102,241,0.34),0 1px 0 rgba(255,255,255,0.18) inset;}
-      #${PANEL_ID} .egs-btn-sky{background:linear-gradient(180deg,#0284c7 0%,#0369a1 100%);color:#f0f9ff;box-shadow:0 2px 8px rgba(2,132,199,0.26),0 1px 0 rgba(255,255,255,0.16) inset;}
-      #${PANEL_ID} .egs-btn-emerald{background:linear-gradient(180deg,#059669 0%,#047857 100%);color:#ecfdf5;box-shadow:0 2px 8px rgba(5,150,105,0.26),0 1px 0 rgba(255,255,255,0.16) inset;}
-      #${PANEL_ID} .egs-btn-soft{background:#232c40;color:#e2e8f0;border-color:rgba(148,163,184,0.2);box-shadow:0 1px 0 rgba(255,255,255,0.04) inset;}
-      #${PANEL_ID} .egs-btn-soft:not(:disabled):hover{border-color:rgba(148,163,184,0.36);background:#2a354d;}
-      #${PANEL_ID} .egs-btn-warn{background:rgba(245,158,11,0.13);color:#fbbf24;border-color:rgba(245,158,11,0.3);}
-      #${PANEL_ID} .egs-btn-danger{background:rgba(244,63,94,0.13);color:#fda4af;border-color:rgba(244,63,94,0.3);}
-      #${PANEL_ID} input[type="checkbox"]{accent-color:#6366f1;width:14px;height:14px;cursor:pointer;margin:0;flex-shrink:0;}
-      #${PANEL_ID} select{background:#0e131c;color:#f1f5f9;border:1px solid rgba(148,163,184,0.24);border-radius:7px;padding:4px 8px;font-size:11.5px;outline:none;color-scheme:dark;}
-      #${PANEL_ID} select:focus{border-color:#818cf8;box-shadow:0 0 0 2px rgba(99,102,241,0.22);}
-      #${PANEL_ID} ::-webkit-scrollbar{width:5px;height:5px;}
-      #${PANEL_ID} ::-webkit-scrollbar-track{background:transparent;}
-      #${PANEL_ID} ::-webkit-scrollbar-thumb{background:rgba(148,163,184,0.24);border-radius:999px;}
-      #${PANEL_ID} ::-webkit-scrollbar-thumb:hover{background:rgba(148,163,184,0.42);}
+      #${PANEL_ID} .egs-tab-tree-btn{height:35px;padding:0 13px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;border:1.5px solid #cbd5e1;background:#f8fafc;color:#334155;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;flex-shrink:0;}
+      #${PANEL_ID} .egs-tab-tree-btn:hover{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;filter:none;}
+      #${PANEL_ID} .egs-opt-drawer{background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;padding:6px 10px;font-size:11.5px;color:#334155;}
+      #${PANEL_ID} .egs-opt-drawer summary{cursor:pointer;user-select:none;font-weight:600;color:#334155;}
+      #${PANEL_ID} .egs-safety-pill{display:flex;align-items:center;gap:7px;cursor:pointer;background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:6px 9px;color:#92400e;font-size:11.5px;font-weight:600;margin-top:2px;}
+      #${PANEL_ID} .egs-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid transparent;line-height:1.2;letter-spacing:-0.01em;}
+      #${PANEL_ID} .egs-btn-primary{background:linear-gradient(180deg,#2563eb 0%,#1d4ed8 100%);color:#ffffff;box-shadow:0 2px 6px rgba(37,99,235,0.28);}
+      #${PANEL_ID} .egs-btn-primary:not(:disabled):hover{filter:brightness(1.06);}
+      #${PANEL_ID} .egs-btn-sky{background:linear-gradient(180deg,#0284c7 0%,#0369a1 100%);color:#ffffff;box-shadow:0 2px 6px rgba(2,132,199,0.24);}
+      #${PANEL_ID} .egs-btn-sky:not(:disabled):hover{filter:brightness(1.06);}
+      #${PANEL_ID} .egs-btn-emerald{background:linear-gradient(180deg,#059669 0%,#047857 100%);color:#ffffff;box-shadow:0 2px 6px rgba(5,150,105,0.24);}
+      #${PANEL_ID} .egs-btn-emerald:not(:disabled):hover{filter:brightness(1.06);}
+      #${PANEL_ID} .egs-btn-soft{background:#ffffff;color:#0f172a;border-color:#334155;box-shadow:0 1px 2px rgba(15,23,42,0.05);}
+      #${PANEL_ID} .egs-btn-soft:not(:disabled):hover{border-color:#475569;background:#f1f5f9;filter:none;}
+      #${PANEL_ID} .egs-btn-warn{background:#fef3c7;color:#92400e;border-color:#f59e0b;}
+      #${PANEL_ID} .egs-btn-danger{background:#ffe4e6;color:#be123c;border-color:#fb7185;}
+      #${PANEL_ID} input[type="checkbox"]{accent-color:#2563eb;width:14px;height:14px;cursor:pointer;margin:0;flex-shrink:0;}
+      #${PANEL_ID} select{background:#ffffff;color:#0f172a;border:1.5px solid #cbd5e1;border-radius:8px;padding:4px 8px;font-size:12px;font-weight:600;outline:none;color-scheme:light;}
+      #${PANEL_ID} select:focus{border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,0.16);}
+      #${PANEL_ID} ::-webkit-scrollbar{width:6px;height:6px;}
+      #${PANEL_ID} ::-webkit-scrollbar-track{background:#f1f5f9;border-radius:999px;}
+      #${PANEL_ID} ::-webkit-scrollbar-thumb{background:#94a3b8;border-radius:999px;}
+      #${PANEL_ID} ::-webkit-scrollbar-thumb:hover{background:#64748b;}
       @keyframes egs-pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:0.45;transform:scale(0.85);}}
-      #${PANEL_ID} #egs-live-dot{display:none;width:7px;height:7px;border-radius:999px;background:#34d399;box-shadow:0 0 8px #34d399;animation:egs-pulse 1.3s ease-in-out infinite;}
+      #${PANEL_ID} #egs-live-dot{display:none;width:8px;height:8px;border-radius:999px;background:#4ade80;box-shadow:0 0 8px #4ade80;animation:egs-pulse 1.3s ease-in-out infinite;}
     </style>
-    <div id="egs-header" style="background:linear-gradient(135deg,#0f1420 0%,#1a2234 100%);color:#f8fafc;padding:10px 12px 10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none;flex-shrink:0;border-bottom:1px solid rgba(148,163,184,0.14);">
-      <div style="font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:7px;letter-spacing:-0.015em;min-width:0;">
+    <div id="egs-header" style="background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 100%);color:#ffffff;padding:10px 12px 10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none;flex-shrink:0;">
+      <div style="font-weight:700;font-size:14px;display:flex;align-items:center;gap:7px;letter-spacing:-0.015em;min-width:0;">
         ${SVG.compass}
         <span>ePilot</span>
-        <span style="font-size:10px;font-weight:600;background:rgba(99,102,241,0.18);color:#c7d2fe;border:1px solid rgba(129,140,248,0.32);padding:1.5px 7px;border-radius:999px;">v${VERSION}</span>
+        <span style="font-size:10.5px;font-weight:700;background:rgba(255,255,255,0.18);color:#ffffff;border:1px solid rgba(255,255,255,0.32);padding:1.5px 8px;border-radius:999px;">v${VERSION}</span>
         <span id="egs-live-dot" title="Running"></span>
-        <span id="egs-elapsed" style="display:none;font-size:10.5px;font-weight:600;color:#94a3b8;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
+        <span id="egs-elapsed" style="display:none;font-size:11px;font-weight:600;color:#dbeafe;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
       </div>
-      <div style="display:flex;gap:2px;align-items:center;">
-        <button id="egs-refresh" class="egs-icon-btn" title="Check &amp; pull latest ePilot update" style="color:#a5b4fc;">${SVG.refresh}</button>
+      <div style="display:flex;gap:4px;align-items:center;">
+        <button id="egs-refresh" class="egs-icon-btn" title="Check &amp; pull latest ePilot update">${SVG.refresh}</button>
         <button id="egs-min" class="egs-icon-btn" title="Minimize">${SVG.min}</button>
         <button id="egs-close" class="egs-icon-btn" title="Close">${SVG.close}</button>
       </div>
     </div>
-    <div id="egs-toast" style="display:none;padding:6px 12px;font-size:11.5px;font-weight:600;text-align:center;flex-shrink:0;"></div>
-    <div id="egs-body" style="padding:9px 12px 11px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;flex:1;min-height:0;">
-      <div class="egs-card" style="padding:6px 10px;display:flex;align-items:flex-start;gap:7px;background:#171e2c;">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-        <div id="egs-selected" title="(Click a folder in eGain)" style="font-size:11.5px;color:#94a3b8;word-break:break-word;flex:1;min-width:0;line-height:1.35;">(Click a folder in eGain)</div>
+    <div id="egs-toast" style="display:none;padding:7px 12px;font-size:11.5px;font-weight:700;text-align:center;flex-shrink:0;"></div>
+    <div id="egs-body" style="padding:10px 12px 12px;display:flex;flex-direction:column;gap:9px;overflow-y:auto;flex:1;min-height:0;background:#ffffff;">
+      <div class="egs-card" style="padding:7px 10px;display:flex;align-items:flex-start;gap:7px;background:#f1f5f9;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        <div id="egs-selected" title="(Click a folder in eGain)" style="font-size:11.5px;color:#334155;font-weight:500;word-break:break-word;flex:1;min-width:0;line-height:1.35;">(Click a folder in eGain)</div>
       </div>
 
-      <div style="display:flex;flex-direction:column;gap:3px;background:#0e131c;padding:3px;border-radius:10px;border:1px solid rgba(148,163,184,0.12);">
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px;">
-          <button id="egs-tab-import" class="egs-tab" style="background:#273248;color:#f8fafc;box-shadow:0 1px 3px rgba(0,0,0,0.35),0 1px 0 rgba(255,255,255,0.08) inset;">Import</button>
-          <button id="egs-tab-media" class="egs-tab">Media</button>
-          <button id="egs-tab-actions" class="egs-tab">Actions</button>
-          <button id="egs-tab-upload" class="egs-tab">Update</button>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <div style="position:relative;flex:1;min-width:0;">
+          <select id="egs-tab-select" aria-label="Select ePilot tool" style="width:100%;height:35px;padding:0 30px 0 11px;font-size:12.5px;font-weight:700;color:#0f172a;background:#eff6ff;border:1.5px solid #2563eb;border-radius:9px;cursor:pointer;appearance:none;-webkit-appearance:none;">
+            <option value="import" selected>Import</option>
+            <option value="media">Media</option>
+            <option value="actions">Actions</option>
+            <option value="upload">Update</option>
+            <option value="review">Review</option>
+            <option value="overview">Scan</option>
+          </select>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;right:10px;top:50%;transform:translateY(-50%);pointer-events:none;"><polyline points="6 9 12 15 18 9"/></svg>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:3px;">
-          <button id="egs-tab-review" class="egs-tab">Review</button>
-          <button id="egs-tab-overview" class="egs-tab">Scan</button>
-          <button id="egs-tab-tree" class="egs-tab">Tree</button>
-        </div>
+        <button id="egs-tab-tree" class="egs-tab-tree-btn" title="Live folder &amp; article progress tree">Tree</button>
       </div>
 
-      <div style="background:#0e131c;height:3.5px;border-radius:999px;overflow:hidden;">
-        <div id="egs-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#6366f1,#38bdf8);transition:width 0.25s ease;"></div>
+      <div style="background:#e2e8f0;height:4px;border-radius:999px;overflow:hidden;">
+        <div id="egs-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#2563eb,#06b6d4);transition:width 0.25s ease;"></div>
       </div>
 
       <div id="egs-pane-review" style="display:none;flex-direction:column;gap:7px;">
@@ -2599,32 +2605,32 @@ renderList();
         <details class="egs-opt-drawer">
           <summary>Options</summary>
           <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">
-            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:11.5px;color:#e2e8f0;"><input id="egs-rev-test-media" type="checkbox" checked /><span>Live-test media URLs (verify images &amp; links load)</span></label>
-            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:11.5px;color:#e2e8f0;"><input id="egs-rev-auto-zip" type="checkbox" checked /><span>Auto-download Review ZIP to Downloads when done</span></label>
+            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:11.5px;color:#1e293b;"><input id="egs-rev-test-media" type="checkbox" checked /><span>Live-test media URLs (verify images &amp; links load)</span></label>
+            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:11.5px;color:#1e293b;"><input id="egs-rev-auto-zip" type="checkbox" checked /><span>Auto-download Review ZIP to Downloads when done</span></label>
           </div>
         </details>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center;">
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-rv-done" style="font-weight:700;font-size:13px;color:#f8fafc;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Reviewed</div>
+            <div id="egs-rv-done" style="font-weight:700;font-size:13px;color:#0f172a;">0</div>
+            <div style="font-size:9.5px;color:#475569;">Reviewed</div>
           </div>
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-rv-clean" style="font-weight:700;font-size:13px;color:#6ee7b7;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Clean</div>
+            <div id="egs-rv-clean" style="font-weight:700;font-size:13px;color:#047857;">0</div>
+            <div style="font-size:9.5px;color:#475569;">Clean</div>
           </div>
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-rv-issues" style="font-weight:700;font-size:13px;color:#fbbf24;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Comments</div>
+            <div id="egs-rv-issues" style="font-weight:700;font-size:13px;color:#b45309;">0</div>
+            <div style="font-size:9.5px;color:#475569;">Comments</div>
           </div>
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-rv-links" style="font-weight:700;font-size:13px;color:#fda4af;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Link Issues</div>
+            <div id="egs-rv-links" style="font-weight:700;font-size:13px;color:#be123c;">0</div>
+            <div style="font-size:9.5px;color:#475569;">Link Issues</div>
           </div>
         </div>
 
-        <div id="egs-rev-status" style="font-size:11.5px;color:#cbd5e1;line-height:1.4;">Select a folder in eGain and click <b>Start Review</b> to audit all subfolders &amp; articles against eGain/SGO + media/article linking rules, and save per-article CSVs in a ZIP.</div>
-        <div id="egs-rev-log" style="max-height:175px;overflow-y:auto;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:7px;background:#0e131c;font-size:11px;display:flex;flex-direction:column;gap:4px;">
+        <div id="egs-rev-status" style="font-size:11.5px;color:#334155;line-height:1.4;">Select a folder in eGain and click <b>Start Review</b> to audit all subfolders &amp; articles against eGain/SGO + media/article linking rules, and save per-article CSVs in a ZIP.</div>
+        <div id="egs-rev-log" style="max-height:175px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:10px;padding:7px;background:#f8fafc;font-size:11px;display:flex;flex-direction:column;gap:4px;">
           <div style="color:#64748b;text-align:center;padding:10px;">Peer review results will appear here.</div>
         </div>
         <button id="egs-rev-export-zip" class="egs-btn egs-btn-emerald" style="display:none;padding:7px 10px;font-size:11.5px;">${SVG.download}<span>Download Review ZIP (.zip)</span></button>
@@ -2641,31 +2647,31 @@ renderList();
 
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center;">
         <div class="egs-card" style="padding:5px 4px;">
-          <div id="egs-s-folders" style="font-weight:700;font-size:13px;color:#f8fafc;">0/0</div>
-          <div style="font-size:9.5px;color:#94a3b8;">Folders</div>
+          <div id="egs-s-folders" style="font-weight:700;font-size:13px;color:#0f172a;">0/0</div>
+          <div style="font-size:9.5px;color:#475569;">Folders</div>
         </div>
         <div class="egs-card" style="padding:5px 4px;">
-          <div id="egs-s-articles" style="font-weight:700;font-size:13px;color:#a5b4fc;">0</div>
-          <div style="font-size:9.5px;color:#94a3b8;">Articles</div>
+          <div id="egs-s-articles" style="font-weight:700;font-size:13px;color:#2563eb;">0</div>
+          <div style="font-size:9.5px;color:#475569;">Articles</div>
         </div>
         <div class="egs-card" style="padding:5px 4px;">
-          <div id="egs-s-locked" style="font-weight:700;font-size:13px;color:#fbbf24;">0</div>
-          <div style="font-size:9.5px;color:#94a3b8;">Locked</div>
+          <div id="egs-s-locked" style="font-weight:700;font-size:13px;color:#b45309;">0</div>
+          <div style="font-size:9.5px;color:#475569;">Locked</div>
         </div>
         <div class="egs-card" style="padding:5px 4px;">
-          <div id="egs-s-empty" style="font-weight:700;font-size:13px;color:#fda4af;">0</div>
-          <div style="font-size:9.5px;color:#94a3b8;">Empty</div>
+          <div id="egs-s-empty" style="font-weight:700;font-size:13px;color:#be123c;">0</div>
+          <div style="font-size:9.5px;color:#475569;">Empty</div>
         </div>
       </div>
 
-      <div id="egs-accuracy" style="display:none;border-radius:8px;padding:6px 9px;font-size:11.5px;border:1px solid rgba(52,211,153,0.32);background:rgba(16,185,129,0.14);color:#6ee7b7;"></div>
+      <div id="egs-accuracy" style="display:none;border-radius:8px;padding:6px 9px;font-size:11.5px;border:1px solid #34d399;background:#ecfdf5;color:#047857;"></div>
 
-      <div id="egs-status" style="font-size:11.5px;color:#cbd5e1;min-height:18px;line-height:1.35;word-break:break-word;">
-        Select any folder in eGain and click <b style="color:#f8fafc;">Start Scan</b>.
+      <div id="egs-status" style="font-size:11.5px;color:#334155;min-height:18px;line-height:1.35;word-break:break-word;">
+        Select any folder in eGain and click <b style="color:#0f172a;">Start Scan</b>.
       </div>
 
-      <div id="egs-exports" style="display:none;flex-direction:column;gap:5px;border-top:1px solid rgba(148,163,184,0.14);padding-top:7px;">
-        <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.04em;font-weight:600;color:#94a3b8;">Export Results</div>
+      <div id="egs-exports" style="display:none;flex-direction:column;gap:5px;border-top:1px solid #e2e8f0;padding-top:7px;">
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.04em;font-weight:600;color:#475569;">Export Results</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
           <button id="egs-exp-xlsx" class="egs-btn egs-btn-emerald" style="padding:6px 8px;font-size:11.5px;">${SVG.download}<span>Excel (.xlsx)</span></button>
           <button id="egs-exp-html" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">HTML Report</button>
@@ -2676,11 +2682,11 @@ renderList();
       </div>
 
       <div id="egs-pane-tree" style="display:none;flex-direction:column;gap:6px;">
-        <div id="egs-tree-summary" style="font-size:11px;color:#94a3b8;display:flex;justify-content:space-between;padding:0 2px;">
+        <div id="egs-tree-summary" style="font-size:11px;color:#475569;display:flex;justify-content:space-between;padding:0 2px;">
           <span>Folder Progress</span>
-          <span id="egs-tree-count" style="color:#e2e8f0;font-weight:600;">0/0</span>
+          <span id="egs-tree-count" style="color:#1e293b;font-weight:600;">0/0</span>
         </div>
-        <div id="egs-tree-list" style="max-height:340px;overflow-y:auto;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:6px;background:#171c28;font-size:11.5px;display:flex;flex-direction:column;gap:2px;">
+        <div id="egs-tree-list" style="max-height:340px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:10px;padding:6px;background:#f8fafc;font-size:11.5px;display:flex;flex-direction:column;gap:2px;">
           <div style="color:#64748b;padding:14px;text-align:center;">Start a scan, action, or update to watch live folder progress.</div>
         </div>
       </div>
@@ -2704,25 +2710,25 @@ renderList();
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center;">
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-a-pub" style="font-weight:700;font-size:13px;color:#6ee7b7;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Published</div>
+            <div id="egs-a-pub" style="font-weight:700;font-size:13px;color:#047857;">0</div>
+            <div style="font-size:9.5px;color:#475569;">Published</div>
           </div>
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-a-chk" style="font-weight:700;font-size:13px;color:#7dd3fc;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Checked-In</div>
+            <div id="egs-a-chk" style="font-weight:700;font-size:13px;color:#0369a1;">0</div>
+            <div style="font-size:9.5px;color:#475569;">Checked-In</div>
           </div>
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-a-skip" style="font-weight:700;font-size:13px;color:#94a3b8;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Skipped</div>
+            <div id="egs-a-skip" style="font-weight:700;font-size:13px;color:#475569;">0</div>
+            <div style="font-size:9.5px;color:#475569;">Skipped</div>
           </div>
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-a-err" style="font-weight:700;font-size:13px;color:#fda4af;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Errors</div>
+            <div id="egs-a-err" style="font-weight:700;font-size:13px;color:#be123c;">0</div>
+            <div style="font-size:9.5px;color:#475569;">Errors</div>
           </div>
         </div>
 
-        <div id="egs-act-status" style="font-size:11.5px;color:#cbd5e1;line-height:1.4;">Select a folder and choose an action above.</div>
-        <div id="egs-act-log" style="max-height:185px;overflow-y:auto;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:7px;background:#171c28;font-size:11px;display:flex;flex-direction:column;gap:4px;">
+        <div id="egs-act-status" style="font-size:11.5px;color:#334155;line-height:1.4;">Select a folder and choose an action above.</div>
+        <div id="egs-act-log" style="max-height:185px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:10px;padding:7px;background:#f8fafc;font-size:11px;display:flex;flex-direction:column;gap:4px;">
           <div style="color:#64748b;text-align:center;padding:10px;">Action log will appear here.</div>
         </div>
         <button id="egs-act-export-log" class="egs-btn egs-btn-soft" style="display:none;padding:6px 10px;font-size:11.5px;">${SVG.download}<span>Download Action Log (.csv)</span></button>
@@ -2731,11 +2737,11 @@ renderList();
       <div id="egs-pane-upload" style="display:none;flex-direction:column;gap:7px;">
         <input type="file" id="egs-up-file" accept=".xlsx" style="display:none;" />
         <button id="egs-up-pick" class="egs-btn egs-btn-soft" style="width:100%;">${SVG.file}<span>Choose Updated Excel (.xlsx)</span></button>
-        <div id="egs-up-file-info" style="display:none;border-radius:9px;padding:7px 10px;font-size:11.5px;line-height:1.35;border:1px solid rgba(52,211,153,0.32);background:rgba(16,185,129,0.14);color:#6ee7b7;"></div>
+        <div id="egs-up-file-info" style="display:none;border-radius:9px;padding:7px 10px;font-size:11.5px;line-height:1.35;border:1px solid #34d399;background:#ecfdf5;color:#047857;"></div>
 
-        <div class="egs-card" style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:#e2e8f0;">
+        <div class="egs-card" style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:#1e293b;">
           <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-            <span style="color:#94a3b8;">After edit</span>
+            <span style="color:#475569;">After edit</span>
             <select id="egs-up-mode">
               <option value="checkin" selected>Save &amp; Check-In</option>
               <option value="publish">Save &amp; Publish</option>
@@ -2753,25 +2759,25 @@ renderList();
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center;">
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-u-upd" style="font-weight:700;font-size:13px;color:#6ee7b7;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Updated</div>
+            <div id="egs-u-upd" style="font-weight:700;font-size:13px;color:#047857;">0</div>
+            <div style="font-size:9.5px;color:#475569;">Updated</div>
           </div>
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-u-unch" style="font-weight:700;font-size:13px;color:#94a3b8;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Unchanged</div>
+            <div id="egs-u-unch" style="font-weight:700;font-size:13px;color:#475569;">0</div>
+            <div style="font-size:9.5px;color:#475569;">Unchanged</div>
           </div>
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-u-miss" style="font-weight:700;font-size:13px;color:#fbbf24;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Not in File</div>
+            <div id="egs-u-miss" style="font-weight:700;font-size:13px;color:#b45309;">0</div>
+            <div style="font-size:9.5px;color:#475569;">Not in File</div>
           </div>
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-u-err" style="font-weight:700;font-size:13px;color:#fda4af;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Errors</div>
+            <div id="egs-u-err" style="font-weight:700;font-size:13px;color:#be123c;">0</div>
+            <div style="font-size:9.5px;color:#475569;">Errors</div>
           </div>
         </div>
 
-        <div id="egs-up-status" style="font-size:11.5px;color:#cbd5e1;line-height:1.4;">Choose an updated ePilot Excel (.xlsx) to apply edits back to eGain.</div>
-        <div id="egs-up-log" style="max-height:175px;overflow-y:auto;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:7px;background:#171c28;font-size:11px;display:flex;flex-direction:column;gap:4px;">
+        <div id="egs-up-status" style="font-size:11.5px;color:#334155;line-height:1.4;">Choose an updated ePilot Excel (.xlsx) to apply edits back to eGain.</div>
+        <div id="egs-up-log" style="max-height:175px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:10px;padding:7px;background:#f8fafc;font-size:11px;display:flex;flex-direction:column;gap:4px;">
           <div style="color:#64748b;text-align:center;padding:10px;">Update log will appear here.</div>
         </div>
         <button id="egs-up-export-log" class="egs-btn egs-btn-soft" style="display:none;padding:6px 10px;font-size:11.5px;">${SVG.download}<span>Download Update Log (.csv)</span></button>
@@ -2784,36 +2790,36 @@ renderList();
           <button id="egs-imp-pick" class="egs-btn egs-btn-soft" style="flex:1;">${SVG.file}<span>Choose Articles Folder (.htm)</span></button>
           <button id="egs-imp-zip-pick" class="egs-btn egs-btn-soft" style="padding:7px 9px;font-size:11.5px;" title="Import from a .zip archive (bypasses Windows 260-char MAX_PATH limit)">📦 .zip</button>
         </div>
-        <div id="egs-imp-info" style="display:none;border-radius:9px;padding:7px 10px;font-size:11.5px;line-height:1.35;border:1px solid rgba(52,211,153,0.32);background:rgba(16,185,129,0.14);color:#6ee7b7;"></div>
+        <div id="egs-imp-info" style="display:none;border-radius:9px;padding:7px 10px;font-size:11.5px;line-height:1.35;border:1px solid #34d399;background:#ecfdf5;color:#047857;"></div>
 
         <input type="file" id="egs-imp-med-dir" webkitdirectory directory multiple style="display:none;" />
         <div style="display:flex;gap:5px;">
           <button id="egs-imp-med-pick" class="egs-btn egs-btn-soft" style="flex:1;padding:6px 8px;font-size:11.5px;">📁 + Local Media Folder (optional, e.g. cvrg_q33)</button>
           <button id="egs-imp-med-clear" class="egs-btn egs-btn-danger" style="display:none;padding:6px 8px;font-size:11px;" title="Remove local media folder">×</button>
         </div>
-        <div id="egs-imp-med-info" style="display:none;border-radius:9px;padding:6px 10px;font-size:11px;line-height:1.35;border:1px solid rgba(56,189,248,0.32);background:rgba(14,165,233,0.14);color:#7dd3fc;"></div>
+        <div id="egs-imp-med-info" style="display:none;border-radius:9px;padding:6px 10px;font-size:11px;line-height:1.35;border:1px solid #38bdf8;background:#f0f9ff;color:#0369a1;"></div>
 
-        <div id="egs-imp-tpl-box" class="egs-card" style="font-size:11px;color:#cbd5e1;line-height:1.35;padding:6px 10px;">
-          <div id="egs-imp-tpl-text"><span style="font-size:9.5px;text-transform:uppercase;letter-spacing:0.05em;color:#94a3b8;font-weight:700;margin-right:6px;">Attributes</span><b style="color:#a5b4fc;">fLoadTKOTheme</b> · pauses on Article #1 to capture template</div>
+        <div id="egs-imp-tpl-box" class="egs-card" style="font-size:11px;color:#334155;line-height:1.35;padding:6px 10px;">
+          <div id="egs-imp-tpl-text"><span style="font-size:9.5px;text-transform:uppercase;letter-spacing:0.05em;color:#475569;font-weight:700;margin-right:6px;">Attributes</span><b style="color:#2563eb;">fLoadTKOTheme</b> · pauses on Article #1 to capture template</div>
           <button id="egs-imp-continue" class="egs-btn egs-btn-emerald" style="display:none;width:100%;margin-top:7px;">${SVG.play}<span>Continue Import (Use These Attributes)</span></button>
         </div>
 
-        <div class="egs-card" style="display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:#e2e8f0;">
+        <div class="egs-card" style="display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:#1e293b;">
           <label class="egs-safety-pill" style="margin-top:0;">
             <input type="checkbox" id="egs-imp-test-mode" checked />
             <span>Test Mode (Zzz Archive only · block All Products &amp; Publish)</span>
           </label>
           <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-            <span style="color:#94a3b8;">After create</span>
+            <span style="color:#475569;">After create</span>
             <select id="egs-imp-mode">
               <option value="checkin" selected>Save &amp; Check-In</option>
               <option value="publish">Save &amp; Publish</option>
               <option value="save">Save Only (Checked Out)</option>
             </select>
           </label>
-          <details style="font-size:11px;color:#94a3b8;padding-top:4px;border-top:1px solid rgba(148,163,184,0.12);">
-            <summary style="cursor:pointer;user-select:none;font-weight:600;color:#94a3b8;">Options</summary>
-            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;margin-top:6px;color:#e2e8f0;font-size:11.5px;">
+          <details style="font-size:11px;color:#475569;padding-top:4px;border-top:1px solid #e2e8f0;">
+            <summary style="cursor:pointer;user-select:none;font-weight:600;color:#475569;">Options</summary>
+            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;margin-top:6px;color:#1e293b;font-size:11.5px;">
               <input type="checkbox" id="egs-imp-skip-existing" checked />
               <span>Skip existing articles (uncheck to update body)</span>
             </label>
@@ -2829,60 +2835,60 @@ renderList();
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center;">
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-i-fold" style="font-weight:700;font-size:13px;color:#a5b4fc;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Folders</div>
+            <div id="egs-i-fold" style="font-weight:700;font-size:13px;color:#2563eb;">0</div>
+            <div style="font-size:9.5px;color:#475569;">Folders</div>
           </div>
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-i-created" style="font-weight:700;font-size:13px;color:#6ee7b7;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Created</div>
+            <div id="egs-i-created" style="font-weight:700;font-size:13px;color:#047857;">0</div>
+            <div style="font-size:9.5px;color:#475569;">Created</div>
           </div>
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-i-skip" style="font-weight:700;font-size:13px;color:#94a3b8;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Skipped</div>
+            <div id="egs-i-skip" style="font-weight:700;font-size:13px;color:#475569;">0</div>
+            <div style="font-size:9.5px;color:#475569;">Skipped</div>
           </div>
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-i-err" style="font-weight:700;font-size:13px;color:#fda4af;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Errors</div>
+            <div id="egs-i-err" style="font-weight:700;font-size:13px;color:#be123c;">0</div>
+            <div style="font-size:9.5px;color:#475569;">Errors</div>
           </div>
         </div>
 
-        <div id="egs-imp-status" style="font-size:11.5px;color:#cbd5e1;line-height:1.4;">Choose a local folder with .htm files, customize attributes, and click Import.</div>
-        <div id="egs-imp-log" style="max-height:165px;overflow-y:auto;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:7px;background:#171c28;font-size:11px;display:flex;flex-direction:column;gap:4px;">
+        <div id="egs-imp-status" style="font-size:11.5px;color:#334155;line-height:1.4;">Choose a local folder with .htm files, customize attributes, and click Import.</div>
+        <div id="egs-imp-log" style="max-height:165px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:10px;padding:7px;background:#f8fafc;font-size:11px;display:flex;flex-direction:column;gap:4px;">
           <div style="color:#64748b;text-align:center;padding:10px;">Import log will appear here.</div>
         </div>
         <button id="egs-imp-export-log" class="egs-btn egs-btn-soft" style="display:none;padding:6px 10px;font-size:11.5px;">${SVG.download}<span>Download Import Log (.csv)</span></button>
       </div>
 
       <div id="egs-pane-media" style="display:none;flex-direction:column;gap:7px;">
-        <div id="egs-med-conn-card" class="egs-card" style="display:flex;flex-direction:column;gap:6px;font-size:11px;color:#cbd5e1;line-height:1.4;">
+        <div id="egs-med-conn-card" class="egs-card" style="display:flex;flex-direction:column;gap:6px;font-size:11px;color:#334155;line-height:1.4;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-            <span id="egs-med-conn-badge" style="font-size:10.5px;font-weight:700;color:#fbbf24;">Media Server: Not Connected (1-time setup)</span>
+            <span id="egs-med-conn-badge" style="font-size:10.5px;font-weight:700;color:#b45309;">Media Server: Not Connected (1-time setup)</span>
             <div style="display:flex;gap:4px;align-items:center;">
               <button id="egs-med-reconn" class="egs-btn egs-btn-soft" style="display:none;padding:3px 7px;font-size:10px;">Reconnect</button>
             </div>
           </div>
           <div id="egs-med-conn-actions" style="display:flex;flex-direction:column;gap:5px;">
-            <div id="egs-med-conn-hint" style="font-size:10.5px;color:#94a3b8;">Click <b>Open Media Server</b> → click your <b>ePilot</b> bookmarklet there (auto-connects once per session).</div>
+            <div id="egs-med-conn-hint" style="font-size:10.5px;color:#475569;">Click <b>Open Media Server</b> → click your <b>ePilot</b> bookmarklet there (auto-connects once per session).</div>
             <button id="egs-med-open" class="egs-btn egs-btn-sky" style="width:100%;padding:6px 8px;font-size:11.5px;">Open Media Server</button>
             <button id="egs-med-paste" style="align-self:flex-end;background:transparent;border:none;color:#64748b;font-size:10px;cursor:pointer;padding:0;text-decoration:underline;">Paste key manually</button>
             <div id="egs-med-paste-box" style="display:none;flex-direction:column;gap:5px;margin-top:2px;">
-              <textarea id="egs-med-paste-ta" rows="2" placeholder="Paste Media Server Key here (Ctrl+V)..." style="width:100%;background:#171c28;color:#f1f5f9;border:1px solid rgba(148,163,184,0.28);border-radius:7px;padding:6px 8px;font-size:11px;resize:vertical;outline:none;"></textarea>
+              <textarea id="egs-med-paste-ta" rows="2" placeholder="Paste Media Server Key here (Ctrl+V)..." style="width:100%;background:#ffffff;color:#0f172a;border:1px solid #94a3b8;border-radius:7px;padding:6px 8px;font-size:11px;resize:vertical;outline:none;"></textarea>
               <button id="egs-med-paste-apply" class="egs-btn egs-btn-emerald" style="padding:5px 8px;font-size:11px;">Apply Key</button>
             </div>
           </div>
         </div>
 
         <div class="egs-card" style="display:flex;flex-direction:column;gap:5px;">
-          <label for="egs-med-folder" style="font-size:10.5px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.04em;">Media Server Folder Name</label>
-          <input type="text" id="egs-med-folder" placeholder="e.g. cvrg_q33" style="width:100%;background:#171c28;color:#f8fafc;border:1px solid rgba(148,163,184,0.28);border-radius:8px;padding:7px 10px;font-size:12px;outline:none;" />
+          <label for="egs-med-folder" style="font-size:10.5px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.04em;">Media Server Folder Name</label>
+          <input type="text" id="egs-med-folder" placeholder="e.g. cvrg_q33" style="width:100%;background:#ffffff;color:#0f172a;border:1px solid #94a3b8;border-radius:8px;padding:7px 10px;font-size:12px;outline:none;" />
           <div id="egs-med-choices" style="display:none;flex-direction:column;gap:4px;max-height:120px;overflow-y:auto;"></div>
         </div>
 
-        <div id="egs-med-info" style="display:none;border-radius:9px;padding:7px 10px;font-size:11.5px;line-height:1.35;border:1px solid rgba(52,211,153,0.32);background:rgba(16,185,129,0.14);color:#6ee7b7;"></div>
+        <div id="egs-med-info" style="display:none;border-radius:9px;padding:7px 10px;font-size:11.5px;line-height:1.35;border:1px solid #34d399;background:#ecfdf5;color:#047857;"></div>
 
-        <div class="egs-card" style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:#e2e8f0;">
+        <div class="egs-card" style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:#1e293b;">
           <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-            <span style="color:#94a3b8;">After link</span>
+            <span style="color:#475569;">After link</span>
             <select id="egs-med-mode">
               <option value="checkin" selected>Save &amp; Check-In</option>
               <option value="publish">Save &amp; Publish</option>
@@ -2900,25 +2906,25 @@ renderList();
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center;">
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-m-upd" style="font-weight:700;font-size:13px;color:#6ee7b7;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Updated</div>
+            <div id="egs-m-upd" style="font-weight:700;font-size:13px;color:#047857;">0</div>
+            <div style="font-size:9.5px;color:#475569;">Updated</div>
           </div>
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-m-lnk" style="font-weight:700;font-size:13px;color:#7dd3fc;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Linked</div>
+            <div id="egs-m-lnk" style="font-weight:700;font-size:13px;color:#0369a1;">0</div>
+            <div style="font-size:9.5px;color:#475569;">Linked</div>
           </div>
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-m-miss" style="font-weight:700;font-size:13px;color:#fbbf24;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Missing</div>
+            <div id="egs-m-miss" style="font-weight:700;font-size:13px;color:#b45309;">0</div>
+            <div style="font-size:9.5px;color:#475569;">Missing</div>
           </div>
           <div class="egs-card" style="padding:5px 4px;">
-            <div id="egs-m-err" style="font-weight:700;font-size:13px;color:#fda4af;">0</div>
-            <div style="font-size:9.5px;color:#94a3b8;">Errors</div>
+            <div id="egs-m-err" style="font-weight:700;font-size:13px;color:#be123c;">0</div>
+            <div style="font-size:9.5px;color:#475569;">Errors</div>
           </div>
         </div>
 
-        <div id="egs-med-status" style="font-size:11.5px;color:#cbd5e1;line-height:1.4;">Load a Media Map above, select your target eGain folder, and click Link Media.</div>
-        <div id="egs-med-log" style="max-height:165px;overflow-y:auto;border:1px solid rgba(148,163,184,0.16);border-radius:10px;padding:7px;background:#171c28;font-size:11px;display:flex;flex-direction:column;gap:4px;">
+        <div id="egs-med-status" style="font-size:11.5px;color:#334155;line-height:1.4;">Load a Media Map above, select your target eGain folder, and click Link Media.</div>
+        <div id="egs-med-log" style="max-height:165px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:10px;padding:7px;background:#f8fafc;font-size:11px;display:flex;flex-direction:column;gap:4px;">
           <div style="color:#64748b;text-align:center;padding:10px;">Media linking log will appear here.</div>
         </div>
         <button id="egs-med-export-log" class="egs-btn egs-btn-soft" style="display:none;padding:6px 10px;font-size:11.5px;">${SVG.download}<span>Download Media Log (.csv)</span></button>
@@ -2957,13 +2963,8 @@ renderList();
     btnHtml: panel.querySelector('#egs-exp-html'),
     btnJson: panel.querySelector('#egs-exp-json'),
     btnMd: panel.querySelector('#egs-exp-md'),
-    tabReview: panel.querySelector('#egs-tab-review'),
-    tabOverview: panel.querySelector('#egs-tab-overview'),
+    tabSelect: panel.querySelector('#egs-tab-select'),
     tabTree: panel.querySelector('#egs-tab-tree'),
-    tabActions: panel.querySelector('#egs-tab-actions'),
-    tabUpload: panel.querySelector('#egs-tab-upload'),
-    tabImport: panel.querySelector('#egs-tab-import'),
-    tabMedia: panel.querySelector('#egs-tab-media'),
     paneReview: panel.querySelector('#egs-pane-review'),
     paneOverview: panel.querySelector('#egs-pane-overview'),
     paneTree: panel.querySelector('#egs-pane-tree'),
@@ -3079,6 +3080,7 @@ renderList();
   };
 
   let currentTab = 'import';
+  let lastToolTab = 'import';
   let activeRunTab = '';
   let activeRunStartedAt = 0;
   const tabProgress = { import: 0, media: 0, actions: 0, upload: 0, review: 0, overview: 0 };
@@ -3092,16 +3094,12 @@ renderList();
   }
 
   function renderTabRunIndicators() {
-    const labels = [
-      ['import', ui.tabImport, 'Import'],
-      ['media', ui.tabMedia, 'Media'],
-      ['actions', ui.tabActions, 'Actions'],
-      ['upload', ui.tabUpload, 'Update'],
-      ['review', ui.tabReview, 'Review'],
-      ['overview', ui.tabOverview, 'Scan'],
-    ];
-    for (const [key, btn, base] of labels) {
-      btn.textContent = activeRunTab === key ? `● ${base}` : base;
+    const baseLabels = { import: 'Import', media: 'Media', actions: 'Actions', upload: 'Update', review: 'Review', overview: 'Scan' };
+    if (ui.tabSelect) {
+      for (const opt of Array.from(ui.tabSelect.options)) {
+        const base = baseLabels[opt.value] || opt.value;
+        opt.textContent = activeRunTab === opt.value ? `● ${base}` : base;
+      }
     }
   }
 
@@ -3122,25 +3120,37 @@ renderList();
 
   function switchTab(name) {
     currentTab = name;
-    const tabs = [
-      ['import', ui.tabImport, ui.paneImport],
-      ['media', ui.tabMedia, ui.paneMedia],
-      ['actions', ui.tabActions, ui.paneActions],
-      ['upload', ui.tabUpload, ui.paneUpload],
-      ['review', ui.tabReview, ui.paneReview],
-      ['overview', ui.tabOverview, ui.paneOverview],
-      ['tree', ui.tabTree, ui.paneTree],
-    ];
-    for (const [key, btn, pane] of tabs) {
-      const active = key === name;
-      pane.style.display = active ? 'flex' : 'none';
-      btn.style.background = active ? '#273248' : 'transparent';
-      btn.style.color = active ? '#f8fafc' : '#94a3b8';
-      btn.style.boxShadow = active ? '0 1px 3px rgba(0,0,0,0.35),0 1px 0 rgba(255,255,255,0.08) inset' : 'none';
+    if (name !== 'tree') {
+      lastToolTab = name;
+      if (ui.tabSelect && ui.tabSelect.value !== name) ui.tabSelect.value = name;
     }
-    const barKey = name === 'tree' ? (activeRunTab || 'overview') : name;
+    const panes = [
+      ['import', ui.paneImport],
+      ['media', ui.paneMedia],
+      ['actions', ui.paneActions],
+      ['upload', ui.paneUpload],
+      ['review', ui.paneReview],
+      ['overview', ui.paneOverview],
+      ['tree', ui.paneTree],
+    ];
+    for (const [key, pane] of panes) {
+      if (pane) pane.style.display = key === name ? 'flex' : 'none';
+    }
+    const isTree = name === 'tree';
+    if (ui.tabSelect) {
+      ui.tabSelect.style.borderColor = isTree ? '#334155' : '#2563eb';
+      ui.tabSelect.style.background = isTree ? '#0f172a' : '#eff6ff';
+      ui.tabSelect.style.color = isTree ? '#475569' : '#0f172a';
+    }
+    if (ui.tabTree) {
+      ui.tabTree.style.background = isTree ? '#2563eb' : '#0f172a';
+      ui.tabTree.style.borderColor = isTree ? '#2563eb' : '#334155';
+      ui.tabTree.style.color = isTree ? '#ffffff' : '#334155';
+    }
+    const barKey = isTree ? (activeRunTab || lastToolTab || 'overview') : name;
     ui.bar.style.width = `${tabProgress[barKey] || 0}%`;
-    if (name === 'tree') renderLiveTree(true);
+    if (isTree) renderLiveTree(true);
+    if (name === 'media' && typeof updateMediaButtons === 'function') updateMediaButtons();
   }
 
   // ---------- Bulk Actions (Check-In / Publish) ----------
@@ -3191,10 +3201,10 @@ renderList();
     if (toastTimer) clearTimeout(toastTimer);
     ui.toast.textContent = msg;
     const styles = tone === 'warn'
-      ? 'background:rgba(245,158,11,0.18);color:#fcd34d;border-bottom:1px solid rgba(251,191,36,0.35);'
+      ? 'background:rgba(245,158,11,0.18);color:#b45309;border-bottom:1px solid rgba(251,191,36,0.35);'
       : tone === 'error'
-      ? 'background:rgba(244,63,94,0.18);color:#fda4af;border-bottom:1px solid rgba(251,113,133,0.35);'
-      : 'background:rgba(16,185,129,0.18);color:#6ee7b7;border-bottom:1px solid rgba(52,211,153,0.35);';
+      ? 'background:rgba(244,63,94,0.18);color:#be123c;border-bottom:1px solid rgba(251,113,133,0.35);'
+      : 'background:rgba(16,185,129,0.18);color:#047857;border-bottom:1px solid rgba(52,211,153,0.35);';
     ui.toast.style.cssText = `display:block;padding:6px 12px;font-size:11.5px;font-weight:600;text-align:center;flex-shrink:0;${styles}`;
     toastTimer = setTimeout(() => { ui.toast.style.display = 'none'; }, 3500);
   }
@@ -3218,8 +3228,8 @@ renderList();
     triggerDownload('\uFEFF' + lines.join('\r\n'), `${prefix}_${timestampSlug()}.csv`, 'text/csv;charset=utf-8;');
   }
 
-  function addActionLog(icon, text, color = '#cbd5e1') {
-    const darkMap = { '#0369a1': '#7dd3fc', '#047857': '#6ee7b7', '#b91c1c': '#fda4af', '#6b7280': '#94a3b8', '#374151': '#cbd5e1' };
+  function addActionLog(icon, text, color = '#334155') {
+    const darkMap = { '#0369a1': '#0369a1', '#047857': '#047857', '#b91c1c': '#be123c', '#6b7280': '#475569', '#374151': '#334155' };
     const row = document.createElement('div');
     row.style.cssText = `color:${darkMap[color] || color};line-height:1.35;word-break:break-word;`;
     row.textContent = `${icon} ${text}`;
@@ -3242,13 +3252,13 @@ renderList();
   function setActionStatus(msg, tone = 'info') {
     ui.actStatus.textContent = msg;
     if (tone === 'done') {
-      ui.actStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(16,185,129,0.15);border:1px solid rgba(52,211,153,0.35);color:#6ee7b7;';
+      ui.actStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:#ecfdf5;border:1px solid #34d399;color:#047857;';
     } else if (tone === 'warn') {
-      ui.actStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(245,158,11,0.15);border:1px solid rgba(251,191,36,0.35);color:#fcd34d;';
+      ui.actStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:#fffbeb;border:1px solid #f59e0b;color:#b45309;';
     } else if (tone === 'error') {
-      ui.actStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(244,63,94,0.15);border:1px solid rgba(251,113,133,0.35);color:#fda4af;';
+      ui.actStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:#fff1f2;border:1px solid #fb7185;color:#be123c;';
     } else {
-      ui.actStatus.style.cssText = 'font-size:11.5px;font-weight:400;line-height:1.4;padding:0;border:none;background:transparent;color:#cbd5e1;';
+      ui.actStatus.style.cssText = 'font-size:11.5px;font-weight:400;line-height:1.4;padding:0;border:none;background:transparent;color:#334155;';
     }
   }
 
@@ -3951,8 +3961,8 @@ renderList();
     return false;
   }
 
-  function addUploadLog(icon, text, color = '#cbd5e1') {
-    const darkMap = { '#0369a1': '#7dd3fc', '#047857': '#6ee7b7', '#b91c1c': '#fda4af', '#6b7280': '#94a3b8', '#4f46e5': '#a5b4fc', '#374151': '#cbd5e1' };
+  function addUploadLog(icon, text, color = '#334155') {
+    const darkMap = { '#0369a1': '#0369a1', '#047857': '#047857', '#b91c1c': '#be123c', '#6b7280': '#475569', '#4f46e5': '#2563eb', '#374151': '#334155' };
     const row = document.createElement('div');
     row.style.cssText = `color:${darkMap[color] || color};line-height:1.35;word-break:break-word;`;
     row.textContent = `${icon} ${text}`;
@@ -3964,13 +3974,13 @@ renderList();
   function setUploadStatus(msg, tone = 'info') {
     ui.upStatus.textContent = msg;
     if (tone === 'done') {
-      ui.upStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(16,185,129,0.15);border:1px solid rgba(52,211,153,0.35);color:#6ee7b7;';
+      ui.upStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:#ecfdf5;border:1px solid #34d399;color:#047857;';
     } else if (tone === 'warn') {
-      ui.upStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(245,158,11,0.15);border:1px solid rgba(251,191,36,0.35);color:#fcd34d;';
+      ui.upStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:#fffbeb;border:1px solid #f59e0b;color:#b45309;';
     } else if (tone === 'error') {
-      ui.upStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(244,63,94,0.15);border:1px solid rgba(251,113,133,0.35);color:#fda4af;';
+      ui.upStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:#fff1f2;border:1px solid #fb7185;color:#be123c;';
     } else {
-      ui.upStatus.style.cssText = 'font-size:11.5px;font-weight:400;line-height:1.4;padding:0;border:none;background:transparent;color:#cbd5e1;';
+      ui.upStatus.style.cssText = 'font-size:11.5px;font-weight:400;line-height:1.4;padding:0;border:none;background:transparent;color:#334155;';
     }
   }
 
@@ -4504,9 +4514,9 @@ renderList();
       const indent = Math.min(f.relativeDepth || 0, 6) * 12;
       const isActive = f.status === 'scanning';
       const icon = isActive ? '&#128309;' : f.status === 'done' ? '&#9989;' : f.status === 'error' ? '&#9888;&#65039;' : '&#11036;';
-      const bg = isActive ? 'rgba(99,102,241,0.16)' : 'transparent';
-      const border = isActive ? '3px solid #818cf8' : '3px solid transparent';
-      const color = isActive ? '#c7d2fe' : f.status === 'done' ? '#e2e8f0' : f.status === 'error' ? '#fda4af' : '#64748b';
+      const bg = isActive ? '#eff6ff' : 'transparent';
+      const border = isActive ? '3px solid #2563eb' : '3px solid transparent';
+      const color = isActive ? '#1d4ed8' : f.status === 'done' ? '#0f172a' : f.status === 'error' ? '#be123c' : '#475569';
       const arts = f.treeArticles || [];
       const doneInFolder = arts.length ? arts.filter((a) => a.status === 'done' || a.status === 'skipped').length : (f.articleCount || 0);
       const totalInFolder = Math.max(arts.length, f.articleTotal || 0);
@@ -4519,29 +4529,29 @@ renderList();
         : '';
       const badge = f.status === 'done' || isActive || totalInFolder > 0
         ? (badgeText
-          ? `<span style="font-size:10px;background:rgba(99,102,241,0.22);color:#a5b4fc;padding:1px 6px;border-radius:999px;font-weight:600;flex-shrink:0;">${badgeText}</span>`
+          ? `<span style="font-size:10px;background:#dbeafe;color:#1d4ed8;padding:1px 7px;border-radius:999px;font-weight:700;flex-shrink:0;">${badgeText}</span>`
           : (f.status === 'done' ? '<span style="font-size:10px;color:#64748b;flex-shrink:0;">empty</span>' : ''))
         : '';
 
-      const showArts = arts.length > 0 && (isActive || f._expanded === true);
+      const showArts = arts.length > 0 && f._expanded !== false;
       let subHtml = '';
       if (showArts) {
-        subHtml = `<div style="margin-top:4px;margin-left:10px;padding-left:9px;border-left:1px solid rgba(148,163,184,0.22);display:flex;flex-direction:column;gap:2px;">` +
+        subHtml = `<div style="margin-top:4px;margin-left:10px;padding-left:9px;border-left:1.5px solid #cbd5e1;display:flex;flex-direction:column;gap:2px;">` +
           arts.map((a) => {
             const aActive = a.status === 'active';
             const aIcon = aActive ? '&#128309;' : a.status === 'done' ? '&#9989;' : a.status === 'skipped' ? '&#9197;&#65039;' : a.status === 'error' ? '&#9888;&#65039;' : '&#11036;';
-            const aColor = aActive ? '#a5b4fc' : a.status === 'done' ? '#cbd5e1' : a.status === 'error' ? '#fda4af' : '#64748b';
-            const aBg = aActive ? 'rgba(99,102,241,0.2)' : 'transparent';
-            return `<div ${aActive ? 'id="egs-tr-art-active"' : ''} style="font-size:10.5px;padding:2px 5px;border-radius:4px;background:${aBg};color:${aColor};font-weight:${aActive ? '600' : '400'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${aIcon} ${escapeHtml(a.title)}</div>`;
+            const aColor = aActive ? '#1d4ed8' : a.status === 'done' ? '#1e293b' : a.status === 'error' ? '#be123c' : '#475569';
+            const aBg = aActive ? '#dbeafe' : 'transparent';
+            return `<div ${aActive ? 'id="egs-tr-art-active"' : ''} style="font-size:11px;padding:2px 6px;border-radius:5px;background:${aBg};color:${aColor};font-weight:${aActive ? '700' : '400'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${aIcon} ${escapeHtml(a.title)}</div>`;
           }).join('') +
           `</div>`;
       } else if (isActive && f.currentArticle) {
-        subHtml = `<div style="font-size:10.5px;color:#a5b4fc;margin-top:2px;padding-left:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">&#8627; ${escapeHtml(f.currentArticle)}</div>`;
+        subHtml = `<div style="font-size:11px;color:#1d4ed8;margin-top:2px;padding-left:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">&#8627; ${escapeHtml(f.currentArticle)}</div>`;
       }
-      const toggleHint = arts.length > 0 && !isActive ? 'cursor:pointer;' : '';
-      return `<div id="egs-tr-${i}" data-tr-idx="${i}" style="padding:4px 6px 4px ${6 + indent}px;border-radius:5px;background:${bg};border-left:${border};color:${color};${toggleHint}">` +
+      const toggleHint = arts.length > 0 ? 'cursor:pointer;' : '';
+      return `<div id="egs-tr-${i}" data-tr-idx="${i}" style="padding:4px 6px 4px ${6 + indent}px;border-radius:6px;background:${bg};border-left:${border};color:${color};${toggleHint}">` +
         `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">` +
-          `<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:${isActive ? '700' : '500'};">${icon} ${escapeHtml(f.name)}</div>` +
+          `<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:${isActive ? '700' : '600'};">${icon} ${escapeHtml(f.name)}</div>` +
           badge +
         `</div>${subHtml}</div>`;
     }).join('');
@@ -4550,8 +4560,8 @@ renderList();
       el.addEventListener('click', () => {
         const idx = Number(el.getAttribute('data-tr-idx'));
         const f = state.folders[idx];
-        if (f && f.treeArticles && f.treeArticles.length && f.status !== 'scanning') {
-          f._expanded = !f._expanded;
+        if (f && f.treeArticles && f.treeArticles.length) {
+          f._expanded = f._expanded === false ? true : false;
           renderLiveTree(false);
         }
       });
@@ -4619,7 +4629,7 @@ renderList();
     ui.accuracy.style.display = 'block';
     ui.accuracy.style.background = ok ? 'rgba(16,185,129,0.14)' : warn ? 'rgba(245,158,11,0.14)' : 'rgba(244,63,94,0.14)';
     ui.accuracy.style.borderColor = ok ? 'rgba(52,211,153,0.35)' : warn ? 'rgba(251,191,36,0.35)' : 'rgba(251,113,133,0.35)';
-    ui.accuracy.style.color = ok ? '#6ee7b7' : warn ? '#fcd34d' : '#fda4af';
+    ui.accuracy.style.color = ok ? '#047857' : warn ? '#b45309' : '#be123c';
     const icon = ok ? '&#9989;' : '&#9888;&#65039;';
     const detail = ok
       ? `All ${state.stats.foldersDone} folders & ${state.stats.articlesDone} articles verified (0 errors, 0 mismatches)`
@@ -4628,7 +4638,7 @@ renderList();
   }
 
   function setStatus(msg, isError = false) {
-    ui.status.style.color = isError ? '#fda4af' : '#cbd5e1';
+    ui.status.style.color = isError ? '#be123c' : '#334155';
     ui.status.textContent = msg;
   }
 
@@ -4676,9 +4686,9 @@ renderList();
         const parts = txt.split(' > ');
         const leaf = parts.pop();
         const prefix = parts.join(' › ');
-        ui.selected.innerHTML = `<span style="color:#64748b;">${escapeHtml(prefix)} › </span><b style="color:#f8fafc;font-weight:600;">${escapeHtml(leaf)}</b>`;
+        ui.selected.innerHTML = `<span style="color:#64748b;">${escapeHtml(prefix)} › </span><b style="color:#0f172a;font-weight:600;">${escapeHtml(leaf)}</b>`;
       } else {
-        ui.selected.innerHTML = sel ? `<b style="color:#f8fafc;font-weight:600;">${escapeHtml(txt)}</b>` : escapeHtml(txt);
+        ui.selected.innerHTML = sel ? `<b style="color:#0f172a;font-weight:600;">${escapeHtml(txt)}</b>` : escapeHtml(txt);
       }
     }
     if (typeof syncImportTestModeUI === 'function') syncImportTestModeUI();
@@ -4776,10 +4786,8 @@ renderList();
   ui.btnHtml.addEventListener('click', exportHTMLReport);
   ui.btnJson.addEventListener('click', exportJSON);
   ui.btnMd.addEventListener('click', copyMarkdownSummary);
-  ui.tabOverview.addEventListener('click', () => switchTab('overview'));
-  ui.tabTree.addEventListener('click', () => switchTab('tree'));
-  ui.tabActions.addEventListener('click', () => switchTab('actions'));
-  ui.tabUpload.addEventListener('click', () => switchTab('upload'));
+  ui.tabSelect.addEventListener('change', () => switchTab(ui.tabSelect.value));
+  ui.tabTree.addEventListener('click', () => switchTab(currentTab === 'tree' ? lastToolTab : 'tree'));
   ui.upPick.addEventListener('click', () => ui.upFile.click());
   ui.upFile.addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
@@ -4813,12 +4821,12 @@ renderList();
       if (uploadState.mismatches.length === 0) {
         ui.upFileInfo.style.background = 'rgba(16,185,129,0.14)';
         ui.upFileInfo.style.borderColor = 'rgba(52,211,153,0.35)';
-        ui.upFileInfo.style.color = '#6ee7b7';
+        ui.upFileInfo.style.color = '#047857';
         ui.upFileInfo.innerHTML = `<div style="font-weight:700;">&#9989; ${escapeHtml(file.name)}</div><div style="font-size:11px;margin-top:2px;opacity:0.9;">Loaded ${rows.length} articles · Body HTML &amp; Body Text 100% matched (${rows.length}/${rows.length})</div>`;
       } else {
         ui.upFileInfo.style.background = 'rgba(245,158,11,0.14)';
         ui.upFileInfo.style.borderColor = 'rgba(251,191,36,0.35)';
-        ui.upFileInfo.style.color = '#fcd34d';
+        ui.upFileInfo.style.color = '#b45309';
         const sample = uploadState.mismatches.slice(0, 5).join(', ') + (uploadState.mismatches.length > 5 ? ` +${uploadState.mismatches.length - 5} more` : '');
         ui.upFileInfo.innerHTML = `<div style="font-weight:700;">&#9888;&#65039; ${escapeHtml(file.name)} (${rows.length} articles)</div><div style="font-size:11px;margin-top:2px;opacity:0.9;">${uploadState.mismatches.length} article(s) have Body HTML &ne; Body Text: ${escapeHtml(sample)}. ePilot applies Body HTML.</div>`;
       }
@@ -4971,16 +4979,16 @@ renderList();
     } else if (tone === 'done') {
       ui.impTplBox.style.background = 'rgba(16,185,129,0.14)';
       ui.impTplBox.style.borderColor = 'rgba(52,211,153,0.35)';
-      ui.impTplBox.style.color = '#6ee7b7';
+      ui.impTplBox.style.color = '#047857';
     } else {
       ui.impTplBox.style.background = '#262e40';
       ui.impTplBox.style.borderColor = 'rgba(148,163,184,0.16)';
-      ui.impTplBox.style.color = '#cbd5e1';
+      ui.impTplBox.style.color = '#334155';
     }
   }
 
-  function addImportLog(icon, text, color = '#cbd5e1') {
-    const darkMap = { '#0369a1': '#7dd3fc', '#047857': '#6ee7b7', '#b91c1c': '#fda4af', '#6b7280': '#94a3b8', '#4f46e5': '#a5b4fc', '#374151': '#cbd5e1' };
+  function addImportLog(icon, text, color = '#334155') {
+    const darkMap = { '#0369a1': '#0369a1', '#047857': '#047857', '#b91c1c': '#be123c', '#6b7280': '#475569', '#4f46e5': '#2563eb', '#374151': '#334155' };
     const row = document.createElement('div');
     row.style.cssText = `color:${darkMap[color] || color};line-height:1.35;word-break:break-word;`;
     row.textContent = `${icon} ${text}`;
@@ -4992,13 +5000,13 @@ renderList();
   function setImportStatus(msg, tone = 'info') {
     ui.impStatus.textContent = msg;
     if (tone === 'done') {
-      ui.impStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(16,185,129,0.15);border:1px solid rgba(52,211,153,0.35);color:#6ee7b7;';
+      ui.impStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:#ecfdf5;border:1px solid #34d399;color:#047857;';
     } else if (tone === 'warn') {
-      ui.impStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(245,158,11,0.15);border:1px solid rgba(251,191,36,0.35);color:#fcd34d;';
+      ui.impStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:#fffbeb;border:1px solid #f59e0b;color:#b45309;';
     } else if (tone === 'error') {
-      ui.impStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(244,63,94,0.15);border:1px solid rgba(251,113,133,0.35);color:#fda4af;';
+      ui.impStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:#fff1f2;border:1px solid #fb7185;color:#be123c;';
     } else {
-      ui.impStatus.style.cssText = 'font-size:11.5px;font-weight:400;line-height:1.4;padding:0;border:none;background:transparent;color:#cbd5e1;';
+      ui.impStatus.style.cssText = 'font-size:11.5px;font-weight:400;line-height:1.4;padding:0;border:none;background:transparent;color:#334155;';
     }
   }
 
@@ -5473,7 +5481,7 @@ renderList();
 
     setImportStatus('Waiting for you to fill Custom Attributes on Article #1...', 'warn');
     setImportTemplateBanner(
-      `<b>Step 1 of 2:</b> Fill out Custom Attributes in eGain (<b style="color:#a5b4fc;">JS Theme = ${FIXED_JS_THEME}</b> is already set), then click <b>Continue Import</b> below (you can click Done in eGain first, or let ePilot click Done for you).`,
+      `<b>Step 1 of 2:</b> Fill out Custom Attributes in eGain (<b style="color:#2563eb;">JS Theme = ${FIXED_JS_THEME}</b> is already set), then click <b>Continue Import</b> below (you can click Done in eGain first, or let ePilot click Done for you).`,
       'wait',
       true
     );
@@ -6361,7 +6369,7 @@ renderList();
     }
   }
 
-  ui.tabImport.addEventListener('click', () => switchTab('import'));
+
   ui.impPick.addEventListener('click', () => ui.impDir.click());
   if (ui.impZipPick && ui.impZip) ui.impZipPick.addEventListener('click', () => ui.impZip.click());
 
@@ -6380,21 +6388,21 @@ renderList();
     if (preflightErrors.length > 0) {
       ui.impInfo.style.background = 'rgba(244,63,94,0.14)';
       ui.impInfo.style.borderColor = 'rgba(251,113,133,0.4)';
-      ui.impInfo.style.color = '#fda4af';
+      ui.impInfo.style.color = '#be123c';
       const errList = preflightErrors.slice(0, 6).map((x) => `• ${escapeHtml(x)}`).join('<br/>') + (preflightErrors.length > 6 ? `<br/>… +${preflightErrors.length - 6} more` : '');
       ui.impInfo.innerHTML = `<div style="font-weight:700;">&#9940; Preflight FAILED (${preflightErrors.length} of ${items.length} files blocked)</div><div style="font-size:10.5px;margin-top:3px;line-height:1.35;">${errList}</div>`;
       setImportStatus(`Import blocked: ${preflightErrors.length} file(s) failed preflight. Use 📦 .zip or move folder to C:\\ePilotTest\\ and re-select.`, 'error');
     } else if (preflightWarnings.length > 0) {
       ui.impInfo.style.background = 'rgba(245,158,11,0.14)';
       ui.impInfo.style.borderColor = 'rgba(251,191,36,0.4)';
-      ui.impInfo.style.color = '#fcd34d';
+      ui.impInfo.style.color = '#b45309';
       const warnList = preflightWarnings.slice(0, 4).map((x) => `• ${escapeHtml(x)}`).join('<br/>') + (preflightWarnings.length > 4 ? `<br/>… +${preflightWarnings.length - 4} more` : '');
       ui.impInfo.innerHTML = `<div style="font-weight:700;">&#9888;&#65039; ${escapeHtml(importState.rootFolderName)} — Preflight OK (${items.length}/${items.length} readable) with ${preflightWarnings.length} warning(s)</div><div style="font-size:10.5px;margin-top:3px;line-height:1.35;">${warnList}</div>`;
       setImportStatus(`Preflight passed (${importState.folderOrder.length} folders, ${items.length} files). Select your eGain folder and click Import.`, 'warn');
     } else {
       ui.impInfo.style.background = 'rgba(16,185,129,0.14)';
       ui.impInfo.style.borderColor = 'rgba(52,211,153,0.32)';
-      ui.impInfo.style.color = '#6ee7b7';
+      ui.impInfo.style.color = '#047857';
       ui.impInfo.innerHTML = `<div style="font-weight:700;">&#9989; ${escapeHtml(importState.rootFolderName)} — Preflight 100% OK</div><div style="font-size:11px;margin-top:2px;opacity:0.9;">${importState.folderOrder.length} folder(s) &amp; ${items.length}/${items.length} .htm files verified readable &amp; wrapped</div>`;
       setImportStatus(`Preflight passed! Select your eGain target folder and click Import.`, 'info');
     }
@@ -6531,7 +6539,7 @@ renderList();
     ui.impMedClear.style.display = 'inline-flex';
     if (ui.impAutoMedia) ui.impAutoMedia.checked = true;
     if (ui.impAutoMediaLbl) {
-      ui.impAutoMediaLbl.innerHTML = `Auto-link media (<b style="color:#7dd3fc;">${escapeHtml(importState.mediaRootName)}</b> · upload &amp; link)`;
+      ui.impAutoMediaLbl.innerHTML = `Auto-link media (<b style="color:#0369a1;">${escapeHtml(importState.mediaRootName)}</b> · upload &amp; link)`;
     }
     e.target.value = '';
   });
@@ -6643,10 +6651,10 @@ renderList();
   function setMediaStatus(msg, tone = 'info') {
     ui.medStatus.textContent = msg;
     const toneStyles = {
-      info: { bg: 'transparent', border: 'transparent', color: '#cbd5e1', pad: '0', fw: '500' },
-      done: { bg: 'rgba(16,185,129,0.14)', border: 'rgba(52,211,153,0.34)', color: '#6ee7b7', pad: '7px 10px', fw: '600' },
+      info: { bg: 'transparent', border: 'transparent', color: '#334155', pad: '0', fw: '500' },
+      done: { bg: 'rgba(16,185,129,0.14)', border: 'rgba(52,211,153,0.34)', color: '#047857', pad: '7px 10px', fw: '600' },
       warn: { bg: 'rgba(245,158,11,0.14)', border: 'rgba(251,191,36,0.34)', color: '#fde68a', pad: '7px 10px', fw: '600' },
-      error: { bg: 'rgba(244,63,94,0.14)', border: 'rgba(251,113,133,0.34)', color: '#fda4af', pad: '7px 10px', fw: '600' },
+      error: { bg: 'rgba(244,63,94,0.14)', border: 'rgba(251,113,133,0.34)', color: '#be123c', pad: '7px 10px', fw: '600' },
     };
     const st = toneStyles[tone] || toneStyles.info;
     ui.medStatus.style.background = st.bg;
@@ -6664,8 +6672,8 @@ renderList();
     ui.mErr.textContent = String(mediaState.counts.errors);
   }
 
-  function addMediaLog(icon, text, color = '#cbd5e1') {
-    const colorMap = { '#0369a1': '#7dd3fc', '#047857': '#6ee7b7', '#b91c1c': '#fda4af', '#6b7280': '#94a3b8', '#b45309': '#fbbf24' };
+  function addMediaLog(icon, text, color = '#334155') {
+    const colorMap = { '#0369a1': '#0369a1', '#047857': '#047857', '#b91c1c': '#be123c', '#6b7280': '#475569', '#b45309': '#b45309' };
     const fg = colorMap[color] || color;
     mediaState.logEntries.push({ time: new Date().toLocaleTimeString(), icon, text });
     const row = document.createElement('div');
@@ -6681,7 +6689,7 @@ renderList();
     const hintEl = panel.querySelector('#egs-med-conn-hint');
     if (connected) {
       ui.medConnBadge.textContent = '✅ Media Server Connected';
-      ui.medConnBadge.style.color = '#6ee7b7';
+      ui.medConnBadge.style.color = '#047857';
       ui.medConnActions.style.display = 'flex';
       if (hintEl) hintEl.style.display = 'none';
       if (ui.medPaste) ui.medPaste.style.display = 'none';
@@ -6689,14 +6697,14 @@ renderList();
       ui.medReconn.style.display = 'inline-flex';
     } else if (hasMap) {
       ui.medConnBadge.textContent = '✅ Media Map Loaded (session idle)';
-      ui.medConnBadge.style.color = '#7dd3fc';
+      ui.medConnBadge.style.color = '#0369a1';
       ui.medConnActions.style.display = 'flex';
       if (hintEl) hintEl.style.display = 'none';
       if (ui.medPaste) ui.medPaste.style.display = 'inline-block';
       ui.medReconn.style.display = 'none';
     } else {
       ui.medConnBadge.textContent = 'Media Server: Not Connected (1-time setup)';
-      ui.medConnBadge.style.color = '#fbbf24';
+      ui.medConnBadge.style.color = '#b45309';
       ui.medConnActions.style.display = 'flex';
       if (hintEl) hintEl.style.display = 'block';
       if (ui.medPaste) ui.medPaste.style.display = 'inline-block';
@@ -6742,7 +6750,7 @@ renderList();
     ui.medInfo.innerHTML = `<div style="font-weight:700;">&#9989; Media Server: ${escapeHtml(parsed.folderName || 'Loaded')}</div>` +
       `<div style="font-size:11px;margin-top:2px;opacity:0.92;">${total} file(s) ready — ${s.images || 0} images · ${s.pdfs || 0} PDFs · ${s.dwgs || 0} DWGs${s.other ? ` · ${s.other} other` : ''}</div>`;
     if (ui.impAutoMediaLbl) {
-      ui.impAutoMediaLbl.innerHTML = `Auto-link media (<b style="color:#6ee7b7;">${escapeHtml(parsed.folderName || 'Loaded')}</b> · ${total} files)`;
+      ui.impAutoMediaLbl.innerHTML = `Auto-link media (<b style="color:#047857;">${escapeHtml(parsed.folderName || 'Loaded')}</b> · ${total} files)`;
     }
   }
 
@@ -6812,7 +6820,7 @@ renderList();
       if (!matches.length) throw new Error(`No Media Server folder found matching "${folderQuery}".`);
       rootFolder = matches.find((m) => cleanText(m.name).toLowerCase() === folderQuery.toLowerCase()) || (matches.length === 1 ? matches[0] : null);
       if (!rootFolder) {
-        ui.medChoices.innerHTML = `<div style="font-size:10.5px;color:#94a3b8;font-weight:600;">Multiple folders matched — pick one:</div>`;
+        ui.medChoices.innerHTML = `<div style="font-size:10.5px;color:#475569;font-weight:600;">Multiple folders matched — pick one:</div>`;
         for (const m of matches.slice(0, 12)) {
           const btn = document.createElement('button');
           btn.className = 'egs-btn egs-btn-soft';
@@ -7312,7 +7320,7 @@ renderList();
     }
   }
 
-  ui.tabMedia.addEventListener('click', () => { switchTab('media'); updateMediaButtons(); });
+
   ui.medOpen.addEventListener('click', () => {
     window.open(MEDIA_SERVER_LANDING_URL, '_blank');
   });
@@ -7408,13 +7416,13 @@ renderList();
   function setReviewStatus(msg, tone = 'info') {
     ui.revStatus.textContent = msg;
     if (tone === 'done') {
-      ui.revStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(16,185,129,0.15);border:1px solid rgba(52,211,153,0.35);color:#6ee7b7;';
+      ui.revStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:#ecfdf5;border:1px solid #34d399;color:#047857;';
     } else if (tone === 'warn') {
-      ui.revStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(245,158,11,0.15);border:1px solid rgba(251,191,36,0.35);color:#fcd34d;';
+      ui.revStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:#fffbeb;border:1px solid #f59e0b;color:#b45309;';
     } else if (tone === 'error') {
-      ui.revStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:rgba(244,63,94,0.15);border:1px solid rgba(251,113,133,0.35);color:#fda4af;';
+      ui.revStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:#fff1f2;border:1px solid #fb7185;color:#be123c;';
     } else {
-      ui.revStatus.style.cssText = 'font-size:11.5px;font-weight:400;line-height:1.4;padding:0;border:none;background:transparent;color:#cbd5e1;';
+      ui.revStatus.style.cssText = 'font-size:11.5px;font-weight:400;line-height:1.4;padding:0;border:none;background:transparent;color:#334155;';
     }
   }
 
@@ -7446,7 +7454,7 @@ renderList();
     ui.revStop.style.opacity = activeHere ? '1' : '0.45';
   }
 
-  function addReviewLog(icon, text, color = '#cbd5e1') {
+  function addReviewLog(icon, text, color = '#334155') {
     if (ui.revLog.children.length === 1 && ui.revLog.firstElementChild.style.textAlign === 'center') ui.revLog.innerHTML = '';
     const row = document.createElement('div');
     row.style.cssText = `display:flex;gap:6px;align-items:flex-start;line-height:1.35;color:${color};word-break:break-word;`;
@@ -7966,6 +7974,13 @@ renderList();
               const pageTargets = getArticleRows()
                 .map((tr) => parseArticleRowMetadata(tr))
                 .filter((m) => m.title || m.articleId);
+              folder.articleTotal = pageNum === 1 ? pageTargets.length : (folder.articleTotal || 0) + pageTargets.length;
+              if (!folder.treeArticles) folder.treeArticles = [];
+              for (const pt of pageTargets) {
+                const k = pt.articleId || pt.title;
+                if (!folder.treeArticles.some((x) => x.key === k)) folder.treeArticles.push({ key: k, title: pt.title || pt.articleId, status: 'pending' });
+              }
+              renderLiveTree(false);
 
               for (let rIdx = 0; rIdx < pageTargets.length; rIdx++) {
                 if (state.stopRequested) break;
@@ -8028,18 +8043,18 @@ renderList();
                   reviewState.counts.reviewed++;
                   if (rev.findings.length === 0) {
                     reviewState.counts.clean++;
-                    addReviewLog('✅', `${rowMeta.articleId || ''} ${rowMeta.title} — 0 issues`, '#6ee7b7');
+                    addReviewLog('✅', `${rowMeta.articleId || ''} ${rowMeta.title} — 0 issues`, '#047857');
                   } else {
                     reviewState.counts.comments += rev.findings.length;
                     reviewState.counts.linkIssues += linkCount;
                     const tag = linkCount > 0 ? `${rev.findings.length} comment(s), ${linkCount} link issue(s)` : `${rev.findings.length} comment(s)`;
-                    addReviewLog(linkCount > 0 ? '🔗' : '⚠️', `${rowMeta.articleId || ''} ${rowMeta.title} — ${tag}`, linkCount > 0 ? '#fda4af' : '#fcd34d');
+                    addReviewLog(linkCount > 0 ? '🔗' : '⚠️', `${rowMeta.articleId || ''} ${rowMeta.title} — ${tag}`, linkCount > 0 ? '#be123c' : '#b45309');
                   }
                   updateReviewStatsUI();
                   setTreeArticleStatus(folder, rowMeta.articleId || rowMeta.title, rowMeta.title, 'done');
                 } catch (err) {
                   setTreeArticleStatus(folder, rowMeta.articleId || rowMeta.title, rowMeta.title, 'error');
-                  addReviewLog('❌', `${rowMeta.title}: ${err.message || err}`, '#fda4af');
+                  addReviewLog('❌', `${rowMeta.title}: ${err.message || err}`, '#be123c');
                 }
               }
 
@@ -8056,7 +8071,7 @@ renderList();
           renderLiveTree(true);
         } catch (err) {
           folder.status = 'error';
-          addReviewLog('❌', `Folder "${folder.name}": ${err.message || err}`, '#fda4af');
+          addReviewLog('❌', `Folder "${folder.name}": ${err.message || err}`, '#be123c');
         }
       }
 
@@ -8086,7 +8101,7 @@ renderList();
     }
   }
 
-  ui.tabReview.addEventListener('click', () => switchTab('review'));
+
   ui.revStart.addEventListener('click', () => runReview(reviewState.stoppedMidRun));
   ui.revReset.addEventListener('click', () => {
     reviewState.stoppedMidRun = false;
