@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.3.2';
+  const VERSION = '7.3.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -963,6 +963,36 @@
     const clickPerfTime = performance.now();
 
     let liveTr = findLiveFolderRow(folderObj);
+    if (!liveTr && folderObj && folderObj.path) {
+      // Auto-recover: expand ancestor chain, and if still missing, refresh + collapse/re-expand parent so newly created child rows render
+      if (typeof ensureAncestorChainExpanded === 'function') {
+        await ensureAncestorChainExpanded(folderObj.path);
+        liveTr = await waitFor(() => findLiveFolderRow(folderObj), 3000, 100);
+      }
+      if (!liveTr && folderObj.path.includes(' > ')) {
+        const refreshBtn = document.querySelector('[data-testid*="refresh-folder" i], [title="Refresh"], button[aria-label="Refresh"]');
+        if (refreshBtn && typeof isElVisible === 'function' && isElVisible(refreshBtn) && !panel.contains(refreshBtn)) {
+          refreshBtn.click();
+          await sleep(800);
+        }
+        const parts = folderObj.path.split(' > ');
+        parts.pop(); // immediate parent path
+        const parentPath = parts.join(' > ');
+        const parentName = parts[parts.length - 1];
+        const parentRow = findLiveFolderRow({ name: parentName, path: parentPath, level: -1, folderId: '' });
+        if (parentRow) {
+          const pInfo = getFolderInfo(parentRow);
+          if (pInfo.expandBtn && pInfo.expandState === 'Collapse') {
+            pInfo.expandBtn.click();
+            await sleep(450);
+          }
+        }
+        if (typeof ensureAncestorChainExpanded === 'function') {
+          await ensureAncestorChainExpanded(parentPath);
+        }
+        liveTr = await waitFor(() => findLiveFolderRow(folderObj), 6000, 120);
+      }
+    }
     if (!liveTr) {
       throw new Error(`Could not locate folder row in DOM: ${folderObj.path}`);
     }
