@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.3.5';
+  const VERSION = '7.3.6';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -7288,13 +7288,37 @@ renderList();
                   throw new Error(`Done button stayed disabled in New Article modal for "${title}" (${modalRes.diag || ''})`);
                 }
               }
-              // Wait for new article editor to mount
+              // Wait for new article editor to mount — or catch eGain's "Conflicts: Article with same name already exists" dialog!
+              let conflictDuplicate = false;
               await waitFor(() => {
+                const conflictDlg = Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i]')).find((m) => {
+                  if (!isElVisible(m) || panel.contains(m)) return false;
+                  return /Article with same name already exists|Conflicts/i.test(m.textContent || '') && Boolean(findVisibleButton('OK', m));
+                });
+                if (conflictDlg) {
+                  conflictDuplicate = true;
+                  const okBtn = findVisibleButton('OK', conflictDlg);
+                  if (okBtn) okBtn.click();
+                  return true;
+                }
                 const curId = parseArticleIdFromUrl();
                 const hasEditor = Boolean(document.querySelector('iframe.cke_wysiwyg_frame, textarea.cke_source'));
                 const hasSave = Boolean(findSaveButton() || findVisibleButton('Check-In') || findVisibleButton('Publish'));
                 return (curId !== prevUrlId || hasSave) && hasEditor;
               }, 12000, 100);
+              if (conflictDuplicate) {
+                await sleep(300);
+                const newArtCancel = Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content')).find((m) => isElVisible(m) && !panel.contains(m) && findVisibleButton('Cancel', m));
+                if (newArtCancel) {
+                  const cBtn = findVisibleButton('Cancel', newArtCancel);
+                  if (cBtn) { cBtn.click(); await sleep(300); }
+                }
+                c.skipped++;
+                if (treeEntry) { treeEntry.articleCount++; setTreeArticleStatus(treeEntry, itemKey, title, 'skipped'); }
+                importState.doneKeys.add(itemKey);
+                addImportLog('⏭️', `Skipped (already exists): ${title}`, '#6b7280');
+                return;
+              }
               await sleep(350);
             }
 
