@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.3.6';
+  const VERSION = '7.3.7';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -7311,7 +7311,14 @@ renderList();
                 const newArtCancel = Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content')).find((m) => isElVisible(m) && !panel.contains(m) && findVisibleButton('Cancel', m));
                 if (newArtCancel) {
                   const cBtn = findVisibleButton('Cancel', newArtCancel);
-                  if (cBtn) { cBtn.click(); await sleep(300); }
+                  if (cBtn) {
+                    cBtn.click();
+                    const confirmYes = await waitFor(() => {
+                      const dlg = Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i]')).find((m) => isElVisible(m) && !panel.contains(m) && /Are you sure you want to cancel/i.test(m.textContent || '') && findVisibleButton('Yes', m));
+                      return dlg ? findVisibleButton('Yes', dlg) : null;
+                    }, 1800, 80);
+                    if (confirmYes) { confirmYes.click(); await sleep(300); }
+                  }
                 }
                 c.skipped++;
                 if (treeEntry) { treeEntry.articleCount++; setTreeArticleStatus(treeEntry, itemKey, title, 'skipped'); }
