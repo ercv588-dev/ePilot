@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.3.9';
+  const VERSION = '7.4.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1134,7 +1134,7 @@
   function parseArticleRowMetadata(tr) {
     const nameEl = tr.querySelector('.article-name, [data-testid^="label-articles-article-name-"]');
     const altIdEl = tr.querySelector('[data-testid^="label-articles-alternate-id-"]');
-    const checkedOutEl = tr.querySelector('span[data-testid^="label-articles-article-checked-out-by-"]');
+    const checkedOutEl = tr.querySelector('[data-testid^="label-articles-article-checked-out-by-"], [title*="Checked out" i], [aria-label*="Checked out" i]');
     const availEl = tr.querySelector('span[data-testid^="label-articles-article-available-"]');
     const modByEl = tr.querySelector('[data-testid^="label-articles-article-last-modified-by-"]');
     const modDateEl = tr.querySelector('span.list-time-cell, [data-testid^="label-articles-last-modified-date-"]');
@@ -4341,6 +4341,29 @@ renderList();
     return 'done';
   }
 
+  function isApiArticleCheckedOut(a, v0) {
+    if (!a && !v0) return false;
+    const st = cleanText((v0 && v0.articleState) || (a && a.articleState) || '').toLowerCase();
+    const stateInfo = (v0 && v0.articleStateInfo) || (a && a.articleStateInfo);
+    let stateInfoLocked = false;
+    if (stateInfo) {
+      if (typeof stateInfo === 'string') {
+        stateInfoLocked = /checked\s*out|checked_out|locked|transient/i.test(stateInfo);
+      } else if (typeof stateInfo === 'object') {
+        stateInfoLocked = Boolean(
+          stateInfo.checkedOutBy || stateInfo.lockedBy || stateInfo.isCheckedOut || stateInfo.checkedOut || stateInfo.isLocked || stateInfo.locked ||
+          /checked\s*out|checked_out|locked|transient/i.test(JSON.stringify(stateInfo))
+        );
+      }
+    }
+    return Boolean(
+      (a && (a.checkedOutBy || a.lockedBy || a.lock || a.isCheckedOut || a.checkedOut || a.isLocked || a.locked)) ||
+      (v0 && (v0.checkedOutBy || v0.lockedBy || v0.lock || v0.isCheckedOut || v0.checkedOut || v0.isLocked || v0.locked)) ||
+      stateInfoLocked ||
+      /checked\s*out|transient/i.test(st)
+    );
+  }
+
   function getOpenArticleHeaderLabels() {
     const stageRoot = document.querySelector('[data-testid="button-article-stage"]');
     const stageEl = document.querySelector('[data-testid="button-article-stage"] #article-workflow-stage .article_stage');
@@ -4465,23 +4488,54 @@ renderList();
               return { key: altId || title, title, status: 'pending' };
             });
             let needsUiCount = 0;
+            const verifyCandidates = [];
             for (const a of apiArts) {
               const v0 = a.versions && Array.isArray(a.versions.version) ? a.versions.version[0] : {};
               const altId = extractAltIdFromApiArticle(a);
+              const numericId = a.id ? String(a.id) : '';
               const title = cleanText((v0 && v0.name) || a.name || altId || 'Untitled');
               const artKey = altId || `${folder.folderId}::${title}`;
-              const st = cleanText((v0 && v0.articleState) || '').toLowerCase();
-              const isDraftApi = st === 'draft' && !a.lock;
-              const isPubApi = st === 'published' || (Boolean(a.publishedVersionIsAvailable) && st !== 'transient' && st !== 'draft');
               if (actionState.doneKeys.has(artKey)) continue;
-              if ((activeMode === 'checkin' && isDraftApi) || (activeMode === 'publish' && isPubApi)) {
-                c.skipped++;
-                actionState.doneKeys.add(artKey);
-                setTreeArticleStatus(folder, altId || title, title, 'skipped');
-                addActionLog('⏭️', `Skipped (${st.toUpperCase() || 'API'}): ${altId ? altId + ' — ' : ''}${title}`, '#6b7280');
+              const st = cleanText((v0 && v0.articleState) || '').toLowerCase();
+              const isCheckedOutApi = isApiArticleCheckedOut(a, v0);
+              const isDraftCandidate = !isCheckedOutApi && st === 'draft';
+              const isPubCandidate = !isCheckedOutApi && (st === 'published' || (Boolean(a.publishedVersionIsAvailable) && st !== 'transient' && st !== 'draft'));
+              if ((activeMode === 'checkin' && isDraftCandidate) || (activeMode === 'publish' && isPubCandidate)) {
+                verifyCandidates.push({ a, v0, altId, numericId, title, artKey, st });
               } else {
                 needsUiCount++;
               }
+            }
+            // Authoritatively verify checkout/lock status via /latest?$attribute=all in fast parallel batches before skipping
+            for (let bi = 0; bi < verifyCandidates.length; bi += 5) {
+              const batch = verifyCandidates.slice(bi, bi + 5);
+              await Promise.all(batch.map(async (item) => {
+                try {
+                  const detail = await egainApiGet(
+                    `/system/ws/v20/internal/kb/article/${encodeURIComponent(item.numericId || item.altId)}/latest?$attribute=all&$lang=en-us&expandMacros=no`
+                  );
+                  const dArt = Array.isArray(detail.article) ? detail.article[0] : (detail.article || {});
+                  const dVer = dArt && dArt.versions && Array.isArray(dArt.versions.version) ? dArt.versions.version[0] : {};
+                  const dState = cleanText((dVer && dVer.articleState) || item.st || '').toLowerCase();
+                  const dCheckedOut = isApiArticleCheckedOut(dArt, dVer);
+                  const safeToSkip =
+                    !dCheckedOut && (
+                      (activeMode === 'checkin' && dState === 'draft') ||
+                      (activeMode === 'publish' && (dState === 'published' || (Boolean(dArt.publishedVersionIsAvailable) && dState !== 'transient' && dState !== 'draft')))
+                    );
+                  if (safeToSkip) {
+                    c.skipped++;
+                    actionState.doneKeys.add(item.artKey);
+                    setTreeArticleStatus(folder, item.altId || item.title, item.title, 'skipped');
+                    addActionLog('⏭️', `Skipped (${dState.toUpperCase() || 'API'}): ${item.altId ? item.altId + ' — ' : ''}${item.title}`, '#6b7280');
+                  } else {
+                    needsUiCount++;
+                  }
+                } catch (_) {
+                  // If detail verification fails, never blindly skip — let UI inspect it
+                  needsUiCount++;
+                }
+              }));
             }
             updateActionStatsUI();
             if (needsUiCount === 0) {
@@ -4589,11 +4643,19 @@ renderList();
             ui.actStatus.textContent = `${modeLabel}: ${rowMeta.title} (${rIdx + 1}/${pageTargets.length})`;
             try {
               await openArticleForAction(rowMeta);
+              await waitFor(
+                () => Boolean(findVisibleButton('Check-In') || findVisibleButton('Publish') || findVisibleButton('Edit')),
+                2500,
+                80
+              );
               const hdr = getOpenArticleHeaderLabels();
+              const hasCheckInBtn = Boolean(findVisibleButton('Check-In'));
+              const hasPublishBtn = Boolean(findVisibleButton('Publish'));
+              const isLockedArticle = Boolean(rowMeta.isCheckedOut || hasCheckInBtn);
               let didAny = false;
 
               if (activeMode === 'checkin') {
-                if (hdr.isDraft) {
+                if (hdr.isDraft && !isLockedArticle) {
                   c.skipped++;
                   didAny = true;
                   setTreeArticleStatus(folder, treeK, rowMeta.title, 'skipped');
@@ -4604,7 +4666,7 @@ renderList();
                   if (res === 'done') { c.checkedIn++; folder.articleCount++; didAny = true; setTreeArticleStatus(folder, treeK, rowMeta.title, 'done'); addActionLog('✅', `Checked In: ${label}`, '#0369a1'); }
                 }
               } else {
-                if (hdr.isPublishedOrLive) {
+                if (hdr.isPublishedOrLive && !isLockedArticle && !hasPublishBtn) {
                   c.skipped++;
                   didAny = true;
                   setTreeArticleStatus(folder, treeK, rowMeta.title, 'skipped');
