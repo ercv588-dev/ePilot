@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.3.4';
+  const VERSION = '7.3.5';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6506,7 +6506,7 @@ renderList();
     const results = [];
     const seen = new Set();
     const knownNames = ['Certification', 'Region', 'Content Type', 'Document Access', 'A', 'kVA', 'kW', 'V', 'JS Theme', 'Notification'];
-    const skipPlaceholders = new Set(['', 'name', 'select an option', 'select', 'none selected', '+']);
+    const skipPlaceholders = new Set(['', 'name', 'select an option', 'select', 'none selected', '+', 'add', 'remove', 'delete', 'clear']);
 
     // Find every attribute row inside the Custom Attributes modal
     const allLeafLabels = Array.from(modal.querySelectorAll('label, span, div, td, th')).filter((el) => {
@@ -7387,7 +7387,10 @@ renderList();
 
             if (postMode === 'checkin') {
               let res = await performCheckIn();
-              if (res === 'skipped') { await sleep(800); res = await performCheckIn(); }
+              for (let rTry = 0; res !== 'done' && rTry < 2; rTry++) {
+                await sleep(1100 + rTry * 800);
+                res = await performCheckIn();
+              }
               if (res === 'done') {
                 await verifyAfterAction('Checked In', '#0369a1', performCheckIn);
               } else {
@@ -7397,7 +7400,10 @@ renderList();
               }
             } else if (postMode === 'publish') {
               let res = await performPublish();
-              if (res === 'skipped') { await sleep(800); res = await performPublish(); }
+              for (let rTry = 0; res !== 'done' && rTry < 2; rTry++) {
+                await sleep(1100 + rTry * 800);
+                res = await performPublish();
+              }
               if (res === 'done') {
                 await verifyAfterAction('Published', '#047857', performPublish);
               } else {
@@ -7421,10 +7427,16 @@ renderList();
           }
         }
 
-        if (treeEntry && treeEntry.articleCount >= treeEntry.articleTotal) {
-          treeEntry.status = 'done';
-          treeEntry.currentArticle = '';
-          state.stats.foldersDone = treeEntries.filter((t) => t.status === 'done').length;
+        if (treeEntry) {
+          const allSettled = treeEntry.treeArticles && treeEntry.treeArticles.length > 0
+            ? treeEntry.treeArticles.every((a) => a.status === 'done' || a.status === 'skipped' || a.status === 'error')
+            : treeEntry.articleCount >= treeEntry.articleTotal;
+          if (allSettled) {
+            const hasErr = treeEntry.treeArticles && treeEntry.treeArticles.some((a) => a.status === 'error');
+            treeEntry.status = hasErr ? 'error' : 'done';
+            treeEntry.currentArticle = '';
+            state.stats.foldersDone = treeEntries.filter((t) => t.status === 'done' || t.status === 'error').length;
+          }
         }
         updateImportStatsUI();
         renderLiveTree(false);
