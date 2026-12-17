@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.3.3';
+  const VERSION = '7.3.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -964,16 +964,20 @@
 
     let liveTr = findLiveFolderRow(folderObj);
     if (!liveTr && folderObj && folderObj.path) {
-      // Auto-recover: expand ancestor chain, and if still missing, refresh + collapse/re-expand parent so newly created child rows render
+      // Auto-recover: expand ancestor chain, and if still missing, click Folders Refresh + collapse/re-expand parent
       if (typeof ensureAncestorChainExpanded === 'function') {
         await ensureAncestorChainExpanded(folderObj.path);
         liveTr = await waitFor(() => findLiveFolderRow(folderObj), 3000, 100);
       }
       if (!liveTr && folderObj.path.includes(' > ')) {
-        const refreshBtn = document.querySelector('[data-testid*="refresh-folder" i], [title="Refresh"], button[aria-label="Refresh"]');
-        if (refreshBtn && typeof isElVisible === 'function' && isElVisible(refreshBtn) && !panel.contains(refreshBtn)) {
-          refreshBtn.click();
-          await sleep(800);
+        const leftRefresh = Array.from(document.querySelectorAll('[data-testid*="refresh" i], [title*="Refresh" i], [aria-label*="Refresh" i]')).find((el) => {
+          if (panel.contains(el) || typeof isElVisible !== 'function' || !isElVisible(el)) return false;
+          const r = el.getBoundingClientRect();
+          return r.left < 520;
+        });
+        if (leftRefresh) {
+          leftRefresh.click();
+          await sleep(1000);
         }
         const parts = folderObj.path.split(' > ');
         parts.pop(); // immediate parent path
@@ -984,7 +988,7 @@
           const pInfo = getFolderInfo(parentRow);
           if (pInfo.expandBtn && pInfo.expandState === 'Collapse') {
             pInfo.expandBtn.click();
-            await sleep(450);
+            await sleep(500);
           }
         }
         if (typeof ensureAncestorChainExpanded === 'function') {
@@ -992,6 +996,18 @@
         }
         liveTr = await waitFor(() => findLiveFolderRow(folderObj), 6000, 120);
       }
+    }
+    if (!liveTr && folderObj && folderObj.folderId && /\/folder\/\d+/i.test(window.location.pathname)) {
+      // Direct SPA route fallback when folderId is already known from creation
+      const nextPath = window.location.pathname.replace(/\/folder\/\d+/i, `/folder/${folderObj.folderId}`);
+      if (nextPath !== window.location.pathname) {
+        window.history.pushState({}, '', nextPath + window.location.search);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        await waitFor(() => parseFolderIdFromUrl() === folderObj.folderId, 5000, 100);
+        await waitForApiSettle(clickPerfTime, [], 350, 3500);
+        await sleep(300);
+      }
+      return;
     }
     if (!liveTr) {
       throw new Error(`Could not locate folder row in DOM: ${folderObj.path}`);
