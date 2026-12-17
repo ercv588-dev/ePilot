@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.3.7';
+  const VERSION = '7.3.8';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -7172,10 +7172,31 @@ renderList();
           // Check if an article with the same title already exists in this folder
           const existingTr = getArticleRows().find((tr) => cleanText(parseArticleRowMetadata(tr).title).toLowerCase() === cleanText(title).toLowerCase());
           if (existingTr && skipExisting) {
-            c.skipped++;
-            importState.doneKeys.add(itemKey);
-            if (treeEntry) { treeEntry.articleCount++; setTreeArticleStatus(treeEntry, itemKey, title, 'skipped'); }
-            addImportLog('⏭️', `Skipped (already exists): ${title}`, '#6b7280');
+            const exMeta = parseArticleRowMetadata(existingTr);
+            if (exMeta.isCheckedOut && (postMode === 'checkin' || postMode === 'publish')) {
+              await openArticleForAction(exMeta);
+              const fn = postMode === 'publish' ? performPublish : performCheckIn;
+              let res = await fn();
+              for (let rTry = 0; res !== 'done' && rTry < 2; rTry++) {
+                await sleep(1000 + rTry * 700);
+                res = await fn();
+              }
+              if (res === 'done') {
+                c.skipped++;
+                importState.doneKeys.add(itemKey);
+                if (treeEntry) { treeEntry.articleCount++; setTreeArticleStatus(treeEntry, itemKey, title, 'done'); }
+                addImportLog(postMode === 'publish' ? '🚀' : '📥', `${postMode === 'publish' ? 'Published' : 'Checked In'} existing locked draft: ${title}`, '#0369a1');
+              } else {
+                c.errors++;
+                if (treeEntry) setTreeArticleStatus(treeEntry, itemKey, title, 'error');
+                addImportLog('⚠️', `Existing article still locked (${postMode} failed): ${title}`, '#b91c1c');
+              }
+            } else {
+              c.skipped++;
+              importState.doneKeys.add(itemKey);
+              if (treeEntry) { treeEntry.articleCount++; setTreeArticleStatus(treeEntry, itemKey, title, 'skipped'); }
+              addImportLog('⏭️', `Skipped (already exists): ${title}`, '#6b7280');
+            }
           } else {
             if (existingTr) {
               const rowMeta = parseArticleRowMetadata(existingTr);
