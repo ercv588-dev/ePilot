@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.3.8';
+  const VERSION = '7.3.9';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1616,7 +1616,7 @@
     state.paused = false;
     state.stopRequested = false;
     activeRunTab = 'overview';
-    activeRunStartedAt = canResume && state.startedAt ? state.startedAt : Date.now();
+    startRunTimer('overview', canResume);
     renderTabRunIndicators();
 
     if (!canResume) {
@@ -1947,7 +1947,7 @@
           renderLiveTree(false);
         }
 
-        const elapsed = formatDuration(Date.now() - state.startedAt);
+        const elapsed = formatDuration(getRunElapsedMs('overview'));
         const acc = computeScanAccuracy();
         const missedPending = state.folders.reduce((sum, f) => sum + (f.treeArticles ? f.treeArticles.filter((a) => a.status === 'pending').length : 0), 0);
         if (state.stopRequested && state.resumeIndex < state.folders.length) {
@@ -2321,7 +2321,7 @@
         renderLiveTree(false);
       }
 
-      const elapsed = formatDuration(Date.now() - state.startedAt);
+      const elapsed = formatDuration(getRunElapsedMs('overview'));
       const acc = computeScanAccuracy();
       const missedPending = state.folders.reduce((sum, f) => sum + (f.treeArticles ? f.treeArticles.filter((a) => a.status === 'pending').length : 0), 0);
       if (state.stopRequested && state.resumeIndex < state.folders.length) {
@@ -2336,6 +2336,7 @@
     } catch (err) {
       setStatus(`Error: ${err.message || err}`, true);
     } finally {
+      pauseRunTimer('overview');
       state.running = false;
       state.paused = false;
       activeRunTab = '';
@@ -3854,8 +3855,40 @@ renderList();
   let currentTab = 'import';
   let lastToolTab = 'import';
   let activeRunTab = '';
-  let activeRunStartedAt = 0;
+  let activeRunSegmentStart = 0;
+  const tabElapsedMs = { import: 0, media: 0, actions: 0, upload: 0, overview: 0 };
   const tabProgress = { import: 0, media: 0, actions: 0, upload: 0, overview: 0 };
+
+  function startRunTimer(tab, resume = false) {
+    if (!resume) tabElapsedMs[tab] = 0;
+    activeRunSegmentStart = Date.now();
+    updateHeaderProgress();
+  }
+
+  function pauseRunTimer(tab) {
+    if (activeRunSegmentStart && tab) {
+      tabElapsedMs[tab] = (tabElapsedMs[tab] || 0) + Math.max(0, Date.now() - activeRunSegmentStart);
+    }
+    activeRunSegmentStart = 0;
+  }
+
+  function getRunElapsedMs(tab) {
+    const base = (tab && tabElapsedMs[tab]) || 0;
+    const live = (tab && activeRunTab === tab && activeRunSegmentStart) ? Math.max(0, Date.now() - activeRunSegmentStart) : 0;
+    return base + live;
+  }
+
+  function setRunPaused(paused) {
+    const next = !!paused;
+    if (next === state.paused) return;
+    state.paused = next;
+    if (state.paused) {
+      pauseRunTimer(activeRunTab);
+    } else if (state.running && activeRunTab && !activeRunSegmentStart) {
+      activeRunSegmentStart = Date.now();
+    }
+    updateHeaderProgress();
+  }
 
   function setTabProgress(tab, pct) {
     const clamped = Math.max(0, Math.min(100, Math.round(pct || 0)));
@@ -3949,18 +3982,32 @@ renderList();
   }
 
   function updateHeaderProgress() {
+    if (ui.liveDot) {
+      if (state.running && state.paused) {
+        ui.liveDot.style.background = '#fbbf24';
+        ui.liveDot.style.boxShadow = '0 0 8px #fbbf24';
+        ui.liveDot.style.animation = 'none';
+        ui.liveDot.title = 'Paused';
+      } else {
+        ui.liveDot.style.background = '#4ade80';
+        ui.liveDot.style.boxShadow = '0 0 8px #4ade80';
+        ui.liveDot.style.animation = '';
+        ui.liveDot.title = 'Running';
+      }
+    }
     if (!ui.elapsed) return;
     if (!state.running) {
       ui.elapsed.style.display = 'none';
       return;
     }
-    const sec = Math.max(0, Math.floor((Date.now() - (activeRunStartedAt || Date.now())) / 1000));
+    const sec = Math.max(0, Math.floor(getRunElapsedMs(activeRunTab) / 1000));
     const mm = String(Math.floor(sec / 60)).padStart(2, '0');
     const ss = String(sec % 60).padStart(2, '0');
     const minimized = ui.body.style.display === 'none';
     const foldTxt = state.stats.foldersTotal > 0 ? `${state.stats.foldersDone}/${state.stats.foldersTotal} · ` : '';
+    const pausePrefix = state.paused ? '⏸ ' : '';
     ui.elapsed.style.display = 'inline';
-    ui.elapsed.textContent = minimized ? `${foldTxt}${mm}:${ss}` : `${mm}:${ss}`;
+    ui.elapsed.textContent = minimized ? `${pausePrefix}${foldTxt}${mm}:${ss}` : `${pausePrefix}${mm}:${ss}`;
   }
 
   function switchTab(name) {
@@ -4364,9 +4411,8 @@ renderList();
     state.paused = false;
     state.stopRequested = false;
     activeRunTab = 'actions';
-    activeRunStartedAt = canResume && actionState.startedAt ? actionState.startedAt : Date.now();
+    startRunTimer('actions', canResume);
     renderTabRunIndicators();
-    updateHeaderProgress();
     updateButtons();
     updateActionButtons();
 
@@ -4613,7 +4659,7 @@ renderList();
         renderLiveTree(false);
       }
 
-      const elapsed = formatDuration(Date.now() - (actionState.startedAt || Date.now()));
+      const elapsed = formatDuration(getRunElapsedMs('actions'));
       if (state.stopRequested && actionState.resumeIndex < actionState.folders.length) {
         actionState.stoppedMidRun = true;
         setActionStatus(`⏸ Stopped at folder ${actionState.resumeIndex}/${actionState.folders.length} · Published: ${c.published} · Checked-In: ${c.checkedIn} · Skipped: ${c.skipped} · Errors: ${c.errors}`, 'warn');
@@ -4629,6 +4675,7 @@ renderList();
     } catch (err) {
       setActionStatus(`⚠️ Error: ${err.message || err}`, 'error');
     } finally {
+      pauseRunTimer('actions');
       state.running = false;
       state.paused = false;
       activeRunTab = '';
@@ -5093,9 +5140,8 @@ renderList();
     state.paused = false;
     state.stopRequested = false;
     activeRunTab = 'upload';
-    activeRunStartedAt = canResume && uploadState.startedAt ? uploadState.startedAt : Date.now();
+    startRunTimer('upload', canResume);
     renderTabRunIndicators();
-    updateHeaderProgress();
     updateButtons();
     updateActionButtons();
     updateUploadButtons();
@@ -5438,7 +5484,7 @@ renderList();
         }
       }
 
-      const elapsed = formatDuration(Date.now() - (uploadState.startedAt || Date.now()));
+      const elapsed = formatDuration(getRunElapsedMs('upload'));
       if (state.stopRequested && uploadState.resumeIndex < uploadState.folders.length) {
         uploadState.stoppedMidRun = true;
         setUploadStatus(
@@ -5459,6 +5505,7 @@ renderList();
     } catch (err) {
       setUploadStatus(`⚠️ Error: ${err.message || err}`, 'error');
     } finally {
+      pauseRunTimer('upload');
       state.running = false;
       state.paused = false;
       activeRunTab = '';
@@ -5762,13 +5809,13 @@ renderList();
     setStatus('Progress cleared. Select any folder in eGain and click Start Scan.');
   });
   ui.btnPause.addEventListener('click', () => {
-    state.paused = !state.paused;
+    setRunPaused(!state.paused);
     updateButtons();
     setStatus(state.paused ? 'Paused. Click Resume to continue.' : 'Resuming scan...');
   });
   ui.btnStop.addEventListener('click', () => {
     state.stopRequested = true;
-    state.paused = false;
+    setRunPaused(false);
     setStatus('Stopping after current step...');
   });
   ui.btnRefresh.addEventListener('click', async () => {
@@ -5939,13 +5986,13 @@ renderList();
     updateUploadButtons();
   });
   ui.upPause.addEventListener('click', () => {
-    state.paused = !state.paused;
+    setRunPaused(!state.paused);
     updateUploadButtons();
     setUploadStatus(state.paused ? 'Paused. Click Resume to continue.' : 'Resuming update...', 'info');
   });
   ui.upStop.addEventListener('click', () => {
     state.stopRequested = true;
-    state.paused = false;
+    setRunPaused(false);
     setUploadStatus('Stopping after current article...', 'info');
   });
   if (ui.actTestMode) ui.actTestMode.addEventListener('change', updateActionButtons);
@@ -5967,13 +6014,13 @@ renderList();
     updateActionButtons();
   });
   ui.actPause.addEventListener('click', () => {
-    state.paused = !state.paused;
+    setRunPaused(!state.paused);
     updateActionButtons();
     ui.actStatus.textContent = state.paused ? 'Paused. Click Resume to continue.' : 'Resuming...';
   });
   ui.actStop.addEventListener('click', () => {
     state.stopRequested = true;
-    state.paused = false;
+    setRunPaused(false);
     ui.actStatus.textContent = 'Stopping after current article...';
   });
 
@@ -7041,9 +7088,8 @@ renderList();
     state.paused = false;
     state.stopRequested = false;
     activeRunTab = 'import';
-    activeRunStartedAt = canResume && importState.startedAt ? importState.startedAt : Date.now();
+    startRunTimer('import', canResume);
     renderTabRunIndicators();
-    updateHeaderProgress();
     updateButtons();
     updateActionButtons();
     updateUploadButtons();
@@ -7584,7 +7630,7 @@ renderList();
         setTabProgress('import', Math.min(99, 35 + Math.round(((i + 1) / Math.max(1, importState.items.length)) * 64)));
       }
 
-      const elapsed = formatDuration(Date.now() - (importState.startedAt || Date.now()));
+      const elapsed = formatDuration(getRunElapsedMs('import'));
       if (state.stopRequested && importState.resumeIndex < importState.items.length) {
         importState.stoppedMidRun = true;
         setImportStatus(
@@ -7603,6 +7649,7 @@ renderList();
     } catch (err) {
       setImportStatus(`⚠️ Error: ${err.message || err}`, 'error');
     } finally {
+      pauseRunTimer('import');
       state.running = false;
       state.paused = false;
       activeRunTab = '';
@@ -7862,13 +7909,13 @@ renderList();
     updateImportButtons();
   });
   ui.impPause.addEventListener('click', () => {
-    state.paused = !state.paused;
+    setRunPaused(!state.paused);
     updateImportButtons();
     setImportStatus(state.paused ? 'Paused. Click Resume to continue.' : 'Resuming import...', 'info');
   });
   ui.impStop.addEventListener('click', () => {
     state.stopRequested = true;
-    state.paused = false;
+    setRunPaused(false);
     if (importState.continueResolver) importState.continueResolver();
     setImportStatus('Stopping after current file...', 'info');
   });
@@ -8345,9 +8392,8 @@ renderList();
     state.paused = false;
     state.stopRequested = false;
     activeRunTab = 'media';
-    activeRunStartedAt = canResume && mediaState.startedAt ? mediaState.startedAt : Date.now();
+    startRunTimer('media', canResume);
     renderTabRunIndicators();
-    updateHeaderProgress();
     updateButtons();
     updateActionButtons();
     updateUploadButtons();
@@ -8627,7 +8673,7 @@ renderList();
         renderLiveTree(false);
       }
 
-      const elapsed = formatDuration(Date.now() - (mediaState.startedAt || Date.now()));
+      const elapsed = formatDuration(getRunElapsedMs('media'));
       if (state.stopRequested && mediaState.resumeIndex < mediaState.folders.length) {
         mediaState.stoppedMidRun = true;
         setMediaStatus(`⏸ Stopped at folder ${mediaState.resumeIndex}/${mediaState.folders.length} · Updated: ${c.updated} · Linked: ${c.linked} · Missing: ${c.missing} · Errors: ${c.errors}`, 'warn');
@@ -8643,6 +8689,7 @@ renderList();
     } catch (err) {
       setMediaStatus(`⚠️ Error: ${err.message || err}`, 'error');
     } finally {
+      pauseRunTimer('media');
       state.running = false;
       state.paused = false;
       activeRunTab = '';
@@ -8727,13 +8774,13 @@ renderList();
     updateMediaButtons();
   });
   ui.medPause.addEventListener('click', () => {
-    state.paused = !state.paused;
+    setRunPaused(!state.paused);
     updateMediaButtons();
     setMediaStatus(state.paused ? 'Paused. Click Resume to continue.' : 'Resuming media linking...', 'info');
   });
   ui.medStop.addEventListener('click', () => {
     state.stopRequested = true;
-    state.paused = false;
+    setRunPaused(false);
     setMediaStatus('Stopping after current article...', 'info');
   });
 
