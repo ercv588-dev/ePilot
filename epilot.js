@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.3.0';
+  const VERSION = '7.3.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6376,15 +6376,17 @@ renderList();
     await ensureAncestorChainExpanded(parentObj && parentObj.path);
 
     let createdHit = await waitFor(() => findDirectChildFolderRow(parentObj, childName), 5000, 100);
-    if (!createdHit) {
-      // Refresh Folders tree once and re-expand ancestor chain if newly created folder hasn't appeared yet
+    for (let retry = 0; !createdHit && retry < 2; retry++) {
+      // Refresh Folders tree and re-expand ancestor chain (handles previously empty parents that just gained a first child)
       const refreshBtn = document.querySelector('[data-testid*="refresh-folder" i], [title="Refresh"], button[aria-label="Refresh"]');
       if (isElVisible(refreshBtn) && !panel.contains(refreshBtn)) {
         refreshBtn.click();
-        await sleep(700);
+        await sleep(900 + retry * 600);
+      } else {
+        await sleep(800);
       }
       await ensureAncestorChainExpanded(parentObj && parentObj.path);
-      createdHit = await waitFor(() => findDirectChildFolderRow(parentObj, childName), 6000, 100);
+      createdHit = await waitFor(() => findDirectChildFolderRow(parentObj, childName), 7000 + retry * 2000, 120);
     }
     if (!createdHit) {
       throw new Error(`New folder "${childName}" did not appear in tree`);
