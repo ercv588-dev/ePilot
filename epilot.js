@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.3.1';
+  const VERSION = '7.3.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6377,18 +6377,41 @@ renderList();
 
     let createdHit = await waitFor(() => findDirectChildFolderRow(parentObj, childName), 5000, 100);
     for (let retry = 0; !createdHit && retry < 2; retry++) {
-      // Refresh Folders tree and re-expand ancestor chain (handles previously empty parents that just gained a first child)
+      // Refresh Folders tree AND collapse/re-expand parent's own parent (forces eGain to re-fetch expand chevron on previously empty folders like eP5!)
       const refreshBtn = document.querySelector('[data-testid*="refresh-folder" i], [title="Refresh"], button[aria-label="Refresh"]');
       if (isElVisible(refreshBtn) && !panel.contains(refreshBtn)) {
         refreshBtn.click();
-        await sleep(900 + retry * 600);
-      } else {
         await sleep(800);
       }
+      if (parentObj && parentObj.path && parentObj.path.includes(' > ')) {
+        const gpParts = parentObj.path.split(' > ');
+        gpParts.pop();
+        const gpPath = gpParts.join(' > ');
+        const gpName = gpParts[gpParts.length - 1];
+        const gpRow = findLiveFolderRow({ name: gpName, path: gpPath, level: -1, folderId: '' });
+        if (gpRow) {
+          const gpInfo = getFolderInfo(gpRow);
+          if (gpInfo.expandBtn && gpInfo.expandState === 'Collapse') {
+            gpInfo.expandBtn.click();
+            await sleep(500);
+          }
+        }
+      }
       await ensureAncestorChainExpanded(parentObj && parentObj.path);
-      createdHit = await waitFor(() => findDirectChildFolderRow(parentObj, childName), 7000 + retry * 2000, 120);
+      createdHit = await waitFor(() => findDirectChildFolderRow(parentObj, childName), 6000 + retry * 2000, 120);
     }
     if (!createdHit) {
+      if (newlyCreatedFolderId) {
+        return {
+          created: true,
+          folderObj: {
+            name: childName,
+            level: (parentObj ? parentObj.level : 0) + 1,
+            path: parentObj && parentObj.path ? `${parentObj.path} > ${childName}` : childName,
+            folderId: newlyCreatedFolderId,
+          },
+        };
+      }
       throw new Error(`New folder "${childName}" did not appear in tree`);
     }
     await sleep(250);
