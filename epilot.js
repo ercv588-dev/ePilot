@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.4.0';
+  const VERSION = '7.4.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6497,14 +6497,23 @@ renderList();
       }) || exactCloseBtns[0];
 
       if (toolbarClose) {
+        // Dismiss any red eGain "Error Occurred" top banner so it never obscures toolbars
+        const errBanner = Array.from(document.querySelectorAll('[role="alert"], .alert, .toast, div')).find((el) => isElVisible(el) && !panel.contains(el) && /Error Occurred/i.test(el.textContent || '') && el.getBoundingClientRect().height < 140);
+        if (errBanner) {
+          const xBtn = Array.from(errBanner.querySelectorAll('button, [role="button"], span, svg')).find((b) => isElVisible(b) && (/^[×x✕]$/i.test(cleanText(b.textContent)) || /close|dismiss/i.test((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || ''))));
+          if (xBtn) { try { xBtn.click(); } catch (_) {} }
+        }
         fireClick(toolbarClose);
-        await waitFor(() => !isOnFolderEditPage(), 5000, 100);
+        await waitFor(() => {
+          if (typeof tryClickModifiedFormYesNow === 'function') tryClickModifiedFormYesNow();
+          return !isOnFolderEditPage();
+        }, 5000, 100);
       }
 
       // Attempt 2: Click the "<" back icon next to "Edit Folder:"
       if (isOnFolderEditPage()) {
         const editHeading = Array.from(document.querySelectorAll('h1, h2, h3, div, span')).find((el) =>
-          isElVisible(el) && !panel.contains(el) && /Edit Folder:/i.test(cleanText(el.textContent)) && cleanText(el.textContent).length < 120
+          isElVisible(el) && !panel.contains(el) && /(?:Edit|Create) Folder/i.test(cleanText(el.textContent)) && cleanText(el.textContent).length < 120
         );
         const backHost = editHeading && editHeading.parentElement ? editHeading.parentElement : document;
         const backBtn = Array.from(backHost.querySelectorAll('button, [role="button"], a, svg, i, span')).find((el) => {
@@ -6515,14 +6524,20 @@ renderList();
         });
         if (backBtn) {
           fireClick(backBtn);
-          await waitFor(() => !isOnFolderEditPage(), 4000, 100);
+          await waitFor(() => {
+            if (typeof tryClickModifiedFormYesNow === 'function') tryClickModifiedFormYesNow();
+            return !isOnFolderEditPage();
+          }, 4000, 100);
         }
       }
 
       // Attempt 3: Try history.go(-2) if #General hash was pushed, then history.back()
       if (isOnFolderEditPage()) {
         window.history.go(window.location.hash ? -2 : -1);
-        await waitFor(() => !isOnFolderEditPage(), 6000, 100);
+        await waitFor(() => {
+          if (typeof tryClickModifiedFormYesNow === 'function') tryClickModifiedFormYesNow();
+          return !isOnFolderEditPage();
+        }, 6000, 100);
       }
       await sleep(400);
     }
