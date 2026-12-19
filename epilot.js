@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.5.5';
+  const VERSION = '7.6.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -499,72 +499,74 @@
           msBar.style.width = `${Math.min(18, Math.round(((i + 1) / Math.max(1, folderPaths.length)) * 18))}%`;
         }
 
-        // Phase 2: Upload all files
-        for (let i = 0; i < msState.items.length; i++) {
+        // Phase 2: Upload all files in parallel batches of 4 (fast direct S3 PUTs, full pause/stop support)
+        const MS_UPLOAD_BATCH = 4;
+        let doneCount = 0;
+        for (let bStart = 0; bStart < msState.items.length; bStart += MS_UPLOAD_BATCH) {
           if (msState.stopReq) break;
           await waitMsPaused();
           if (msState.stopReq) break;
-          const item = msState.items[i];
-          const targetParts = incRoot ? item.relFolderParts : item.relFolderParts.slice(1);
-          const folderKey = targetParts.join('/');
-          const parentFolderAssetId = folderIdCache.get(folderKey) || '';
-          const mimeType = item.file.type || inferFallbackMime(item.fileName);
-
-          msUpStatus.textContent = `Uploading (${i + 1}/${msState.items.length}): ${item.fileName}`;
-          try {
-            const reqBody = {
-              domain: sess.domain,
-              parentFolderAssetId,
-              assets: [{ name: item.fileName, size: item.file.size, mimeType, type: 'file' }],
-            };
-            const reqResp = await fetch(`${sess.serviceHost}/media-server/v1/upload/files?departmentId=${encodeURIComponent(sess.deptId)}`, {
-              method: 'POST',
-              headers: { Authorization: `Bearer ${sess.token}`, 'Content-Type': 'application/json' },
-              body: JSON.stringify(reqBody),
-            });
-            const reqData = await reqResp.json();
-            let assetRes = reqData && Array.isArray(reqData.assets) ? reqData.assets[0] : null;
-            if (!assetRes) throw new Error((reqData && reqData.message) || `Upload URL request failed (${reqResp.status})`);
-
-            if (assetRes.fileExists) {
-              if (skipEx) {
-                cSkip++;
-                syncStats();
-                addMsLog('⏭️', `Skipped (exists): ${folderKey ? folderKey + '/' : ''}${item.fileName}`, '#94a3b8');
-                msBar.style.width = `${18 + Math.round(((i + 1) / msState.items.length) * 82)}%`;
-                continue;
-              }
-              const verResp = await fetch(`${sess.serviceHost}/media-server/v1/upload/files/version?departmentId=${encodeURIComponent(sess.deptId)}`, {
+          const batch = msState.items.slice(bStart, bStart + MS_UPLOAD_BATCH);
+          msUpStatus.textContent = `Uploading (${bStart + 1}–${Math.min(msState.items.length, bStart + batch.length)}/${msState.items.length}): ${batch[0].fileName}`;
+          await Promise.all(batch.map(async (item) => {
+            const targetParts = incRoot ? item.relFolderParts : item.relFolderParts.slice(1);
+            const folderKey = targetParts.join('/');
+            const parentFolderAssetId = folderIdCache.get(folderKey) || '';
+            const mimeType = item.file.type || inferFallbackMime(item.fileName);
+            try {
+              const reqBody = {
+                domain: sess.domain,
+                parentFolderAssetId,
+                assets: [{ name: item.fileName, size: item.file.size, mimeType, type: 'file' }],
+              };
+              const reqResp = await fetch(`${sess.serviceHost}/media-server/v1/upload/files?departmentId=${encodeURIComponent(sess.deptId)}`, {
                 method: 'POST',
                 headers: { Authorization: `Bearer ${sess.token}`, 'Content-Type': 'application/json' },
                 body: JSON.stringify(reqBody),
               });
-              const verData = await verResp.json();
-              assetRes = verData && Array.isArray(verData.assets) ? verData.assets[0] : null;
-              if (!assetRes || !assetRes.uploadURL) throw new Error((assetRes && (assetRes.message || assetRes.errorMessage)) || 'Version upload URL failed');
+              const reqData = await reqResp.json();
+              let assetRes = reqData && Array.isArray(reqData.assets) ? reqData.assets[0] : null;
+              if (!assetRes) throw new Error((reqData && reqData.message) || `Upload URL request failed (${reqResp.status})`);
+
+              if (assetRes.fileExists) {
+                if (skipEx) {
+                  cSkip++;
+                  addMsLog('⏭️', `Skipped (exists): ${folderKey ? folderKey + '/' : ''}${item.fileName}`, '#94a3b8');
+                  return;
+                }
+                const verResp = await fetch(`${sess.serviceHost}/media-server/v1/upload/files/version?departmentId=${encodeURIComponent(sess.deptId)}`, {
+                  method: 'POST',
+                  headers: { Authorization: `Bearer ${sess.token}`, 'Content-Type': 'application/json' },
+                  body: JSON.stringify(reqBody),
+                });
+                const verData = await verResp.json();
+                assetRes = verData && Array.isArray(verData.assets) ? verData.assets[0] : null;
+                if (!assetRes || !assetRes.uploadURL) throw new Error((assetRes && (assetRes.message || assetRes.errorMessage)) || 'Version upload URL failed');
+              }
+
+              if (assetRes.isError || !assetRes.uploadURL) {
+                throw new Error(assetRes.message || assetRes.errorMessage || 'No presigned uploadURL returned');
+              }
+
+              const buf = await item.file.arrayBuffer();
+              const putResp = await fetch(assetRes.uploadURL, {
+                method: 'PUT',
+                headers: { 'Content-Type': mimeType },
+                body: buf,
+              });
+              if (!putResp.ok) throw new Error(`S3 PUT failed (${putResp.status})`);
+
+              cUp++;
+              addMsLog('✅', `Uploaded: ${folderKey ? folderKey + '/' : ''}${item.fileName}`, '#6ee7b7');
+            } catch (err) {
+              cErr++;
+              addMsLog('⚠️', `Error on ${item.fileName}: ${err.message || err}`, '#fda4af');
+            } finally {
+              doneCount++;
+              syncStats();
+              msBar.style.width = `${18 + Math.round((doneCount / msState.items.length) * 82)}%`;
             }
-
-            if (assetRes.isError || !assetRes.uploadURL) {
-              throw new Error(assetRes.message || assetRes.errorMessage || 'No presigned uploadURL returned');
-            }
-
-            const buf = await item.file.arrayBuffer();
-            const putResp = await fetch(assetRes.uploadURL, {
-              method: 'PUT',
-              headers: { 'Content-Type': mimeType },
-              body: buf,
-            });
-            if (!putResp.ok) throw new Error(`S3 PUT failed (${putResp.status})`);
-
-            cUp++;
-            syncStats();
-            addMsLog('✅', `Uploaded: ${folderKey ? folderKey + '/' : ''}${item.fileName}`, '#6ee7b7');
-          } catch (err) {
-            cErr++;
-            syncStats();
-            addMsLog('⚠️', `Error on ${item.fileName}: ${err.message || err}`, '#fda4af');
-          }
-          msBar.style.width = `${18 + Math.round(((i + 1) / msState.items.length) * 82)}%`;
+          }));
         }
 
         msUpStatus.textContent = msState.stopReq
@@ -1506,11 +1508,13 @@
   }
 
   async function apiBuildFolderTree(rootFolderId, rootName, rootPath, rootLevel) {
-    const collected = [];
+    let foundCount = 0;
     const walk = async (folderId, name, path, relDepth) => {
-      if (state.stopRequested) return;
+      if (state.stopRequested) return [];
       const children = await apiListChildFolders(folderId);
-      collected.push({
+      foundCount++;
+      setStatus(`Mapping folders via API... (${foundCount} found)`);
+      const node = {
         name,
         level: rootLevel + relDepth,
         relativeDepth: relDepth,
@@ -1522,19 +1526,23 @@
         treeArticles: [],
         status: 'pending',
         currentArticle: '',
-      });
-      setStatus(`Mapping folders via API... (${collected.length} found)`);
-      if (collected.length % 10 === 0) await sleep(50);
-      for (const ch of children) {
-        if (state.stopRequested) return;
-        const chName = cleanText(ch.name || '');
-        const chId = String(ch.id || '');
-        if (!chId) continue;
-        await walk(chId, chName, `${path} > ${chName}`, relDepth + 1);
+      };
+      const out = [node];
+      const validChildren = children
+        .map((ch) => ({ chName: cleanText(ch.name || ''), chId: String(ch.id || '') }))
+        .filter((c) => c.chId);
+      // Walk sibling subfolders in gentle parallel batches of 3 while preserving exact DFS tree order
+      for (let i = 0; i < validChildren.length; i += 3) {
+        if (state.stopRequested) break;
+        const batch = validChildren.slice(i, i + 3);
+        const sublists = await Promise.all(
+          batch.map((c) => walk(c.chId, c.chName, `${path} > ${c.chName}`, relDepth + 1))
+        );
+        for (const sub of sublists) out.push(...sub);
       }
+      return out;
     };
-    await walk(rootFolderId, rootName, rootPath, 0);
-    return collected;
+    return await walk(rootFolderId, rootName, rootPath, 0);
   }
 
   async function apiListArticlesInFolder(folderId) {
@@ -7081,60 +7089,74 @@ renderList();
       );
     }
 
-    let uploaded = 0, skipped = 0, failed = 0;
-    for (let i = 0; i < items.length; i++) {
-      if (state.stopRequested) return null;
-      await waitWhilePaused();
-      if (state.stopRequested) return null;
-      const item = items[i];
+    let uploaded = 0, skipped = 0, failed = 0, processed = 0;
+    const toUpload = [];
+    for (const item of items) {
       const parentFolderAssetId = folderIdCache.get(item.relFolderKey) || '';
       const existingSet = existingFilesByFolder.get(parentFolderAssetId);
       if (existingSet && existingSet.has(cleanText(item.fileName).toLowerCase())) {
         skipped++;
-        setImportStatus(`Phase 1/3 — Skipping existing media (${i + 1}/${items.length} · ${uploaded} uploaded, ${skipped} skipped): ${item.fileName}`, 'info');
-        setTabProgress('import', 8 + Math.round(((i + 1) / items.length) * 14));
-        continue;
+        processed++;
+      } else {
+        toUpload.push({ item, parentFolderAssetId });
       }
-      const mimeType = item.file.type || inferMime(item.fileName);
-      setImportStatus(`Phase 1/3 — Uploading new media (${i + 1}/${items.length} · ${uploaded} uploaded, ${skipped} skipped): ${item.fileName}`, 'info');
-      try {
-        const reqBody = {
-          domain,
-          parentFolderAssetId,
-          assets: [{ name: item.fileName, size: item.file.size, mimeType, type: 'file' }],
-        };
-        const reqResp = await fetch(`${auth.serviceHost}/media-server/v1/upload/files?departmentId=${encodeURIComponent(auth.deptId)}`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${auth.token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify(reqBody),
-        });
-        const reqData = await reqResp.json();
-        const assetRes = reqData && Array.isArray(reqData.assets) ? reqData.assets[0] : null;
-        if (!assetRes) throw new Error((reqData && reqData.message) || `Upload request failed (${reqResp.status})`);
-        if (assetRes.fileExists) {
-          skipped++;
-          setImportStatus(`Phase 1/3 — Skipped existing (${i + 1}/${items.length} · ${uploaded} uploaded, ${skipped} skipped): ${item.fileName}`, 'info');
-        } else {
-          if (assetRes.isError || !assetRes.uploadURL) throw new Error(assetRes.message || 'No uploadURL returned');
-          const buf = await item.file.arrayBuffer();
-          const putResp = await fetch(assetRes.uploadURL, {
-            method: 'PUT',
-            headers: { 'Content-Type': mimeType },
-            body: buf,
+    }
+    if (skipped > 0) {
+      setTabProgress('import', 8 + Math.round((processed / Math.max(1, items.length)) * 14));
+    }
+
+    const IMP_UPLOAD_BATCH = 4;
+    let corsBlockedErr = null;
+    for (let bStart = 0; bStart < toUpload.length; bStart += IMP_UPLOAD_BATCH) {
+      if (state.stopRequested) return null;
+      await waitWhilePaused();
+      if (state.stopRequested) return null;
+      const batch = toUpload.slice(bStart, bStart + IMP_UPLOAD_BATCH);
+      setImportStatus(`Phase 1/3 — Uploading media (${processed + 1}–${Math.min(items.length, processed + batch.length)}/${items.length} · ${uploaded} uploaded, ${skipped} skipped): ${batch[0].item.fileName}`, 'info');
+      await Promise.all(batch.map(async ({ item, parentFolderAssetId }) => {
+        const mimeType = item.file.type || inferMime(item.fileName);
+        try {
+          const reqBody = {
+            domain,
+            parentFolderAssetId,
+            assets: [{ name: item.fileName, size: item.file.size, mimeType, type: 'file' }],
+          };
+          const reqResp = await fetch(`${auth.serviceHost}/media-server/v1/upload/files?departmentId=${encodeURIComponent(auth.deptId)}`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${auth.token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify(reqBody),
           });
-          if (!putResp.ok) throw new Error(`S3 PUT failed (${putResp.status})`);
-          uploaded++;
+          const reqData = await reqResp.json();
+          const assetRes = reqData && Array.isArray(reqData.assets) ? reqData.assets[0] : null;
+          if (!assetRes) throw new Error((reqData && reqData.message) || `Upload request failed (${reqResp.status})`);
+          if (assetRes.fileExists) {
+            skipped++;
+          } else {
+            if (assetRes.isError || !assetRes.uploadURL) throw new Error(assetRes.message || 'No uploadURL returned');
+            const buf = await item.file.arrayBuffer();
+            const putResp = await fetch(assetRes.uploadURL, {
+              method: 'PUT',
+              headers: { 'Content-Type': mimeType },
+              body: buf,
+            });
+            if (!putResp.ok) throw new Error(`S3 PUT failed (${putResp.status})`);
+            uploaded++;
+          }
+        } catch (err) {
+          failed++;
+          const msg = err.message || String(err);
+          if (/failed to fetch|cors|networkerror/i.test(msg) && uploaded === 0 && !corsBlockedErr) {
+            addImportLog('⚠️', `Direct S3 upload blocked by CORS from eGain tab — upload "${rootName}" on the Media Server tab (v5.2+), then re-run Import!`, '#b91c1c');
+            corsBlockedErr = new Error(`Direct S3 upload blocked from eGain origin. Open Media Server tab → click ePilot → Upload Folder "${rootName}" first, then run Import!`);
+          } else {
+            addImportLog('⚠️', `Media upload error (${item.fileName}): ${msg}`, '#b91c1c');
+          }
+        } finally {
+          processed++;
+          setTabProgress('import', 8 + Math.round((processed / Math.max(1, items.length)) * 14));
         }
-      } catch (err) {
-        failed++;
-        const msg = err.message || String(err);
-        if (/failed to fetch|cors|networkerror/i.test(msg) && uploaded === 0) {
-          addImportLog('⚠️', `Direct S3 upload blocked by CORS from eGain tab — upload "${rootName}" on the Media Server tab (v5.2+), then re-run Import!`, '#b91c1c');
-          throw new Error(`Direct S3 upload blocked from eGain origin. Open Media Server tab → click ePilot → Upload Folder "${rootName}" first, then run Import!`);
-        }
-        addImportLog('⚠️', `Media upload error (${item.fileName}): ${msg}`, '#b91c1c');
-      }
-      setTabProgress('import', 8 + Math.round(((i + 1) / items.length) * 14));
+      }));
+      if (corsBlockedErr) throw corsBlockedErr;
     }
 
     addImportLog('✅', `Phase 1/3 complete: ${uploaded} uploaded · ${skipped} already on Media Server${failed ? ` · ${failed} failed` : ''}. Fetching live URLs...`, '#047857');
@@ -8929,16 +8951,20 @@ renderList();
     ui.revLog.scrollTop = ui.revLog.scrollHeight;
   }
 
+  const mediaCheckInFlight = new Map();
+
   function testMediaImageUrl(url) {
     if (!url) return Promise.resolve({ ok: false, reason: 'Empty image src' });
     const cacheKey = 'img:' + url;
     if (reviewState.mediaCache.has(cacheKey)) return Promise.resolve(reviewState.mediaCache.get(cacheKey));
-    return new Promise((resolve) => {
+    if (mediaCheckInFlight.has(cacheKey)) return mediaCheckInFlight.get(cacheKey);
+    const p = new Promise((resolve) => {
       const img = new Image();
       let settled = false;
       const done = (res) => {
         if (settled) return;
         settled = true;
+        mediaCheckInFlight.delete(cacheKey);
         reviewState.mediaCache.set(cacheKey, res);
         resolve(res);
       };
@@ -8953,52 +8979,61 @@ renderList();
       };
       img.src = url;
     });
+    mediaCheckInFlight.set(cacheKey, p);
+    return p;
   }
 
   async function testMediaLinkUrl(url) {
     if (!url) return { ok: false, reason: 'Empty href' };
     const cacheKey = 'lnk:' + url;
     if (reviewState.mediaCache.has(cacheKey)) return reviewState.mediaCache.get(cacheKey);
-    const isSameOrigin = url.startsWith(location.origin) || url.startsWith('/');
-    const isMediaServer = /egain\.services\/media-server\//i.test(url);
-    const headers = {};
-    if (isMediaServer && mediaState && mediaState.auth && mediaState.auth.token) {
-      headers.Authorization = `Bearer ${mediaState.auth.token}`;
-    }
-    const tryFetch = async (method) => {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 5500);
+    if (mediaCheckInFlight.has(cacheKey)) return mediaCheckInFlight.get(cacheKey);
+    const run = (async () => {
+      const isSameOrigin = url.startsWith(location.origin) || url.startsWith('/');
+      const isMediaServer = /egain\.services\/media-server\//i.test(url);
+      const headers = {};
+      if (isMediaServer && mediaState && mediaState.auth && mediaState.auth.token) {
+        headers.Authorization = `Bearer ${mediaState.auth.token}`;
+      }
+      const tryFetch = async (method) => {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 5500);
+        try {
+          return await fetch(url, {
+            method,
+            credentials: isSameOrigin ? 'include' : 'omit',
+            headers,
+            signal: ctrl.signal,
+          });
+        } finally {
+          clearTimeout(timer);
+        }
+      };
       try {
-        return await fetch(url, {
-          method,
-          credentials: isSameOrigin ? 'include' : 'omit',
-          headers,
-          signal: ctrl.signal,
-        });
+        let resp = await tryFetch('HEAD');
+        if (resp.status === 405 || resp.status === 501) {
+          resp = await tryFetch('GET');
+        }
+        let res;
+        if (resp.ok || (resp.status >= 200 && resp.status < 400)) {
+          res = { ok: true, status: resp.status };
+        } else if (resp.status === 404 || resp.status === 410) {
+          res = { ok: false, status: resp.status, reason: `HTTP ${resp.status} Not Found` };
+        } else {
+          res = { ok: null, status: resp.status, reason: `HTTP ${resp.status}` };
+        }
+        reviewState.mediaCache.set(cacheKey, res);
+        return res;
+      } catch (err) {
+        const res = { ok: null, reason: 'Cross-origin or auth-gated link (verify manually in authenticated session)' };
+        reviewState.mediaCache.set(cacheKey, res);
+        return res;
       } finally {
-        clearTimeout(timer);
+        mediaCheckInFlight.delete(cacheKey);
       }
-    };
-    try {
-      let resp = await tryFetch('HEAD');
-      if (resp.status === 405 || resp.status === 501) {
-        resp = await tryFetch('GET');
-      }
-      let res;
-      if (resp.ok || (resp.status >= 200 && resp.status < 400)) {
-        res = { ok: true, status: resp.status };
-      } else if (resp.status === 404 || resp.status === 410) {
-        res = { ok: false, status: resp.status, reason: `HTTP ${resp.status} Not Found` };
-      } else {
-        res = { ok: null, status: resp.status, reason: `HTTP ${resp.status}` };
-      }
-      reviewState.mediaCache.set(cacheKey, res);
-      return res;
-    } catch (err) {
-      const res = { ok: null, reason: 'Cross-origin or auth-gated link (verify manually in authenticated session)' };
-      reviewState.mediaCache.set(cacheKey, res);
-      return res;
-    }
+    })();
+    mediaCheckInFlight.set(cacheKey, run);
+    return run;
   }
 
   async function reviewArticleForPeerCsv({ articleId, title, folderPath, bodyHtml, bodyText, testMedia }) {
@@ -9156,10 +9191,14 @@ renderList();
     }
 
     if (testMedia && liveCheckImgUrls.size > 0) {
+      const urls = Array.from(liveCheckImgUrls);
       const brokenImgs = [];
-      for (const url of liveCheckImgUrls) {
-        const res = await testMediaImageUrl(url);
-        if (res.ok === false) brokenImgs.push(url);
+      for (let i = 0; i < urls.length; i += 5) {
+        const batch = urls.slice(i, i + 5);
+        const results = await Promise.all(batch.map((u) => testMediaImageUrl(u).then((res) => ({ u, res }))));
+        for (const { u, res } of results) {
+          if (res.ok === false) brokenImgs.push(u);
+        }
       }
       if (brokenImgs.length) {
         pushFinding('Media linking', 'Broken image', `${brokenImgs.length} linked image(s) failed to load in browser: ${brokenImgs.slice(0, 3).join('; ')}`, 'Verify the file exists on eGain Media Server and re-link the correct Media Server URL.', true);
@@ -9280,10 +9319,14 @@ renderList();
     }
 
     if (testMedia && liveCheckPdfUrls.size > 0) {
+      const urls = Array.from(liveCheckPdfUrls);
       const brokenPdfs = [];
-      for (const url of liveCheckPdfUrls) {
-        const res = await testMediaLinkUrl(url);
-        if (res.ok === false) brokenPdfs.push(`${url} (${res.reason})`);
+      for (let i = 0; i < urls.length; i += 5) {
+        const batch = urls.slice(i, i + 5);
+        const results = await Promise.all(batch.map((u) => testMediaLinkUrl(u).then((res) => ({ u, res }))));
+        for (const { u, res } of results) {
+          if (res.ok === false) brokenPdfs.push(`${u} (${res.reason})`);
+        }
       }
       if (brokenPdfs.length) {
         pushFinding('Media linking', 'Broken PDF/file link', `${brokenPdfs.length} linked file(s) returned 404/410: ${brokenPdfs.slice(0, 2).join('; ')}`, 'Verify the file exists on eGain Media Server and update the link to the valid Media Server URL.', true);
@@ -9291,10 +9334,14 @@ renderList();
     }
 
     if (testMedia && liveCheckArticleUrls.size > 0) {
+      const urls = Array.from(liveCheckArticleUrls);
       const brokenArticles = [];
-      for (const url of liveCheckArticleUrls) {
-        const res = await testMediaLinkUrl(url);
-        if (res.ok === false) brokenArticles.push(`${url} (${res.reason})`);
+      for (let i = 0; i < urls.length; i += 5) {
+        const batch = urls.slice(i, i + 5);
+        const results = await Promise.all(batch.map((u) => testMediaLinkUrl(u).then((res) => ({ u, res }))));
+        for (const { u, res } of results) {
+          if (res.ok === false) brokenArticles.push(`${u} (${res.reason})`);
+        }
       }
       if (brokenArticles.length) {
         pushFinding('Article linking', 'Broken article link', `${brokenArticles.length} linked eGain article(s) returned 404/410: ${brokenArticles.slice(0, 2).join('; ')}`, 'Verify the target article exists in eGain and re-link to the correct article.', true);
