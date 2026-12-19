@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.6.0';
+  const VERSION = '7.6.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1017,7 +1017,7 @@
       throw new Error(`Could not locate folder row in DOM: ${folderObj.path}`);
     }
 
-    liveTr.scrollIntoView({ block: 'center' });
+    liveTr.scrollIntoView({ block: 'nearest' });
     await sleep(40);
 
     const urlMatchesTarget = Boolean(folderObj.folderId && prevFolderId && folderObj.folderId === prevFolderId);
