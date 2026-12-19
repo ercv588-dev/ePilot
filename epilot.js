@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.6.14';
+  const VERSION = '7.6.15';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -409,7 +409,7 @@
       msState.stopReq = false;
       msLog.innerHTML = '';
       msReload.style.display = 'none';
-      let cFold = 0, cUp = 0, cSkip = 0, cErr = 0;
+      let cFold = 0, cFoldCreated = 0, cUp = 0, cSkip = 0, cErr = 0;
       const syncStats = () => {
         msCFold.textContent = String(cFold);
         msCUp.textContent = String(cUp);
@@ -494,6 +494,7 @@
             folderIdCache.set(key, res.assetId);
             parentId = res.assetId;
             cFold++;
+            if (res.created) cFoldCreated++;
             syncStats();
             addMsLog(res.created ? '📁' : '📂', `${res.created ? 'Created' : 'Found'} folder: ${key}`, res.created ? '#7dd3fc' : '#94a3b8');
           }
@@ -573,7 +574,7 @@
         msUpStatus.textContent = msState.stopReq
           ? `⏸ Stopped · Folders: ${cFold} · Uploaded: ${cUp} · Skipped: ${cSkip} · Errors: ${cErr}`
           : `${cErr ? '⚠️' : '✅'} Done! Folders: ${cFold} · Uploaded: ${cUp} · Skipped: ${cSkip} · Errors: ${cErr}`;
-        msReload.style.display = 'block';
+        msReload.style.display = (cUp > 0 || cFoldCreated > 0) ? 'block' : 'none';
         copySessionKey(false);
       } catch (err) {
         msUpStatus.textContent = `⚠️ Error: ${err.message || err}`;
@@ -3724,7 +3725,7 @@ renderList();
           </div>
         </div>
 
-        <div id="egs-med-status" style="font-size:11.5px;color:#334155;line-height:1.4;">Load a Media Map above, select your target eGain folder, and click Link Media.</div>
+        <div id="egs-med-status" style="font-size:11.5px;color:#334155;line-height:1.4;">Type a Media Server folder name above, select your target eGain folder, and click Link Media to eGain.</div>
         <div id="egs-med-log" style="max-height:165px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:10px;padding:7px;background:#f8fafc;font-size:11px;display:flex;flex-direction:column;gap:4px;">
           <div style="color:#64748b;text-align:center;padding:10px;">Media linking log will appear here.</div>
         </div>
@@ -8337,7 +8338,7 @@ renderList();
       };
       try { sessionStorage.setItem(MEDIA_AUTH_STORAGE_KEY, JSON.stringify(mediaState.auth)); } catch (_) {}
       ui.medPasteBox.style.display = 'none';
-      setMediaStatus('✅ Media Server connected! Type the Media Server folder name and click Link Media to eGain.', 'done');
+      setMediaStatus('Type the Media Server folder name above and click Link Media to eGain.', 'info');
       updateMediaButtons();
       if (ui.medFolder) ui.medFolder.focus();
       return true;
