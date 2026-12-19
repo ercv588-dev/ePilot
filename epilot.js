@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.6.11';
+  const VERSION = '7.6.12';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -7262,7 +7262,8 @@ renderList();
     }
 
     const hasLocalMedia = importState.mediaItems && importState.mediaItems.length > 0;
-    if (hasLocalMedia && (!mediaState.auth || !mediaState.auth.token)) {
+    if (hasLocalMedia && !hasValidMediaAuth()) {
+      updateMediaConnUI();
       pendingAutoImportAfterConnect = true;
       const msUrl = getMediaServerLandingUrl('#epilot-autoconnect');
       if (!msUrl) {
@@ -8173,11 +8174,38 @@ renderList();
     counts: { updated: 0, linked: 0, missing: 0, errors: 0 },
   };
 
+  function getMediaTokenExpMs(token) {
+    try {
+      const parts = String(token || '').split('.');
+      if (parts.length !== 3) return 0;
+      const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+      const payload = JSON.parse(atob(b64 + pad));
+      return typeof payload.exp === 'number' && payload.exp > 0 ? payload.exp * 1000 : 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  function hasValidMediaAuth() {
+    if (!mediaState.auth || !mediaState.auth.token) return false;
+    const expMs = getMediaTokenExpMs(mediaState.auth.token);
+    if (expMs && Date.now() >= expMs - 60000) {
+      mediaState.auth = null;
+      try { sessionStorage.removeItem(MEDIA_AUTH_STORAGE_KEY); } catch (_) {}
+      return false;
+    }
+    return true;
+  }
+
   try {
     const savedAuth = sessionStorage.getItem(MEDIA_AUTH_STORAGE_KEY);
     if (savedAuth) {
       const parsed = JSON.parse(savedAuth);
-      if (parsed && parsed.token) mediaState.auth = parsed;
+      if (parsed && parsed.token) {
+        mediaState.auth = parsed;
+        hasValidMediaAuth();
+      }
     }
   } catch (_) {}
 
@@ -8186,7 +8214,7 @@ renderList();
     const toneStyles = {
       info: { bg: 'transparent', border: 'transparent', color: '#334155', pad: '0', fw: '500' },
       done: { bg: 'rgba(16,185,129,0.14)', border: 'rgba(52,211,153,0.34)', color: '#047857', pad: '7px 10px', fw: '600' },
-      warn: { bg: 'rgba(245,158,11,0.14)', border: 'rgba(251,191,36,0.34)', color: '#fde68a', pad: '7px 10px', fw: '600' },
+      warn: { bg: 'rgba(245,158,11,0.14)', border: 'rgba(251,191,36,0.34)', color: '#b45309', pad: '7px 10px', fw: '600' },
       error: { bg: 'rgba(244,63,94,0.14)', border: 'rgba(251,113,133,0.34)', color: '#be123c', pad: '7px 10px', fw: '600' },
     };
     const st = toneStyles[tone] || toneStyles.info;
@@ -8217,11 +8245,13 @@ renderList();
   }
 
   function updateMediaConnUI() {
-    const connected = Boolean(mediaState.auth && mediaState.auth.token);
+    const connected = hasValidMediaAuth();
     const hasMap = Boolean(mediaState.map && mediaState.map.files && Object.keys(mediaState.map.files).length > 0);
     const hintEl = panel.querySelector('#egs-med-conn-hint');
     if (connected) {
-      ui.medConnBadge.textContent = '✅ Media Server Connected';
+      const expMs = getMediaTokenExpMs(mediaState.auth.token);
+      const minsLeft = expMs ? Math.max(1, Math.round((expMs - Date.now()) / 60000)) : 0;
+      ui.medConnBadge.textContent = minsLeft > 0 ? `✅ Media Server Connected (~${minsLeft}m left)` : '✅ Media Server Connected';
       ui.medConnBadge.style.color = '#047857';
       ui.medConnActions.style.display = 'flex';
       if (hintEl) hintEl.style.display = 'none';
@@ -8577,7 +8607,8 @@ renderList();
     if (state.running) return;
     const folderQuery = cleanText(ui.medFolder ? ui.medFolder.value : '');
     const hasMapForFolder = Boolean(mediaState.map && (!folderQuery || cleanText(mediaState.map.folderName).toLowerCase() === folderQuery.toLowerCase()));
-    if (!hasMapForFolder && (!mediaState.auth || !mediaState.auth.token)) {
+    if (!hasMapForFolder && !hasValidMediaAuth()) {
+      updateMediaConnUI();
       pendingAutoLinkAfterConnect = true;
       const msUrl = getMediaServerLandingUrl('#epilot-autoconnect');
       if (!msUrl) {
