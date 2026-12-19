@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.7.0';
+  const VERSION = '7.7.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4225,10 +4225,17 @@ renderList();
     const inZzz = /\bZzz Archive\b/i.test(selPath);
     const canResume = !busy && actionState.stoppedMidRun && actionState.resumeIndex < actionState.folders.length;
     if (ui.liveDot) ui.liveDot.style.display = busy ? 'inline-block' : 'none';
+    const runningActions = busy && activeRunTab === 'actions';
+    const runningCheckIn = runningActions && actionState.mode === 'checkin';
+    const runningPublish = runningActions && actionState.mode === 'publish';
     ui.actCheckIn.disabled = busy;
-    ui.actCheckIn.style.opacity = busy ? '0.45' : '1';
+    ui.actCheckIn.style.opacity = runningCheckIn ? '0.92' : (busy ? '0.35' : '1');
+    ui.actCheckIn.style.boxShadow = runningCheckIn ? '0 0 0 2.5px rgba(2,132,199,0.45)' : '';
+    ui.actCheckIn.innerHTML = `${SVG.checkin}<span>${runningCheckIn ? (state.paused ? 'Check-In (Paused)' : 'Checking-In...') : 'Check-In All'}</span>`;
     ui.actPublish.disabled = busy || inZzz;
-    ui.actPublish.style.opacity = (busy || inZzz) ? '0.45' : '1';
+    ui.actPublish.style.opacity = runningPublish ? '0.92' : ((busy || inZzz) ? '0.35' : '1');
+    ui.actPublish.style.boxShadow = runningPublish ? '0 0 0 2.5px rgba(5,150,105,0.45)' : '';
+    ui.actPublish.innerHTML = `${SVG.publish}<span>${runningPublish ? (state.paused ? 'Publish (Paused)' : 'Publishing...') : 'Publish All'}</span>`;
     ui.actPublish.title = inZzz ? 'Publish All is permanently disabled inside Zzz Archive' : 'Publish all applicable articles';
     if (ui.actPubNote) ui.actPubNote.style.display = inZzz ? 'block' : 'none';
     ui.actResume.style.display = canResume ? 'inline-flex' : 'none';
@@ -4521,7 +4528,7 @@ renderList();
         folder.currentArticle = '';
         renderLiveTree(true);
         setTabProgress('actions', Math.round((fIdx / Math.max(1, folders.length)) * 100));
-        ui.actStatus.textContent = `Folder ${fIdx + 1}/${folders.length}: ${folder.name}`;
+        ui.actStatus.textContent = `${modeLabel} · Folder ${fIdx + 1}/${folders.length}: ${folder.name}`;
 
         // REST API pre-filter: skip empty folders and already-DRAFT / already-Published articles in ~50ms without UI clicks!
         if (actApiReady && folder.folderId) {
