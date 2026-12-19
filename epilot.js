@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.6.13';
+  const VERSION = '7.6.14';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3665,7 +3665,6 @@ renderList();
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
             <span id="egs-med-conn-badge" style="font-size:10.5px;font-weight:700;color:#b45309;">Media Server: Not Connected (1-time setup)</span>
             <div style="display:flex;gap:4px;align-items:center;">
-              <button id="egs-med-reconn" class="egs-btn egs-btn-soft" style="display:none;padding:3px 7px;font-size:10px;">Reconnect</button>
             </div>
           </div>
           <div id="egs-med-conn-actions" style="display:flex;flex-direction:column;gap:5px;">
@@ -3853,7 +3852,6 @@ renderList();
     impExportLog: panel.querySelector('#egs-imp-export-log'),
     medConnBadge: panel.querySelector('#egs-med-conn-badge'),
     medConnActions: panel.querySelector('#egs-med-conn-actions'),
-    medReconn: panel.querySelector('#egs-med-reconn'),
     medOpen: panel.querySelector('#egs-med-open'),
     medPaste: panel.querySelector('#egs-med-paste'),
     medPasteBox: panel.querySelector('#egs-med-paste-box'),
@@ -8258,21 +8256,18 @@ renderList();
       if (hintEl) hintEl.style.display = 'none';
       if (ui.medPaste) ui.medPaste.style.display = 'none';
       if (ui.medPasteBox) ui.medPasteBox.style.display = 'none';
-      ui.medReconn.style.display = 'inline-flex';
     } else if (hasMap) {
       ui.medConnBadge.textContent = '✅ Media Map Loaded (session idle)';
       ui.medConnBadge.style.color = '#0369a1';
       ui.medConnActions.style.display = 'flex';
       if (hintEl) hintEl.style.display = 'none';
       if (ui.medPaste) ui.medPaste.style.display = 'inline-block';
-      ui.medReconn.style.display = 'none';
     } else {
       ui.medConnBadge.textContent = 'Media Server: Not Connected (1-time setup)';
       ui.medConnBadge.style.color = '#b45309';
       ui.medConnActions.style.display = 'flex';
       if (hintEl) hintEl.style.display = 'block';
       if (ui.medPaste) ui.medPaste.style.display = 'inline-block';
-      ui.medReconn.style.display = 'none';
     }
   }
 
@@ -9018,11 +9013,6 @@ renderList();
         handleAutoConnectSuccess();
       }
     } catch (_) {}
-  });
-  ui.medReconn.addEventListener('click', () => {
-    mediaState.auth = null;
-    try { sessionStorage.removeItem(MEDIA_AUTH_STORAGE_KEY); } catch (_) {}
-    updateMediaButtons();
   });
   ui.medPaste.addEventListener('click', async () => {
     try {
