@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.5.3';
+  const VERSION = '7.5.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1412,20 +1412,21 @@
       for (const [k, v] of Object.entries(capturedEgainApiHeaders)) {
         if (v != null && v !== '') h[k] = v;
       }
+      if (mode === 'captured') return h;
     }
     try {
       const sessTok = unquoteSessionVal(sessionStorage.getItem('session-sessionToken'));
       const xsrfTok = unquoteSessionVal(sessionStorage.getItem('session-xsrfToken'));
       const accTok = unquoteSessionVal(sessionStorage.getItem('accessToken'));
-      if (mode === 'captured') {
-        const hasSess = Object.keys(h).some((k) => k.toLowerCase() === 'x-egain-session');
-        const hasXsrf = Object.keys(h).some((k) => k.toLowerCase() === 'x-xsrf-token');
-        if (!hasSess && sessTok) h['X-egain-session'] = sessTok;
-        if (!hasXsrf && xsrfTok) h['X-XSRF-TOKEN'] = xsrfTok;
+      if (mode === 'cookies-only') {
         return h;
       }
       if (mode === 'cookies') {
         if (xsrfTok) h['X-XSRF-TOKEN'] = xsrfTok;
+        return h;
+      }
+      if (mode === 'bearer-only') {
+        if (accTok) h['Authorization'] = `Bearer ${accTok}`;
         return h;
       }
       if (mode === 'bearer') {
@@ -1591,8 +1592,8 @@
     const tryModes = async () => {
       if (!fId) return false;
       const modes = hasCapturedAuthHeader()
-        ? ['captured', 'session', 'bearer', 'cookies']
-        : ['session', 'bearer', 'cookies', 'captured'];
+        ? ['captured', 'bearer-only', 'cookies-only', 'cookies', 'bearer', 'session']
+        : ['bearer-only', 'cookies-only', 'cookies', 'bearer', 'session'];
       const probePath = `/system/ws/v20/internal/kb/folder?fetchChildrenCount&parent=${encodeURIComponent(fId)}&$pagesize=25&$pagenum=1&$lang=en-us`;
       for (const m of modes) {
         try {
@@ -1606,21 +1607,17 @@
       return false;
     };
     if (await tryModes()) return true;
-    // Trigger a live eGain folder API call so our XHR/fetch hook captures fresh auth headers & folderId
+    // Trigger a live eGain API call by clicking the selected folder row (never clicks Folders Refresh which detaches rootTr!)
     try {
       for (const k of Object.keys(capturedEgainApiHeaders)) delete capturedEgainApiHeaders[k];
-      const refBtn = document.querySelector('[data-testid*="refresh-folder" i], [data-testid*="refresh" i][aria-label*="Refresh" i], [title="Refresh"], button[aria-label="Refresh"]');
-      if (refBtn && isElVisible(refBtn) && !panel.contains(refBtn)) {
-        refBtn.click();
-        await waitFor(() => hasCapturedAuthHeader(), 2000, 60);
-      }
-      if (!hasCapturedAuthHeader() && rootTr) {
-        const clickEl = rootTr.querySelector('.listViewForTree .common-ellipses') || rootTr;
+      const liveTr = (rootTr && document.contains(rootTr)) ? rootTr : getSelectedFolderRow();
+      if (liveTr) {
+        const clickEl = liveTr.querySelector('.listViewForTree .common-ellipses') || liveTr;
         clickEl.click();
-        await waitFor(() => hasCapturedAuthHeader(), 2000, 60);
+        await waitFor(() => hasCapturedAuthHeader(), 2500, 60);
       }
       await sleep(150);
-      if (!fId) fId = (rootTr && getFolderInfo(rootTr) && getFolderInfo(rootTr).folderId) || parseFolderIdFromUrl() || '';
+      if (!fId) fId = parseFolderIdFromUrl() || '';
       if (await tryModes()) return true;
     } catch (_) {}
     return false;
@@ -1983,7 +1980,8 @@
         return;
       }
 
-      const folders = canResume ? state.folders : await expandSubtree(rootTr);
+      const liveRootTr = (rootTr && document.contains(rootTr)) ? rootTr : getSelectedFolderRow();
+      const folders = canResume ? state.folders : await expandSubtree(liveRootTr);
       state.folders = folders;
       state.stats.foldersTotal = folders.length;
       updateStatsUI();
