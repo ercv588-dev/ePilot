@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.6.3';
+  const VERSION = '7.6.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6420,8 +6420,37 @@ renderList();
   }
 
   async function ensureSubfolderInEgain(parentObj, childName) {
-    // Always ensure every ancestor of parentObj is expanded before selecting it
+    // 1. Expand ancestors & parent ONLY if currently collapsed (zero clicks / zero jumps if already expanded)
     await ensureAncestorChainExpanded(parentObj.path);
+    const pRow0 = findLiveFolderRow(parentObj);
+    if (pRow0) {
+      const pInfo0 = getFolderInfo(pRow0);
+      if (pInfo0.expandBtn && pInfo0.expandState === 'Expand') {
+        pInfo0.expandBtn.click();
+        await waitFor(() => {
+          const cur = findLiveFolderRow(parentObj);
+          const b = cur && cur.querySelector('[role="button"].expand-icon');
+          return b && b.getAttribute('title') === 'Collapse';
+        }, 6000, 70);
+        await sleep(150);
+      }
+    }
+
+    // 2. Fast-path: if child folder already exists in the tree, return immediately without clicking parentObj!
+    const existingFast = findDirectChildFolderRow(parentObj, childName);
+    if (existingFast) {
+      return {
+        created: false,
+        folderObj: {
+          name: existingFast.info.name,
+          level: existingFast.info.level,
+          path: computeFolderPath(existingFast.tr),
+          folderId: existingFast.info.folderId || '',
+        },
+      };
+    }
+
+    // 3. Only select parentObj when we actually need to create the missing child folder
     const needForceSelect = !parentObj.folderId || parseFolderIdFromUrl() !== parentObj.folderId;
     await selectFolderAndWait(parentObj, needForceSelect);
     // Double-check parentObj is genuinely the active URL folder before clicking Create Folder (+)
