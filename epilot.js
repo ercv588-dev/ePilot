@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.6.2';
+  const VERSION = '7.6.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4750,7 +4750,7 @@ renderList();
       } else {
         actionState.stoppedMidRun = false;
         setTabProgress('actions', 100);
-        const hasIssues = c.errors > 0 || c.skipped > 0;
+        const hasIssues = c.errors > 0;
         setActionStatus(
           `${hasIssues ? '⚠️' : '✅'} Done in ${elapsed}! Published: ${c.published} · Checked-In: ${c.checkedIn} · Skipped: ${c.skipped} · Errors: ${c.errors}`,
           hasIssues ? 'warn' : 'done'
