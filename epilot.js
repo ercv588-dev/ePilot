@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.6.15';
+  const VERSION = '7.6.16';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3505,6 +3505,7 @@ renderList();
           <button id="egs-act-checkin" class="egs-btn egs-btn-sky">${SVG.checkin}<span>Check-In All</span></button>
           <button id="egs-act-publish" class="egs-btn egs-btn-emerald">${SVG.publish}<span>Publish All</span></button>
         </div>
+        <div id="egs-act-pub-note" style="display:none;font-size:11px;line-height:1.35;padding:5px 8px;border-radius:7px;font-weight:600;background:#fff1f2;border:1px solid #fecdd3;color:#be123c;">🛑 Publish All is permanently disabled inside Zzz Archive.</div>
         <div style="display:flex;gap:6px;">
           <button id="egs-act-resume" class="egs-btn egs-btn-emerald" style="display:none;flex:1;">Resume Action</button>
           <button id="egs-act-reset" class="egs-btn egs-btn-soft" style="display:none;" title="Clear stopped progress">Reset</button>
@@ -3791,6 +3792,7 @@ renderList();
     actSubfolders: panel.querySelector('#egs-act-subfolders'),
     actCheckIn: panel.querySelector('#egs-act-checkin'),
     actPublish: panel.querySelector('#egs-act-publish'),
+    actPubNote: panel.querySelector('#egs-act-pub-note'),
     actResume: panel.querySelector('#egs-act-resume'),
     actReset: panel.querySelector('#egs-act-reset'),
     actPause: panel.querySelector('#egs-act-pause'),
@@ -4199,13 +4201,17 @@ renderList();
 
   function updateActionButtons() {
     const busy = state.running;
+    const selTr = getSelectedFolderRow();
+    const selPath = selTr ? (computeFolderPath(selTr) || getFolderInfo(selTr).name) : '';
+    const inZzz = /\bZzz Archive\b/i.test(selPath);
     const canResume = !busy && actionState.stoppedMidRun && actionState.resumeIndex < actionState.folders.length;
     if (ui.liveDot) ui.liveDot.style.display = busy ? 'inline-block' : 'none';
     ui.actCheckIn.disabled = busy;
     ui.actCheckIn.style.opacity = busy ? '0.45' : '1';
-    ui.actPublish.disabled = busy;
-    ui.actPublish.style.opacity = busy ? '0.45' : '1';
-    ui.actPublish.title = 'Publish all applicable articles';
+    ui.actPublish.disabled = busy || inZzz;
+    ui.actPublish.style.opacity = (busy || inZzz) ? '0.45' : '1';
+    ui.actPublish.title = inZzz ? 'Publish All is permanently disabled inside Zzz Archive' : 'Publish all applicable articles';
+    if (ui.actPubNote) ui.actPubNote.style.display = inZzz ? 'block' : 'none';
     ui.actResume.style.display = canResume ? 'inline-flex' : 'none';
     ui.actResume.textContent = canResume ? `Resume ${actionState.mode === 'checkin' ? 'Check-In' : 'Publish'}` : 'Resume';
     ui.actReset.style.display = canResume ? 'inline-flex' : 'none';
@@ -9588,6 +9594,12 @@ renderList();
     const selTr = getSelectedFolderRow();
     const selPath = selTr ? (computeFolderPath(selTr) || getFolderInfo(selTr).name) : '';
     const inZzz = /\bZzz Archive\b/i.test(selPath);
+    if (ui.actPublish) {
+      ui.actPublish.disabled = state.running || inZzz;
+      ui.actPublish.style.opacity = (state.running || inZzz) ? '0.45' : '1';
+      ui.actPublish.title = inZzz ? 'Publish All is permanently disabled inside Zzz Archive' : 'Publish all applicable articles';
+    }
+    if (ui.actPubNote) ui.actPubNote.style.display = inZzz ? 'block' : 'none';
     const pairs = [
       [ui.upMode, ui.upPubNote],
       [ui.impMode, ui.impPubNote],
