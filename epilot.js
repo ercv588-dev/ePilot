@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.5.2';
+  const VERSION = '7.5.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1348,13 +1348,14 @@
     };
   }
 
-  // ---------- eGain Same-Origin REST API Engine (v7.0.1 — Auto-Captured Auth Headers + 100% Authoritative Scan) ----------
+  // ---------- eGain Same-Origin REST API Engine (v7.5.3 — Clean OrigFetch + Auto-Captured Auth Headers) ----------
   const capturedEgainApiHeaders = (window.__epilotCapturedApiHeaders = window.__epilotCapturedApiHeaders || {});
-  if (!window.__epilotXhrHooked) {
-    window.__epilotXhrHooked = true;
+  const rawFetch = window.__epilotOrigFetch || (window.__epilotOrigFetch = window.fetch.bind(window));
+  if (window.__epilotNetHookVer !== 2) {
+    window.__epilotNetHookVer = 2;
     try {
-      const origOpen = XMLHttpRequest.prototype.open;
-      const origSetHdr = XMLHttpRequest.prototype.setRequestHeader;
+      const origOpen = window.__epilotOrigXhrOpen || (window.__epilotOrigXhrOpen = XMLHttpRequest.prototype.open);
+      const origSetHdr = window.__epilotOrigXhrSetHdr || (window.__epilotOrigXhrSetHdr = XMLHttpRequest.prototype.setRequestHeader);
       XMLHttpRequest.prototype.open = function (method, url) {
         this.__epUrl = String(url || '');
         return origOpen.apply(this, arguments);
@@ -1370,23 +1371,24 @@
       };
     } catch (_) {}
     try {
-      const origFetch = window.fetch;
       window.fetch = function (input, init) {
         try {
-          const url = typeof input === 'string' ? input : (input && input.url) || '';
-          if (/\/system\/ws\/v\d+\//i.test(url) && init && init.headers) {
-            const entries = init.headers instanceof Headers
-              ? Array.from(init.headers.entries())
-              : (Array.isArray(init.headers) ? init.headers : Object.entries(init.headers));
-            for (const [k, v] of entries) {
-              const lk = String(k || '').toLowerCase();
-              if (lk && lk !== 'content-type' && lk !== 'content-length') {
-                capturedEgainApiHeaders[k] = v;
+          if (!(init && init.__epilotInternal)) {
+            const url = typeof input === 'string' ? input : (input && input.url) || '';
+            if (/\/system\/ws\/v\d+\//i.test(url) && init && init.headers) {
+              const entries = init.headers instanceof Headers
+                ? Array.from(init.headers.entries())
+                : (Array.isArray(init.headers) ? init.headers : Object.entries(init.headers));
+              for (const [k, v] of entries) {
+                const lk = String(k || '').toLowerCase();
+                if (lk && lk !== 'content-type' && lk !== 'content-length') {
+                  capturedEgainApiHeaders[k] = v;
+                }
               }
             }
           }
         } catch (_) {}
-        return origFetch.apply(this, arguments);
+        return rawFetch(input, init);
       };
     } catch (_) {}
   }
@@ -1455,10 +1457,11 @@
     for (let attempt = 0; attempt < 4; attempt++) {
       if (state.stopRequested) throw new Error('Stopped by user');
       try {
-        const resp = await fetch(url, {
+        const resp = await rawFetch(url, {
           method: 'GET',
           credentials: 'include',
           headers: getEgainApiHeaders(mode),
+          __epilotInternal: true,
         });
         if (resp.status === 204) return {};
         if (resp.ok) return await resp.json();
@@ -1605,15 +1608,17 @@
     if (await tryModes()) return true;
     // Trigger a live eGain folder API call so our XHR/fetch hook captures fresh auth headers & folderId
     try {
-      const prevKeyCount = Object.keys(capturedEgainApiHeaders).length;
-      const refBtn = document.querySelector('[data-testid*="refresh-folder" i], [title="Refresh"], button[aria-label="Refresh"]');
+      for (const k of Object.keys(capturedEgainApiHeaders)) delete capturedEgainApiHeaders[k];
+      const refBtn = document.querySelector('[data-testid*="refresh-folder" i], [data-testid*="refresh" i][aria-label*="Refresh" i], [title="Refresh"], button[aria-label="Refresh"]');
       if (refBtn && isElVisible(refBtn) && !panel.contains(refBtn)) {
         refBtn.click();
-      } else if (rootTr) {
+        await waitFor(() => hasCapturedAuthHeader(), 2000, 60);
+      }
+      if (!hasCapturedAuthHeader() && rootTr) {
         const clickEl = rootTr.querySelector('.listViewForTree .common-ellipses') || rootTr;
         clickEl.click();
+        await waitFor(() => hasCapturedAuthHeader(), 2000, 60);
       }
-      await waitFor(() => hasCapturedAuthHeader() || Object.keys(capturedEgainApiHeaders).length > prevKeyCount || Boolean(parseFolderIdFromUrl()), 3000, 60);
       await sleep(150);
       if (!fId) fId = (rootTr && getFolderInfo(rootTr) && getFolderInfo(rootTr).folderId) || parseFolderIdFromUrl() || '';
       if (await tryModes()) return true;
@@ -1690,6 +1695,7 @@
       const useApiMode = await probeEgainApi(rootFolderId, rootTr);
       if (!rootFolderId) rootFolderId = (rootTr && getFolderInfo(rootTr) && getFolderInfo(rootTr).folderId) || parseFolderIdFromUrl() || '';
       if (!useApiMode && lastApiProbeErr) {
+        addReviewLog('ℹ️', `DOM fallback (${lastApiProbeErr})`, '#64748b');
         setStatus(`API unavailable (${lastApiProbeErr}) — falling back to DOM scan...`);
       }
 
