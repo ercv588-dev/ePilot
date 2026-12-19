@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.6.9';
+  const VERSION = '7.6.10';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -7040,11 +7040,20 @@ renderList();
     const listChildAssets = async (parentId, assetType = 'folder') => {
       const all = [];
       let lastKey = null;
+      const seenKeys = new Set();
       for (let g = 0; g < 60; g++) {
+        if (state.stopRequested) break;
         let url = `${auth.serviceHost}/media-server/v1/assets?departmentId=${encodeURIComponent(auth.deptId)}&type=${encodeURIComponent(assetType)}`;
         if (parentId) url += `&assetId=${encodeURIComponent(parentId)}`;
         if (lastKey) url += `&lastEvaluatedKey=${encodeURIComponent(typeof lastKey === 'string' ? lastKey : JSON.stringify(lastKey))}`;
-        const resp = await fetch(url, { headers: { Authorization: `Bearer ${auth.token}`, Accept: 'application/json' } });
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 15000);
+        let resp;
+        try {
+          resp = await fetch(url, { headers: { Authorization: `Bearer ${auth.token}`, Accept: 'application/json' }, signal: ctrl.signal });
+        } finally {
+          clearTimeout(t);
+        }
         if (resp.status === 401 || resp.status === 403) {
           mediaState.auth = null;
           try { sessionStorage.removeItem(MEDIA_AUTH_STORAGE_KEY); } catch (_) {}
@@ -7055,8 +7064,11 @@ renderList();
         const data = await resp.json();
         const batch = Array.isArray(data) ? data : (data.assets || data.items || data.data || []);
         all.push(...batch);
-        lastKey = data && (data.lastEvaluatedKey || data.LastEvaluatedKey || null);
-        if (!lastKey || !batch.length) break;
+        const nextKey = data && (data.lastEvaluatedKey || data.LastEvaluatedKey || null);
+        const nextKeyStr = nextKey ? (typeof nextKey === 'string' ? nextKey : JSON.stringify(nextKey)) : '';
+        if (!nextKeyStr || !batch.length || seenKeys.has(nextKeyStr)) break;
+        seenKeys.add(nextKeyStr);
+        lastKey = nextKey;
       }
       return all;
     };
@@ -7078,13 +7090,36 @@ renderList();
       if (resp.ok && data && data.asset && data.asset.assetId) {
         return { assetId: data.asset.assetId, created: true };
       }
+      // Fast-path for root-level folders: direct /assets/search (~100ms) instead of paginating every root folder on Media Server!
+      if (!parentId) {
+        try {
+          const sCtrl = new AbortController();
+          const st = setTimeout(() => sCtrl.abort(), 12000);
+          let sResp;
+          try {
+            sResp = await fetch(
+              `${auth.serviceHost}/media-server/v1/assets/search?q=${encodeURIComponent(folderName)}&departmentId=${encodeURIComponent(auth.deptId)}&type=folder`,
+              { headers: { Authorization: `Bearer ${auth.token}`, Accept: 'application/json' }, signal: sCtrl.signal }
+            );
+          } finally {
+            clearTimeout(st);
+          }
+          if (sResp.ok) {
+            const sData = await sResp.json();
+            const matches = Array.isArray(sData) ? sData : (sData.assets || sData.items || sData.data || []);
+            const exact = matches.find((f) => cleanText(f.name).toLowerCase() === folderName.toLowerCase() && (!f.parentAssetId || f.parentAssetId === ''));
+            const hit = exact || matches.find((f) => cleanText(f.name).toLowerCase() === folderName.toLowerCase());
+            if (hit && hit.assetId) return { assetId: hit.assetId, created: false };
+          }
+        } catch (_) {}
+      }
       const children = await listChildFolders(parentId || '');
       const hit = children.find((f) => cleanText(f.name).toLowerCase() === folderName.toLowerCase());
       if (hit && hit.assetId) return { assetId: hit.assetId, created: false };
       throw new Error((data && data.message) || `Create Media Server folder "${folderName}" failed (${resp.status})`);
     };
 
-    addImportLog('☁️', `Phase 1/3: Checking "${rootName}" (${items.length} media file(s)) on Media Server...`, '#0369a1');
+    addImportLog('☁️', `Media Server: Checking "${rootName}" (${items.length} media file(s))...`, '#0369a1');
     for (let i = 0; i < folderOrder.length; i++) {
       if (state.stopRequested) return null;
       await waitWhilePaused();
@@ -7097,7 +7132,7 @@ renderList();
         curParts.push(part);
         const key = curParts.join('/');
         if (folderIdCache.has(key)) { parentId = folderIdCache.get(key); continue; }
-        setImportStatus(`Phase 1/3 — Checking media folder: ${key}...`, 'info');
+        setImportStatus(`Media Server — Checking folder: ${key}...`, 'info');
         const res = await ensureRemoteFolder(parentId, part);
         folderIdCache.set(key, res.assetId);
         if (!res.created) existingFolders.add(res.assetId);
@@ -7205,7 +7240,7 @@ renderList();
       if (corsBlockedErr) throw corsBlockedErr;
     }
 
-    addImportLog('✅', `Phase 1/3 complete: ${uploaded} uploaded · ${skipped} already on Media Server${failed ? ` · ${failed} failed` : ''}.`, '#047857');
+    addImportLog('✅', `Media Server check complete: ${uploaded} uploaded · ${skipped} already on Media Server${failed ? ` · ${failed} failed` : ''}.`, '#047857');
     if (importState.doneKeys.size >= importState.items.length) {
       return mediaState.map || null;
     }
