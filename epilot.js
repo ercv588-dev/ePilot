@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.6.4';
+  const VERSION = '7.6.5';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6247,6 +6247,14 @@ renderList();
       ui.impZipPick.disabled = busy;
       ui.impZipPick.style.opacity = busy ? '0.45' : '1';
     }
+    if (ui.impMedPick) {
+      ui.impMedPick.disabled = busy;
+      ui.impMedPick.style.opacity = busy ? '0.45' : '1';
+    }
+    if (ui.impMedClear) {
+      ui.impMedClear.disabled = busy;
+      ui.impMedClear.style.opacity = busy ? '0.45' : '1';
+    }
     ui.impStart.disabled = busy || !hasItems || hasPreflightErrors;
     ui.impStart.style.opacity = (busy || !hasItems || hasPreflightErrors) ? '0.45' : '1';
     ui.impStart.innerHTML = `${SVG.apply}<span>${hasPreflightErrors ? 'Fix Preflight Errors' : (canResume ? 'Resume Import' : 'Import to eGain')}</span>`;
@@ -7087,7 +7095,7 @@ renderList();
         parentId = res.assetId;
         addImportLog(res.created ? '📁' : '📂', `Media Server ${res.created ? 'created' : 'already exists (reusing)'}: ${key}`, res.created ? '#0369a1' : '#6b7280');
       }
-      setTabProgress('import', Math.min(8, Math.round(((i + 1) / Math.max(1, folderOrder.length)) * 8)));
+      setTabProgress('import', Math.max(tabProgress.import, Math.min(8, Math.round(((i + 1) / Math.max(1, folderOrder.length)) * 8))));
     }
 
     // Batch-list existing files per reused folder so already-uploaded files are skipped in ~1s instead of N API calls
@@ -7131,7 +7139,7 @@ renderList();
       }
     }
     if (skipped > 0) {
-      setTabProgress('import', 8 + Math.round((processed / Math.max(1, items.length)) * 14));
+      setTabProgress('import', Math.max(tabProgress.import, 8 + Math.round((processed / Math.max(1, items.length)) * 14)));
     }
 
     const IMP_UPLOAD_BATCH = 4;
@@ -7182,7 +7190,7 @@ renderList();
           }
         } finally {
           processed++;
-          setTabProgress('import', 8 + Math.round((processed / Math.max(1, items.length)) * 14));
+          setTabProgress('import', Math.max(tabProgress.import, 8 + Math.round((processed / Math.max(1, items.length)) * 14)));
         }
       }));
       if (corsBlockedErr) throw corsBlockedErr;
