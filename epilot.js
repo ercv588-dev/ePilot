@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.6.16';
+  const VERSION = '7.7.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4011,6 +4011,11 @@ renderList();
     }
   }
 
+  const PANEL_POS_STORAGE_KEY = 'epilot_panel_pos_v1';
+  const origDocTitle = window.__epilotOrigTitle || (window.__epilotOrigTitle = document.title || 'eGain Knowledge');
+  let prevRunningForTitle = false;
+  let titleDoneShown = false;
+
   function updateHeaderProgress() {
     if (ui.liveDot) {
       ui.liveDot.style.display = state.running ? 'inline-block' : 'none';
@@ -4026,19 +4031,33 @@ renderList();
         ui.liveDot.title = 'Running';
       }
     }
-    if (!ui.elapsed) return;
     if (!state.running) {
-      ui.elapsed.style.display = 'none';
+      if (ui.elapsed) ui.elapsed.style.display = 'none';
+      if (prevRunningForTitle) {
+        prevRunningForTitle = false;
+        if (document.hidden) {
+          titleDoneShown = true;
+          document.title = '✅ Done · ePilot';
+        } else {
+          titleDoneShown = false;
+          document.title = origDocTitle;
+        }
+      }
       return;
     }
+    prevRunningForTitle = true;
+    titleDoneShown = false;
     const sec = Math.max(0, Math.floor(getRunElapsedMs(activeRunTab) / 1000));
     const mm = String(Math.floor(sec / 60)).padStart(2, '0');
     const ss = String(sec % 60).padStart(2, '0');
     const minimized = ui.body.style.display === 'none';
     const foldTxt = state.stats.foldersTotal > 0 ? `${state.stats.foldersDone}/${state.stats.foldersTotal} · ` : '';
     const pausePrefix = state.paused ? '⏸ ' : '';
-    ui.elapsed.style.display = 'inline';
-    ui.elapsed.textContent = minimized ? `${pausePrefix}${foldTxt}${mm}:${ss}` : `${pausePrefix}${mm}:${ss}`;
+    if (ui.elapsed) {
+      ui.elapsed.style.display = 'inline';
+      ui.elapsed.textContent = minimized ? `${pausePrefix}${foldTxt}${mm}:${ss}` : `${pausePrefix}${mm}:${ss}`;
+    }
+    document.title = `${state.paused ? '⏸' : '●'} ${foldTxt}${mm}:${ss} · ePilot`;
   }
 
   const LAST_TAB_STORAGE_KEY = 'epilot_last_tab_v1';
@@ -5833,6 +5852,7 @@ renderList();
   // Keep selected folder breadcrumb & live elapsed timer synced (+ active-run keep-alive while a job is running)
   let lastSelTxt = '';
   let lastActiveKeepAliveAt = 0;
+  let lastMediaBadgeTick = 0;
   const syncTimer = setInterval(() => {
     updateHeaderProgress();
     if (state.running) {
@@ -5859,14 +5879,33 @@ renderList();
       }
       if (typeof syncPublishModeNotes === 'function') syncPublishModeNotes();
     }
+    if (Date.now() - lastMediaBadgeTick >= 30000) {
+      lastMediaBadgeTick = Date.now();
+      if (typeof updateMediaConnUI === 'function') updateMediaConnUI();
+    }
   }, 600);
+
+  // Restore saved panel drag position (clamped safely inside viewport)
+  try {
+    const savedPos = JSON.parse(localStorage.getItem(PANEL_POS_STORAGE_KEY) || 'null');
+    if (savedPos && typeof savedPos.left === 'number' && typeof savedPos.top === 'number') {
+      const rect = panel.getBoundingClientRect();
+      const maxX = Math.max(0, window.innerWidth - (rect.width || 400));
+      const maxY = Math.max(0, window.innerHeight - 60);
+      panel.style.left = `${Math.max(0, Math.min(maxX, savedPos.left))}px`;
+      panel.style.top = `${Math.max(0, Math.min(maxY, savedPos.top))}px`;
+      panel.style.right = 'auto';
+    }
+  } catch (_) {}
 
   // Draggable header (ignore clicks on buttons/icons and keep panel within viewport)
   let dragOffset = null;
+  let didDragPanel = false;
   ui.header.addEventListener('mousedown', (e) => {
     if (e.target.closest('button')) return;
     const rect = panel.getBoundingClientRect();
     dragOffset = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    didDragPanel = false;
   });
   ui.header.addEventListener('dblclick', (e) => {
     if (e.target.closest('button')) return;
@@ -5875,6 +5914,7 @@ renderList();
   });
   const onWinMouseMoveDrag = (e) => {
     if (!dragOffset) return;
+    didDragPanel = true;
     const rect = panel.getBoundingClientRect();
     const maxX = Math.max(0, window.innerWidth - rect.width);
     const maxY = Math.max(0, window.innerHeight - rect.height);
@@ -5883,10 +5923,25 @@ renderList();
     panel.style.right = 'auto';
   };
   const onWinMouseUpDrag = () => {
+    if (dragOffset && didDragPanel) {
+      try {
+        const rect = panel.getBoundingClientRect();
+        localStorage.setItem(PANEL_POS_STORAGE_KEY, JSON.stringify({ left: Math.round(rect.left), top: Math.round(rect.top) }));
+      } catch (_) {}
+    }
     dragOffset = null;
+    didDragPanel = false;
+  };
+  const onVisChangeTitle = () => {
+    if (!state.running && titleDoneShown && !document.hidden) {
+      titleDoneShown = false;
+      document.title = origDocTitle;
+    }
   };
   window.addEventListener('mousemove', onWinMouseMoveDrag);
   window.addEventListener('mouseup', onWinMouseUpDrag);
+  document.addEventListener('visibilitychange', onVisChangeTitle);
+  window.addEventListener('focus', onVisChangeTitle);
 
   // Button listeners
   ui.btnStart.addEventListener('click', () => runScan(state.stoppedMidScan));
@@ -5983,6 +6038,9 @@ renderList();
     window.removeEventListener('mouseup', onWinMouseUpDrag);
     document.removeEventListener('mousedown', onDocMouseDownTabMenu);
     document.removeEventListener('keydown', onDocKeyDownTabMenu);
+    document.removeEventListener('visibilitychange', onVisChangeTitle);
+    window.removeEventListener('focus', onVisChangeTitle);
+    document.title = origDocTitle;
   };
   window.__epilotCleanup = cleanupPanel;
 
