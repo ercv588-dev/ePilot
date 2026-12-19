@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.6.8';
+  const VERSION = '7.6.9';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -7205,8 +7205,13 @@ renderList();
       if (corsBlockedErr) throw corsBlockedErr;
     }
 
-    addImportLog('✅', `Phase 1/3 complete: ${uploaded} uploaded · ${skipped} already on Media Server${failed ? ` · ${failed} failed` : ''}. Fetching live URLs...`, '#047857');
-    const fetchedMap = await fetchMediaMapDirectly(rootName);
+    addImportLog('✅', `Phase 1/3 complete: ${uploaded} uploaded · ${skipped} already on Media Server${failed ? ` · ${failed} failed` : ''}.`, '#047857');
+    if (importState.doneKeys.size >= importState.items.length) {
+      return mediaState.map || null;
+    }
+    const rootAssetId = folderIdCache.get(rootName) || '';
+    const specificRoot = rootAssetId ? { assetId: rootAssetId, name: rootName } : null;
+    const fetchedMap = await fetchMediaMapDirectly(rootName, specificRoot);
     if (ui.medFolder) ui.medFolder.value = rootName;
     if (ui.impAutoMedia) ui.impAutoMedia.checked = true;
     return fetchedMap;
@@ -8290,7 +8295,14 @@ renderList();
     const auth = mediaState.auth;
     if (!auth || !auth.token) throw new Error('Media Server not connected. Click Connect first.');
     const apiGet = async (url) => {
-      const resp = await fetch(url, { headers: { Authorization: `Bearer ${auth.token}`, Accept: 'application/json' } });
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 15000);
+      let resp;
+      try {
+        resp = await fetch(url, { headers: { Authorization: `Bearer ${auth.token}`, Accept: 'application/json' }, signal: ctrl.signal });
+      } finally {
+        clearTimeout(t);
+      }
       if (resp.status === 401 || resp.status === 403) {
         mediaState.auth = null;
         try { sessionStorage.removeItem(MEDIA_AUTH_STORAGE_KEY); } catch (_) {}
@@ -8331,14 +8343,19 @@ renderList();
     const listAll = async (folderId, type) => {
       const all = [];
       let lastKey = null;
+      const seenKeys = new Set();
       for (let guard = 0; guard < 100; guard++) {
+        if (state.stopRequested) break;
         let url = `${auth.serviceHost}/media-server/v1/assets?departmentId=${encodeURIComponent(auth.deptId)}&type=${type}&assetId=${encodeURIComponent(folderId)}`;
         if (lastKey) url += `&lastEvaluatedKey=${encodeURIComponent(typeof lastKey === 'string' ? lastKey : JSON.stringify(lastKey))}`;
         const data = await apiGet(url);
         const batch = Array.isArray(data) ? data : (data.assets || data.items || data.data || []);
         all.push(...batch);
-        lastKey = data && (data.lastEvaluatedKey || data.LastEvaluatedKey || null);
-        if (!lastKey || !batch.length) break;
+        const nextKey = data && (data.lastEvaluatedKey || data.LastEvaluatedKey || null);
+        const nextKeyStr = nextKey ? (typeof nextKey === 'string' ? nextKey : JSON.stringify(nextKey)) : '';
+        if (!nextKeyStr || !batch.length || seenKeys.has(nextKeyStr)) break;
+        seenKeys.add(nextKeyStr);
+        lastKey = nextKey;
       }
       return all;
     };
