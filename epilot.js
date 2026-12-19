@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.4.1';
+  const VERSION = '7.4.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -77,7 +77,8 @@
   const existing = document.getElementById(PANEL_ID);
   if (existing) {
     try {
-      if (window.__egainScanner && window.__egainScanner.state) {
+      if (typeof window.__epilotCleanup === 'function') window.__epilotCleanup();
+      else if (window.__egainScanner && window.__egainScanner.state) {
         window.__egainScanner.state.stopRequested = true;
       }
     } catch (_) {}
@@ -161,7 +162,8 @@
       </style>
       <div id="egs-ms-hdr" style="background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 100%);color:#ffffff;padding:10px 12px 10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none;">
         <div style="font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:7px;">
-          <span>🧭 ePilot</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><path d="M21 3L3.5 10.6c-.7.3-.6 1.3.1 1.5l6.8 2.1 2.1 6.8c.2.7 1.2.8 1.5.1L21 3Z" fill="rgba(255,255,255,0.22)" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/><path d="M20.5 3.5L10.4 13.6" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/></svg>
+          <span>ePilot</span>
           <span style="font-size:10px;font-weight:700;background:rgba(255,255,255,0.18);color:#ffffff;border:1px solid rgba(255,255,255,0.32);padding:1.5px 7px;border-radius:999px;">v${VERSION}</span>
           <span style="font-size:10px;font-weight:700;background:rgba(16,185,129,0.28);color:#ecfdf5;border:1px solid rgba(167,243,208,0.45);padding:1.5px 7px;border-radius:999px;">Media Server</span>
         </div>
@@ -2841,7 +2843,7 @@
 <body>
 <div class="topbar">
   <div class="brand">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#818cf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill="rgba(129,140,248,0.22)"/></svg>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M21 3L3.5 10.6c-.7.3-.6 1.3.1 1.5l6.8 2.1 2.1 6.8c.2.7 1.2.8 1.5.1L21 3Z" fill="rgba(129,140,248,0.24)" stroke="#818cf8" stroke-width="2" stroke-linejoin="round"/><path d="M20.5 3.5L10.4 13.6" stroke="#818cf8" stroke-width="2" stroke-linecap="round"/></svg>
     <div style="min-width:0;">
       <h1>ePilot — <span id="r-name"></span></h1>
       <div class="sub"><span id="r-path"></span> · Exported <span id="r-date"></span></div>
@@ -3266,7 +3268,7 @@ renderList();
 
   // ---------- Floating UI (High-Contrast Daylight Modern Theme) ----------
   const SVG = {
-    compass: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill="rgba(255,255,255,0.28)"/></svg>',
+    compass: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><path d="M21 3L3.5 10.6c-.7.3-.6 1.3.1 1.5l6.8 2.1 2.1 6.8c.2.7 1.2.8 1.5.1L21 3Z" fill="rgba(255,255,255,0.22)" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/><path d="M20.5 3.5L10.4 13.6" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/></svg>',
     refresh: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>',
     min: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>',
     close: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
@@ -3983,6 +3985,7 @@ renderList();
 
   function updateHeaderProgress() {
     if (ui.liveDot) {
+      ui.liveDot.style.display = state.running ? 'inline-block' : 'none';
       if (state.running && state.paused) {
         ui.liveDot.style.background = '#fbbf24';
         ui.liveDot.style.boxShadow = '0 0 8px #fbbf24';
@@ -4395,7 +4398,8 @@ renderList();
     const rootPath = rootTr ? (computeFolderPath(rootTr) || getFolderInfo(rootTr).name) : '';
     const modeLabel = activeMode === 'checkin' ? 'Check-In' : 'Publish';
 
-    if (activeMode === 'publish' && /\bZzz Archive\b/i.test(rootPath)) {
+    const savedActionPath = (actionState.folders && actionState.folders[0] && actionState.folders[0].path) || '';
+    if (activeMode === 'publish' && (/\bZzz Archive\b/i.test(rootPath) || (canResume && /\bZzz Archive\b/i.test(savedActionPath)))) {
       setActionStatus('🛑 SAFETY STOP: Publishing inside Zzz Archive is permanently disabled.', 'error');
       return;
     }
@@ -5165,7 +5169,8 @@ renderList();
     const postLabel = dryRun ? 'Dry-Run Preview (read-only)' : (postMode === 'publish' ? 'Save & Publish' : postMode === 'save' ? 'Save Only (keep Checked Out)' : 'Save & Check-In');
     const rootPath = rootTr ? (computeFolderPath(rootTr) || getFolderInfo(rootTr).name) : '';
 
-    if (!dryRun && postMode === 'publish' && /\bZzz Archive\b/i.test(rootPath)) {
+    const savedUploadPath = (uploadState.folders && uploadState.folders[0] && uploadState.folders[0].path) || '';
+    if (!dryRun && postMode === 'publish' && (/\bZzz Archive\b/i.test(rootPath) || (canResume && /\bZzz Archive\b/i.test(savedUploadPath)))) {
       setUploadStatus('🛑 SAFETY STOP: Publishing inside Zzz Archive is permanently disabled. Switch to "Save & Check-In".', 'error');
       return;
     }
@@ -5837,7 +5842,7 @@ renderList();
     dragOffset = null;
     ui.btnMin.click();
   });
-  window.addEventListener('mousemove', (e) => {
+  const onWinMouseMoveDrag = (e) => {
     if (!dragOffset) return;
     const rect = panel.getBoundingClientRect();
     const maxX = Math.max(0, window.innerWidth - rect.width);
@@ -5845,10 +5850,12 @@ renderList();
     panel.style.left = `${Math.max(0, Math.min(maxX, e.clientX - dragOffset.x))}px`;
     panel.style.top = `${Math.max(0, Math.min(maxY, e.clientY - dragOffset.y))}px`;
     panel.style.right = 'auto';
-  });
-  window.addEventListener('mouseup', () => {
+  };
+  const onWinMouseUpDrag = () => {
     dragOffset = null;
-  });
+  };
+  window.addEventListener('mousemove', onWinMouseMoveDrag);
+  window.addEventListener('mouseup', onWinMouseUpDrag);
 
   // Button listeners
   ui.btnStart.addEventListener('click', () => runScan(state.stoppedMidScan));
@@ -5938,11 +5945,18 @@ renderList();
   document.addEventListener('mousedown', onDocMouseDownTabMenu);
   document.addEventListener('keydown', onDocKeyDownTabMenu);
 
-  ui.btnClose.addEventListener('click', () => {
+  const cleanupPanel = () => {
     state.stopRequested = true;
     clearInterval(syncTimer);
+    window.removeEventListener('mousemove', onWinMouseMoveDrag);
+    window.removeEventListener('mouseup', onWinMouseUpDrag);
     document.removeEventListener('mousedown', onDocMouseDownTabMenu);
     document.removeEventListener('keydown', onDocKeyDownTabMenu);
+  };
+  window.__epilotCleanup = cleanupPanel;
+
+  ui.btnClose.addEventListener('click', () => {
+    cleanupPanel();
     panel.remove();
   });
 
@@ -7130,10 +7144,12 @@ renderList();
       return;
     }
 
-    if (postMode === 'publish' && /\bZzz Archive\b/i.test(destPath)) {
+    const savedImpPath = importState.destPath || '';
+    if (postMode === 'publish' && (/\bZzz Archive\b/i.test(destPath) || (canResume && /\bZzz Archive\b/i.test(savedImpPath)))) {
       setImportStatus('🛑 SAFETY STOP: Publishing inside Zzz Archive is permanently disabled. Switch to "Save & Check-In".', 'error');
       return;
     }
+    if (!canResume && destPath) importState.destPath = destPath;
 
     if (!canResume) {
       const mediaLine = hasLocalMedia
@@ -8442,7 +8458,8 @@ renderList();
     const postMode = ui.medMode.value;
     const rootPath = rootTr ? (computeFolderPath(rootTr) || getFolderInfo(rootTr).name) : '';
 
-    if (postMode === 'publish' && /\bZzz Archive\b/i.test(rootPath)) {
+    const savedMediaPath = (mediaState.folders && mediaState.folders[0] && mediaState.folders[0].path) || '';
+    if (postMode === 'publish' && (/\bZzz Archive\b/i.test(rootPath) || (canResume && /\bZzz Archive\b/i.test(savedMediaPath)))) {
       setMediaStatus('🛑 SAFETY STOP: Publishing inside Zzz Archive is permanently disabled. Switch to "Save & Check-In".', 'error');
       return;
     }

@@ -241,7 +241,7 @@ const installerHtml = `<!DOCTYPE html>
 <body>
   <div class="wrap">
     <div class="hero">
-      <h1>&#129517; ePilot <span style="font-size:12px;background:#2563eb;color:#fff;padding:3px 9px;border-radius:999px;vertical-align:middle;margin-left:6px;">v${VERSION}</span></h1>
+      <h1 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><path d="M21 3L3.5 10.6c-.7.3-.6 1.3.1 1.5l6.8 2.1 2.1 6.8c.2.7 1.2.8 1.5.1L21 3Z" fill="rgba(37,99,235,0.16)" stroke="#2563eb" stroke-width="2" stroke-linejoin="round"/><path d="M20.5 3.5L10.4 13.6" stroke="#2563eb" stroke-width="2" stroke-linecap="round"/></svg><span>ePilot</span><span style="font-size:12px;background:#2563eb;color:#fff;padding:3px 9px;border-radius:999px;">v${VERSION}</span></h1>
       <p>Zero-install eGain Knowledge Hub automation suite for Chrome, Edge, Firefox &amp; Safari on macOS and Windows.</p>
     </div>
     <div class="content">
