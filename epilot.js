@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.6.10';
+  const VERSION = '7.6.11';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -7805,8 +7805,8 @@ renderList();
       )).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b, undefined, { numeric: true }));
 
       if (folderPathsToEnsure.length > 0 && !state.stopRequested) {
-        setImportStatus(`Creating remaining folders (${folderPathsToEnsure.length} remaining)...`, 'info');
-        addImportLog('📁', `Creating remaining folders (${folderPathsToEnsure.length} remaining)...`, '#0369a1');
+        setImportStatus(`Verifying ${folderPathsToEnsure.length} remaining folder(s)...`, 'info');
+        addImportLog('📁', `Verifying ${folderPathsToEnsure.length} remaining folder(s)...`, '#0369a1');
       }
 
       const failedFolders = [];
@@ -7881,6 +7881,11 @@ renderList();
         setImportStatus(
           `${hasIssues ? '⚠️' : '✅'} Done in ${elapsed}! Folders: ${c.folders} · Created: ${c.created} · Skipped: ${c.skipped} · Errors: ${c.errors}`,
           hasIssues ? 'warn' : 'done'
+        );
+        addImportLog(
+          hasIssues ? '⚠️' : '✅',
+          `Import finished in ${elapsed} — Folders: ${c.folders} · Created: ${c.created} · Skipped: ${c.skipped} · Errors: ${c.errors}`,
+          hasIssues ? '#b45309' : '#047857'
         );
       }
     } catch (err) {
