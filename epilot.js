@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.6.12';
+  const VERSION = '7.6.13';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -309,6 +309,7 @@
       }
       msStatus.style.color = '#047857';
       msStatus.textContent = sentViaOpener ? '✅ Connected to eGain (ready to upload or link!)' : '✅ Key copied for eGain (ready to upload!)';
+      if (msCopyBtn) msCopyBtn.style.display = sentViaOpener ? 'none' : 'inline-flex';
       if (allowAutoClose && sentViaOpener && location.hash === '#epilot-autoconnect') {
         setTimeout(() => { try { window.close(); } catch (_) {} }, 500);
       }
