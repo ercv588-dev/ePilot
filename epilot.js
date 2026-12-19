@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.6.5';
+  const VERSION = '7.6.6';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6409,18 +6409,25 @@ renderList();
     if (!fullPath) return;
     const ancestors = fullPath.split(' > ');
     let accPath = '';
-    for (const part of ancestors) {
+    for (let idx = 0; idx < ancestors.length; idx++) {
+      const part = ancestors[idx];
       accPath = accPath ? `${accPath} > ${part}` : part;
-      const row = findLiveFolderRow({ name: part, path: accPath, level: -1, folderId: '' });
+      // Wait for this ancestor row to appear in the DOM (0ms if already visible; waits if parent just expanded asynchronously!)
+      const row = findLiveFolderRow({ name: part, path: accPath, level: -1, folderId: '' }) ||
+        await waitFor(() => findLiveFolderRow({ name: part, path: accPath, level: -1, folderId: '' }), 6000, 80);
       if (row) {
         const info = getFolderInfo(row);
         if (info.expandBtn && info.expandState === 'Expand') {
           info.expandBtn.click();
+          const nextPart = ancestors[idx + 1];
+          const nextPath = nextPart ? `${accPath} > ${nextPart}` : '';
           await waitFor(() => {
             const cur = findLiveFolderRow({ name: part, path: accPath, level: -1, folderId: '' });
             const b = cur && cur.querySelector('[role="button"].expand-icon');
-            return b && b.getAttribute('title') === 'Collapse';
-          }, 6000, 70);
+            const expanded = Boolean(b && b.getAttribute('title') === 'Collapse');
+            if (!expanded) return false;
+            return nextPath ? Boolean(findLiveFolderRow({ name: nextPart, path: nextPath, level: -1, folderId: '' })) : true;
+          }, 8000, 80);
           await sleep(120);
         }
       }
