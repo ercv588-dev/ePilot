@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.5.1';
+  const VERSION = '7.5.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1399,6 +1399,10 @@
     return s;
   }
 
+  function hasCapturedAuthHeader() {
+    return Object.keys(capturedEgainApiHeaders).some((k) => /^(x-egain-session|authorization|x-xsrf-token|x-egain-csrf-token)$/i.test(k));
+  }
+
   let activeApiAuthMode = 'auto';
   function getEgainApiHeaders(mode = activeApiAuthMode) {
     const h = { Accept: 'application/json', 'x-egain-error-message': 'yes' };
@@ -1406,12 +1410,18 @@
       for (const [k, v] of Object.entries(capturedEgainApiHeaders)) {
         if (v != null && v !== '') h[k] = v;
       }
-      if (Object.keys(capturedEgainApiHeaders).length > 0 && mode === 'captured') return h;
     }
     try {
       const sessTok = unquoteSessionVal(sessionStorage.getItem('session-sessionToken'));
       const xsrfTok = unquoteSessionVal(sessionStorage.getItem('session-xsrfToken'));
       const accTok = unquoteSessionVal(sessionStorage.getItem('accessToken'));
+      if (mode === 'captured') {
+        const hasSess = Object.keys(h).some((k) => k.toLowerCase() === 'x-egain-session');
+        const hasXsrf = Object.keys(h).some((k) => k.toLowerCase() === 'x-xsrf-token');
+        if (!hasSess && sessTok) h['X-egain-session'] = sessTok;
+        if (!hasXsrf && xsrfTok) h['X-XSRF-TOKEN'] = xsrfTok;
+        return h;
+      }
       if (mode === 'cookies') {
         if (xsrfTok) h['X-XSRF-TOKEN'] = xsrfTok;
         return h;
@@ -1571,34 +1581,43 @@
     return out.join(' | ');
   }
 
+  let lastApiProbeErr = '';
   async function probeEgainApi(rootFolderId, rootTr) {
+    lastApiProbeErr = '';
     let fId = rootFolderId || (rootTr && getFolderInfo(rootTr) && getFolderInfo(rootTr).folderId) || parseFolderIdFromUrl() || '';
     const tryModes = async () => {
       if (!fId) return false;
-      const modes = Object.keys(capturedEgainApiHeaders).length > 0
+      const modes = hasCapturedAuthHeader()
         ? ['captured', 'session', 'bearer', 'cookies']
-        : ['session', 'bearer', 'cookies'];
+        : ['session', 'bearer', 'cookies', 'captured'];
+      const probePath = `/system/ws/v20/internal/kb/folder?fetchChildrenCount&parent=${encodeURIComponent(fId)}&$pagesize=25&$pagenum=1&$lang=en-us`;
       for (const m of modes) {
         try {
-          await egainApiGet(`/system/ws/v20/internal/kb/folder/${encodeURIComponent(fId)}`, m);
+          await egainApiGet(probePath, m);
           activeApiAuthMode = m;
           return true;
-        } catch (_) {}
+        } catch (err) {
+          lastApiProbeErr = `${m}: ${err && err.message ? err.message : String(err)}`;
+        }
       }
       return false;
     };
     if (await tryModes()) return true;
-    if (Object.keys(capturedEgainApiHeaders).length === 0) {
-      try {
-        const refBtn = document.querySelector('[data-testid*="refresh-folder" i], [title="Refresh"], button[aria-label="Refresh"]');
-        if (refBtn && isElVisible(refBtn) && !panel.contains(refBtn)) {
-          refBtn.click();
-          await waitFor(() => Object.keys(capturedEgainApiHeaders).length > 0, 2500, 60);
-          if (!fId) fId = parseFolderIdFromUrl() || '';
-          if (await tryModes()) return true;
-        }
-      } catch (_) {}
-    }
+    // Trigger a live eGain folder API call so our XHR/fetch hook captures fresh auth headers & folderId
+    try {
+      const prevKeyCount = Object.keys(capturedEgainApiHeaders).length;
+      const refBtn = document.querySelector('[data-testid*="refresh-folder" i], [title="Refresh"], button[aria-label="Refresh"]');
+      if (refBtn && isElVisible(refBtn) && !panel.contains(refBtn)) {
+        refBtn.click();
+      } else if (rootTr) {
+        const clickEl = rootTr.querySelector('.listViewForTree .common-ellipses') || rootTr;
+        clickEl.click();
+      }
+      await waitFor(() => hasCapturedAuthHeader() || Object.keys(capturedEgainApiHeaders).length > prevKeyCount || Boolean(parseFolderIdFromUrl()), 3000, 60);
+      await sleep(150);
+      if (!fId) fId = (rootTr && getFolderInfo(rootTr) && getFolderInfo(rootTr).folderId) || parseFolderIdFromUrl() || '';
+      if (await tryModes()) return true;
+    } catch (_) {}
     return false;
   }
 
@@ -1668,40 +1687,10 @@
       let rootFolderId = canResume
         ? (state.folders[0] && state.folders[0].folderId) || ''
         : ((rootTr && getFolderInfo(rootTr).folderId) || parseFolderIdFromUrl() || '');
-      let useApiMode = false;
-      let apiProbeErr = '';
-      const tryProbe = async () => {
-        if (!rootFolderId) return false;
-        const modes = Object.keys(capturedEgainApiHeaders).length > 0
-          ? ['captured', 'session', 'bearer', 'cookies']
-          : ['session', 'bearer', 'cookies'];
-        for (const m of modes) {
-          try {
-            await egainApiGet(`/system/ws/v20/internal/kb/folder/${encodeURIComponent(rootFolderId)}`, m);
-            activeApiAuthMode = m;
-            return true;
-          } catch (err) {
-            apiProbeErr = `${m}: ${err && err.message ? err.message : String(err)}`;
-          }
-        }
-        return false;
-      };
-
-      useApiMode = await tryProbe();
-      // If all modes failed and no live headers captured yet, click the Folders Refresh button so eGain fires a /system/ws/v20/ request we can capture!
-      if (!useApiMode && Object.keys(capturedEgainApiHeaders).length === 0) {
-        try {
-          const refBtn = document.querySelector('[data-testid*="refresh-folder" i], [title="Refresh"], button[aria-label="Refresh"]');
-          if (refBtn && isElVisible(refBtn) && !panel.contains(refBtn)) {
-            refBtn.click();
-            await waitFor(() => Object.keys(capturedEgainApiHeaders).length > 0, 2500, 60);
-            if (!rootFolderId) rootFolderId = parseFolderIdFromUrl() || '';
-            useApiMode = await tryProbe();
-          }
-        } catch (_) {}
-      }
-      if (!useApiMode && apiProbeErr) {
-        setStatus(`API unavailable (${apiProbeErr}) — falling back to DOM scan...`);
+      const useApiMode = await probeEgainApi(rootFolderId, rootTr);
+      if (!rootFolderId) rootFolderId = (rootTr && getFolderInfo(rootTr) && getFolderInfo(rootTr).folderId) || parseFolderIdFromUrl() || '';
+      if (!useApiMode && lastApiProbeErr) {
+        setStatus(`API unavailable (${lastApiProbeErr}) — falling back to DOM scan...`);
       }
 
       if (useApiMode) {
