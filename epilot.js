@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.5.0';
+  const VERSION = '7.5.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1978,13 +1978,13 @@
         if (state.stopRequested && state.resumeIndex < state.folders.length) {
           state.stoppedMidScan = true;
           setStatus(`Stopped at folder ${state.resumeIndex}/${state.stats.foldersTotal} (${state.stats.articlesDone} articles · ${acc.pct}% accuracy). Click Resume Scan to continue or export partial results below.`);
+          updateAccuracyUI({ elapsed, viaApi: true, stopped: true, missedPending });
         } else {
           state.stoppedMidScan = false;
           setTabProgress('overview', 100);
-          const missNote = missedPending > 0 ? ` · ⚠️ ${missedPending} missed` : '';
-          setStatus(`Done in ${elapsed} (API)! Scanned ${state.stats.foldersDone} folders and ${state.stats.articlesDone} articles (${acc.pct}% accuracy${missNote}).`, missedPending > 0);
+          setStatus('');
+          updateAccuracyUI({ elapsed, viaApi: true, stopped: false, missedPending });
         }
-        updateAccuracyUI();
         return;
       }
 
@@ -2352,12 +2352,12 @@
       if (state.stopRequested && state.resumeIndex < state.folders.length) {
         state.stoppedMidScan = true;
         setStatus(`Stopped at folder ${state.resumeIndex}/${state.stats.foldersTotal} (${state.stats.articlesDone} articles · ${acc.pct}% accuracy). Click Resume Scan to continue or export partial results below.`);
+        updateAccuracyUI({ elapsed, viaApi: false, stopped: true, missedPending });
       } else {
         state.stoppedMidScan = false;
-        const missNote = missedPending > 0 ? ` · ⚠️ ${missedPending} missed` : '';
-        setStatus(`Done in ${elapsed}! Scanned ${state.stats.foldersDone} folders and ${state.stats.articlesDone} articles (${acc.pct}% accuracy${missNote}).`, missedPending > 0);
+        setStatus('');
+        updateAccuracyUI({ elapsed, viaApi: false, stopped: false, missedPending });
       }
-      updateAccuracyUI();
     } catch (err) {
       setStatus(`Error: ${err.message || err}`, true);
     } finally {
@@ -5754,26 +5754,33 @@ renderList();
     return { pct, checksPassed, totalChecks, issues };
   }
 
-  function updateAccuracyUI() {
+  function updateAccuracyUI(opts = {}) {
     if (state.stats.foldersTotal === 0) {
       ui.accuracy.style.display = 'none';
       return;
     }
     const acc = computeScanAccuracy();
-    const ok = acc.pct === 100;
-    const warn = acc.pct >= 80 && acc.pct < 100;
+    const missed = Number(opts.missedPending || 0);
+    const ok = acc.pct === 100 && missed === 0;
+    const warn = !ok && acc.pct >= 80;
     ui.accuracy.style.display = 'block';
     ui.accuracy.style.background = ok ? 'rgba(16,185,129,0.14)' : warn ? 'rgba(245,158,11,0.14)' : 'rgba(244,63,94,0.14)';
     ui.accuracy.style.borderColor = ok ? 'rgba(52,211,153,0.35)' : warn ? 'rgba(251,191,36,0.35)' : 'rgba(251,113,133,0.35)';
     ui.accuracy.style.color = ok ? '#047857' : warn ? '#b45309' : '#be123c';
     const icon = ok ? '&#9989;' : '&#9888;&#65039;';
+    const apiTag = opts.viaApi ? ' (API)' : '';
+    const titleTxt = (opts.elapsed && !opts.stopped)
+      ? `Done in ${opts.elapsed}${apiTag} · ${acc.pct}% Accuracy`
+      : `Scan Accuracy: ${acc.pct}%`;
+    const missSuffix = missed > 0 ? ` · ${missed} missed` : '';
     const detail = ok
       ? `All ${state.stats.foldersDone} folders & ${state.stats.articlesDone} articles verified (0 errors, 0 mismatches)`
-      : acc.issues.join(' · ');
-    ui.accuracy.innerHTML = `<div style="font-weight:700;">${icon} Scan Accuracy: ${acc.pct}%</div><div style="font-size:11px;margin-top:2px;opacity:0.9;">${escapeHtml(detail)}</div>`;
+      : `${acc.issues.join(' · ') || `${state.stats.foldersDone}/${state.stats.foldersTotal} folders · ${state.stats.articlesDone} articles`}${missSuffix}`;
+    ui.accuracy.innerHTML = `<div style="font-weight:700;">${icon} ${escapeHtml(titleTxt)}</div><div style="font-size:11px;margin-top:2px;opacity:0.9;">${escapeHtml(detail)}</div>`;
   }
 
   function setStatus(msg, isError = false) {
+    ui.status.style.display = msg ? 'block' : 'none';
     ui.status.style.color = isError ? '#be123c' : '#334155';
     ui.status.textContent = msg;
   }
