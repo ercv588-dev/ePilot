@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.6.1';
+  const VERSION = '7.6.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -192,7 +192,7 @@
             </label>
           </details>
 
-          <div style="background:#e2e8f0;height:4px;border-radius:999px;overflow:hidden;">
+          <div style="background:#e2e8f0;height:4px;border-radius:999px;overflow:hidden;flex-shrink:0;">
             <div id="egs-ms-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#2563eb,#059669);transition:width 0.2s ease;"></div>
           </div>
 
@@ -3429,7 +3429,7 @@ renderList();
         </div>
       </div>
 
-      <div style="background:#e2e8f0;height:4px;border-radius:999px;overflow:hidden;">
+      <div style="background:#e2e8f0;height:4px;border-radius:999px;overflow:hidden;flex-shrink:0;">
         <div id="egs-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#2563eb,#06b6d4);transition:width 0.25s ease;"></div>
       </div>
 
@@ -7684,6 +7684,8 @@ renderList();
           }
         }
         updateImportStatsUI();
+        const doneArtPct = Math.min(99, Math.round((importState.doneKeys.size / Math.max(1, importState.items.length)) * 99));
+        if (doneArtPct > tabProgress.import) setTabProgress('import', doneArtPct);
         renderLiveTree(false);
       };
 
@@ -7735,7 +7737,8 @@ renderList();
           failedFolders.push({ relKey, parts, err });
           addImportLog('🔄', `Deferring folder retry (${relKey}): ${err.message || err}`, '#6b7280');
         }
-        setTabProgress('import', Math.min(32, Math.round(((fIdx + 1) / Math.max(1, folderPathsToEnsure.length)) * 32)));
+        const fPct = Math.min(32, Math.round(((fIdx + 1) / Math.max(1, folderPathsToEnsure.length)) * 32));
+        if (fPct > tabProgress.import) setTabProgress('import', fPct);
       }
 
       if (failedFolders.length > 0 && !state.stopRequested) {
@@ -7761,7 +7764,7 @@ renderList();
           }
         }
       }
-      setTabProgress('import', 35);
+      if (35 > tabProgress.import) setTabProgress('import', 35);
 
       if (!state.stopRequested) {
         addImportLog('✅', `All ${c.folders} folder(s) ready. Importing remaining articles hands-free...`, '#047857');
@@ -7774,7 +7777,8 @@ renderList();
         if (state.stopRequested) { importState.resumeIndex = i; break; }
         await processOneArticleItem(i);
         importState.resumeIndex = i + 1;
-        setTabProgress('import', Math.min(99, 35 + Math.round(((i + 1) / Math.max(1, importState.items.length)) * 64)));
+        const step4Pct = Math.min(99, 35 + Math.round(((i + 1) / Math.max(1, importState.items.length)) * 64));
+        setTabProgress('import', Math.max(tabProgress.import, step4Pct));
       }
 
       const elapsed = formatDuration(getRunElapsedMs('import'));
