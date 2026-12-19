@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.5.4';
+  const VERSION = '7.5.5';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1351,8 +1351,8 @@
   // ---------- eGain Same-Origin REST API Engine (v7.5.3 — Clean OrigFetch + Auto-Captured Auth Headers) ----------
   const capturedEgainApiHeaders = (window.__epilotCapturedApiHeaders = window.__epilotCapturedApiHeaders || {});
   const rawFetch = window.__epilotOrigFetch || (window.__epilotOrigFetch = window.fetch.bind(window));
-  if (window.__epilotNetHookVer !== 2) {
-    window.__epilotNetHookVer = 2;
+  if (window.__epilotNetHookVer !== 3) {
+    window.__epilotNetHookVer = 3;
     try {
       const origOpen = window.__epilotOrigXhrOpen || (window.__epilotOrigXhrOpen = XMLHttpRequest.prototype.open);
       const origSetHdr = window.__epilotOrigXhrSetHdr || (window.__epilotOrigXhrSetHdr = XMLHttpRequest.prototype.setRequestHeader);
@@ -1371,20 +1371,25 @@
       };
     } catch (_) {}
     try {
+      const captureHdrs = (hdrs) => {
+        if (!hdrs) return;
+        const entries = hdrs instanceof Headers
+          ? Array.from(hdrs.entries())
+          : (Array.isArray(hdrs) ? hdrs : Object.entries(hdrs));
+        for (const [k, v] of entries) {
+          const lk = String(k || '').toLowerCase();
+          if (lk && lk !== 'content-type' && lk !== 'content-length') {
+            capturedEgainApiHeaders[k] = v;
+          }
+        }
+      };
       window.fetch = function (input, init) {
         try {
           if (!(init && init.__epilotInternal)) {
             const url = typeof input === 'string' ? input : (input && input.url) || '';
-            if (/\/system\/ws\/v\d+\//i.test(url) && init && init.headers) {
-              const entries = init.headers instanceof Headers
-                ? Array.from(init.headers.entries())
-                : (Array.isArray(init.headers) ? init.headers : Object.entries(init.headers));
-              for (const [k, v] of entries) {
-                const lk = String(k || '').toLowerCase();
-                if (lk && lk !== 'content-type' && lk !== 'content-length') {
-                  capturedEgainApiHeaders[k] = v;
-                }
-              }
+            if (/\/system\/ws\/v\d+\//i.test(url)) {
+              if (input && typeof input === 'object' && input.headers) captureHdrs(input.headers);
+              if (init && init.headers) captureHdrs(init.headers);
             }
           }
         } catch (_) {}
@@ -1692,8 +1697,7 @@
       const useApiMode = await probeEgainApi(rootFolderId, rootTr);
       if (!rootFolderId) rootFolderId = (rootTr && getFolderInfo(rootTr) && getFolderInfo(rootTr).folderId) || parseFolderIdFromUrl() || '';
       if (!useApiMode && lastApiProbeErr) {
-        addReviewLog('ℹ️', `DOM fallback (${lastApiProbeErr})`, '#64748b');
-        setStatus(`API unavailable (${lastApiProbeErr}) — falling back to DOM scan...`);
+        try { console.warn('[ePilot] REST API probe fell back to DOM:', lastApiProbeErr); } catch (_) {}
       }
 
       if (useApiMode) {
