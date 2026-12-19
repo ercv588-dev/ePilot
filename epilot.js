@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.4.2';
+  const VERSION = '7.5.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1772,152 +1772,175 @@
                 });
               }
             } else {
-              for (let aIdx = 0; aIdx < apiArticles.length; aIdx++) {
+              const SCAN_BATCH_SIZE = 3;
+              for (let bStart = 0; bStart < apiArticles.length; bStart += SCAN_BATCH_SIZE) {
                 if (state.stopRequested) break;
                 await waitWhilePaused();
                 if (state.stopRequested) break;
 
-                const a = apiArticles[aIdx];
-                const v0 = a.versions && Array.isArray(a.versions.version) ? a.versions.version[0] : {};
-                const numericId = String(a.id || '');
-                const altId = extractAltIdFromApiArticle(a);
-                const treeK = String(numericId || altId || (v0 && v0.name) || '');
-                let title = cleanText((v0 && v0.name) || a.name || altId || 'Untitled');
-
-                const dedupeKey = numericId || altId || `${folder.folderId}::${title}`;
-                if (seenArticleKeys.has(dedupeKey)) {
-                  setTreeArticleStatus(folder, treeK, title, 'done');
-                  continue;
-                }
-
-                folder.currentArticle = title;
-                setTreeArticleStatus(folder, treeK, title, 'active');
-                renderLiveTree(true);
-                setStatus(`Folder ${fIdx + 1}/${folders.length} (${folder.name}) · Article ${aIdx + 1}/${apiArticles.length}: ${title}`);
-
-                let bodyHtml = '';
-                let bodyText = '';
-                let wordCount = 0;
-                let imageCount = 0;
-                let linkCount = 0;
-                let tableCount = 0;
-                let isEmpty = true;
-                let customAttributes = '';
-                let stage = cleanText((v0 && v0.articleState) || (a.publishedVersionIsAvailable ? 'Published' : 'Draft'));
-                let lastModifiedBy = extractUserDisplay((v0 && v0.lastModified && v0.lastModified.user) || (a.lastModified && a.lastModified.user));
-                let lastModifiedOn = cleanText((v0 && v0.lastModified && v0.lastModified.date) || (a.lastModified && a.lastModified.date) || '');
-                let language = cleanText((a.language && (a.language.label || a.language.code)) || '');
-                let availabilityDate = cleanText((v0 && v0.availabilityDate) || '');
-                let articleType = cleanText((v0 && v0.articleType && v0.articleType.name) || '');
-                let aiInstantAnswer = v0 && typeof v0.includeInGenAI === 'boolean' ? (v0.includeInGenAI ? 'Yes' : 'No') : '';
-                let isCheckedOut = Boolean(a.checkedOutBy || (v0 && v0.checkedOutBy) || /checked\s*out/i.test(stage));
-                let checkedOutBy = extractUserDisplay(a.checkedOutBy || (v0 && v0.checkedOutBy));
-                let isAvailable = Boolean(a.publishedVersionIsAvailable);
-
-                try {
-                  const detailData = await egainApiGet(
-                    `/system/ws/v20/internal/kb/article/${encodeURIComponent(numericId || altId)}/latest?$attribute=all&$lang=en-us&expandMacros=no`
-                  );
-                  const dArt = Array.isArray(detailData.article) ? detailData.article[0] : (detailData.article || {});
-                  const dVer = dArt && dArt.versions && Array.isArray(dArt.versions.version) ? dArt.versions.version[0] : {};
-                  if (dVer && dVer.name) title = cleanText(dVer.name);
-                  bodyHtml = String((dVer && dVer.content) || '').trim();
-                  const tmp = document.createElement('div');
-                  tmp.innerHTML = bodyHtml;
-                  bodyText = (tmp.innerText || tmp.textContent || '').replace(/\u00a0/g, ' ').trim();
-                  wordCount = bodyText ? bodyText.split(/\s+/).filter(Boolean).length : 0;
-                  imageCount = tmp.querySelectorAll('img').length;
-                  linkCount = tmp.querySelectorAll('a[href]').length;
-                  tableCount = tmp.querySelectorAll('table').length;
-                  isEmpty = wordCount === 0 && imageCount === 0 && tableCount === 0;
-                  customAttributes = extractCustomAttrsFromApi(dVer, dArt);
-                  if (dVer && dVer.articleState) stage = cleanText(dVer.articleState);
-                  if (dVer && dVer.lastModified && dVer.lastModified.user) lastModifiedBy = extractUserDisplay(dVer.lastModified.user) || lastModifiedBy;
-                  if (dVer && dVer.lastModified && dVer.lastModified.date) lastModifiedOn = cleanText(dVer.lastModified.date) || lastModifiedOn;
-                  if (dArt && dArt.language) language = cleanText(dArt.language.label || dArt.language.code || language);
-                  if (dVer && dVer.availabilityDate) availabilityDate = cleanText(dVer.availabilityDate);
-                  if (dVer && dVer.articleType && dVer.articleType.name) articleType = cleanText(dVer.articleType.name);
-                  if (dVer && typeof dVer.includeInGenAI === 'boolean') aiInstantAnswer = dVer.includeInGenAI ? 'Yes' : 'No';
-                  if (dArt && dArt.checkedOutBy) { isCheckedOut = true; checkedOutBy = extractUserDisplay(dArt.checkedOutBy); }
-                  setTreeArticleStatus(folder, treeK, title, 'done');
-                } catch (err) {
-                  setTreeArticleStatus(folder, treeK, title, 'error');
-                  state.errors.push({
-                    folderPath: folder.path,
-                    articleTitle: title,
-                    articleId: altId,
-                    error: String(err && err.message ? err.message : err),
-                  });
-                }
-
-                seenArticleKeys.add(dedupeKey);
-                folder.articleCount++;
-
-                const record = {
-                  recordType: 'Article',
-                  folderPath: folder.path,
-                  folderName: folder.name,
-                  folderId: folder.folderId,
-                  title,
-                  articleId: altId,
-                  numericId,
-                  stage,
-                  availabilityBadge: isAvailable ? 'Available' : '',
-                  isAvailable: isAvailable ? 'Yes' : 'No',
-                  isCheckedOut: isCheckedOut ? 'Yes' : 'No',
-                  checkedOutBy,
-                  lastModifiedBy,
-                  lastModifiedOn,
-                  language,
-                  availabilityDate,
-                  articleType,
-                  aiInstantAnswer,
-                  customAttributes,
-                  articleUrl: `${location.origin}/system/web/apps/kb/work/Service/folder/${folder.folderId}/article/${numericId || altId}`,
-                  isEmpty: isEmpty ? 'TRUE' : 'FALSE',
-                  wordCount,
-                  imageCount,
-                  linkCount,
-                  tableCount,
-                  bodyText,
-                  bodyHtml,
-                };
-
-                state.articles.push(record);
-                state.stats.articlesDone++;
-                if (record.isEmpty === 'TRUE') state.stats.emptyArticles++;
-                if (isCheckedOut) state.stats.checkedOutArticles++;
-
-                try {
-                  const rev = await reviewArticleForPeerCsv({
-                    articleId: record.articleId || record.numericId || '',
-                    title: record.title || 'Untitled',
-                    folderPath: record.folderPath || folder.path,
-                    bodyHtml: record.bodyHtml || '',
-                    bodyText: record.bodyText || '',
-                    testMedia: optTestMedia,
-                  });
-                  reviewState.results.push({
-                    articleId: record.articleId || record.numericId || '',
-                    articleTitle: record.title || 'Untitled',
-                    folderPath: record.folderPath || folder.path,
-                    reviewScope: rev.reviewScope,
-                    findings: rev.findings,
-                  });
-                  const lc = rev.findings.filter((f) => f.isLinkIssue).length;
-                  reviewState.counts.reviewed++;
-                  if (rev.findings.length === 0) {
-                    reviewState.counts.clean++;
-                    addReviewLog('✅', `${record.articleId || ''} ${record.title} — 0 issues`, '#047857');
-                  } else {
-                    reviewState.counts.comments += rev.findings.length;
-                    reviewState.counts.linkIssues += lc;
-                    const tag = lc > 0 ? `${rev.findings.length} comment(s), ${lc} link issue(s)` : `${rev.findings.length} comment(s)`;
-                    addReviewLog(lc > 0 ? '🔗' : '💬', `${record.articleId || ''} ${record.title} — ${tag}`, lc > 0 ? '#be123c' : '#1e40af');
+                const slice = apiArticles.slice(bStart, bStart + SCAN_BATCH_SIZE);
+                const workItems = [];
+                for (let j = 0; j < slice.length; j++) {
+                  const aIdx = bStart + j;
+                  const a = slice[j];
+                  const v0 = a.versions && Array.isArray(a.versions.version) ? a.versions.version[0] : {};
+                  const numericId = String(a.id || '');
+                  const altId = extractAltIdFromApiArticle(a);
+                  const treeK = String(numericId || altId || (v0 && v0.name) || '');
+                  const title = cleanText((v0 && v0.name) || a.name || altId || 'Untitled');
+                  const dedupeKey = numericId || altId || `${folder.folderId}::${title}`;
+                  if (seenArticleKeys.has(dedupeKey)) {
+                    setTreeArticleStatus(folder, treeK, title, 'done');
+                    continue;
                   }
-                } catch (_) {}
+                  seenArticleKeys.add(dedupeKey);
+                  setTreeArticleStatus(folder, treeK, title, 'active');
+                  workItems.push({ aIdx, a, v0, numericId, altId, treeK, title });
+                }
+                if (!workItems.length) continue;
 
-                const frac = (fIdx + (aIdx + 1) / Math.max(1, apiArticles.length)) / Math.max(1, folders.length);
+                folder.currentArticle = workItems[0].title;
+                renderLiveTree(true);
+                const batchEnd = Math.min(apiArticles.length, bStart + slice.length);
+                setStatus(`Folder ${fIdx + 1}/${folders.length} (${folder.name}) · Articles ${bStart + 1}–${batchEnd}/${apiArticles.length}: ${workItems[0].title}`);
+
+                const batchResults = await Promise.all(workItems.map(async (item) => {
+                  const { a, v0, numericId, altId, treeK } = item;
+                  let title = item.title;
+                  let bodyHtml = '';
+                  let bodyText = '';
+                  let wordCount = 0;
+                  let imageCount = 0;
+                  let linkCount = 0;
+                  let tableCount = 0;
+                  let isEmpty = true;
+                  let customAttributes = '';
+                  let stage = cleanText((v0 && v0.articleState) || (a.publishedVersionIsAvailable ? 'Published' : 'Draft'));
+                  let lastModifiedBy = extractUserDisplay((v0 && v0.lastModified && v0.lastModified.user) || (a.lastModified && a.lastModified.user));
+                  let lastModifiedOn = cleanText((v0 && v0.lastModified && v0.lastModified.date) || (a.lastModified && a.lastModified.date) || '');
+                  let language = cleanText((a.language && (a.language.label || a.language.code)) || '');
+                  let availabilityDate = cleanText((v0 && v0.availabilityDate) || '');
+                  let articleType = cleanText((v0 && v0.articleType && v0.articleType.name) || '');
+                  let aiInstantAnswer = v0 && typeof v0.includeInGenAI === 'boolean' ? (v0.includeInGenAI ? 'Yes' : 'No') : '';
+                  let isCheckedOut = Boolean(a.checkedOutBy || (v0 && v0.checkedOutBy) || /checked\s*out/i.test(stage));
+                  let checkedOutBy = extractUserDisplay(a.checkedOutBy || (v0 && v0.checkedOutBy));
+                  let isAvailable = Boolean(a.publishedVersionIsAvailable);
+                  let fetchError = null;
+
+                  try {
+                    const detailData = await egainApiGet(
+                      `/system/ws/v20/internal/kb/article/${encodeURIComponent(numericId || altId)}/latest?$attribute=all&$lang=en-us&expandMacros=no`
+                    );
+                    const dArt = Array.isArray(detailData.article) ? detailData.article[0] : (detailData.article || {});
+                    const dVer = dArt && dArt.versions && Array.isArray(dArt.versions.version) ? dArt.versions.version[0] : {};
+                    if (dVer && dVer.name) title = cleanText(dVer.name);
+                    bodyHtml = String((dVer && dVer.content) || '').trim();
+                    const tmp = document.createElement('div');
+                    tmp.innerHTML = bodyHtml;
+                    bodyText = (tmp.innerText || tmp.textContent || '').replace(/\u00a0/g, ' ').trim();
+                    wordCount = bodyText ? bodyText.split(/\s+/).filter(Boolean).length : 0;
+                    imageCount = tmp.querySelectorAll('img').length;
+                    linkCount = tmp.querySelectorAll('a[href]').length;
+                    tableCount = tmp.querySelectorAll('table').length;
+                    isEmpty = wordCount === 0 && imageCount === 0 && tableCount === 0;
+                    customAttributes = extractCustomAttrsFromApi(dVer, dArt);
+                    if (dVer && dVer.articleState) stage = cleanText(dVer.articleState);
+                    if (dVer && dVer.lastModified && dVer.lastModified.user) lastModifiedBy = extractUserDisplay(dVer.lastModified.user) || lastModifiedBy;
+                    if (dVer && dVer.lastModified && dVer.lastModified.date) lastModifiedOn = cleanText(dVer.lastModified.date) || lastModifiedOn;
+                    if (dArt && dArt.language) language = cleanText(dArt.language.label || dArt.language.code || language);
+                    if (dVer && dVer.availabilityDate) availabilityDate = cleanText(dVer.availabilityDate);
+                    if (dVer && dVer.articleType && dVer.articleType.name) articleType = cleanText(dVer.articleType.name);
+                    if (dVer && typeof dVer.includeInGenAI === 'boolean') aiInstantAnswer = dVer.includeInGenAI ? 'Yes' : 'No';
+                    if (dArt && dArt.checkedOutBy) { isCheckedOut = true; checkedOutBy = extractUserDisplay(dArt.checkedOutBy); }
+                  } catch (err) {
+                    fetchError = String(err && err.message ? err.message : err);
+                  }
+
+                  const record = {
+                    recordType: 'Article',
+                    folderPath: folder.path,
+                    folderName: folder.name,
+                    folderId: folder.folderId,
+                    title,
+                    articleId: altId,
+                    numericId,
+                    stage,
+                    availabilityBadge: isAvailable ? 'Available' : '',
+                    isAvailable: isAvailable ? 'Yes' : 'No',
+                    isCheckedOut: isCheckedOut ? 'Yes' : 'No',
+                    checkedOutBy,
+                    lastModifiedBy,
+                    lastModifiedOn,
+                    language,
+                    availabilityDate,
+                    articleType,
+                    aiInstantAnswer,
+                    customAttributes,
+                    articleUrl: `${location.origin}/system/web/apps/kb/work/Service/folder/${folder.folderId}/article/${numericId || altId}`,
+                    isEmpty: isEmpty ? 'TRUE' : 'FALSE',
+                    wordCount,
+                    imageCount,
+                    linkCount,
+                    tableCount,
+                    bodyText,
+                    bodyHtml,
+                  };
+
+                  let rev = null;
+                  try {
+                    rev = await reviewArticleForPeerCsv({
+                      articleId: record.articleId || record.numericId || '',
+                      title: record.title || 'Untitled',
+                      folderPath: record.folderPath || folder.path,
+                      bodyHtml: record.bodyHtml || '',
+                      bodyText: record.bodyText || '',
+                      testMedia: optTestMedia,
+                    });
+                  } catch (_) {}
+
+                  return { treeK, title, altId, isCheckedOut, fetchError, record, rev };
+                }));
+
+                for (const res of batchResults) {
+                  if (res.fetchError) {
+                    setTreeArticleStatus(folder, res.treeK, res.title, 'error');
+                    state.errors.push({
+                      folderPath: folder.path,
+                      articleTitle: res.title,
+                      articleId: res.altId,
+                      error: res.fetchError,
+                    });
+                  } else {
+                    setTreeArticleStatus(folder, res.treeK, res.title, 'done');
+                  }
+                  folder.articleCount++;
+                  state.articles.push(res.record);
+                  state.stats.articlesDone++;
+                  if (res.record.isEmpty === 'TRUE') state.stats.emptyArticles++;
+                  if (res.isCheckedOut) state.stats.checkedOutArticles++;
+                  if (res.rev) {
+                    reviewState.results.push({
+                      articleId: res.record.articleId || res.record.numericId || '',
+                      articleTitle: res.record.title || 'Untitled',
+                      folderPath: res.record.folderPath || folder.path,
+                      reviewScope: res.rev.reviewScope,
+                      findings: res.rev.findings,
+                    });
+                    const lc = res.rev.findings.filter((f) => f.isLinkIssue).length;
+                    reviewState.counts.reviewed++;
+                    if (res.rev.findings.length === 0) {
+                      reviewState.counts.clean++;
+                      addReviewLog('✅', `${res.record.articleId || ''} ${res.record.title} — 0 issues`, '#047857');
+                    } else {
+                      reviewState.counts.comments += res.rev.findings.length;
+                      reviewState.counts.linkIssues += lc;
+                      const tag = lc > 0 ? `${res.rev.findings.length} comment(s), ${lc} link issue(s)` : `${res.rev.findings.length} comment(s)`;
+                      addReviewLog(lc > 0 ? '🔗' : '💬', `${res.record.articleId || ''} ${res.record.title} — ${tag}`, lc > 0 ? '#be123c' : '#1e40af');
+                    }
+                  }
+                }
+
+                const frac = (fIdx + batchEnd / Math.max(1, apiArticles.length)) / Math.max(1, folders.length);
                 setTabProgress('overview', Math.min(99, Math.round(frac * 100)));
                 updateStatsUI();
               }
@@ -3760,7 +3783,6 @@ renderList();
     treeList: panel.querySelector('#egs-tree-list'),
     treeCount: panel.querySelector('#egs-tree-count'),
     actSubfolders: panel.querySelector('#egs-act-subfolders'),
-    actTestMode: panel.querySelector('#egs-act-test-mode'),
     actCheckIn: panel.querySelector('#egs-act-checkin'),
     actPublish: panel.querySelector('#egs-act-publish'),
     actResume: panel.querySelector('#egs-act-resume'),
@@ -3810,7 +3832,6 @@ renderList();
     impAutoCtype: panel.querySelector('#egs-imp-auto-ctype'),
     impAutoMedia: panel.querySelector('#egs-imp-auto-media'),
     impAutoMediaLbl: panel.querySelector('#egs-imp-auto-media-lbl'),
-    impTestMode: panel.querySelector('#egs-imp-test-mode'),
     impMode: panel.querySelector('#egs-imp-mode'),
     impPubNote: panel.querySelector('#egs-imp-pub-note'),
     impStart: panel.querySelector('#egs-imp-start'),
@@ -4013,10 +4034,12 @@ renderList();
     ui.elapsed.textContent = minimized ? `${pausePrefix}${foldTxt}${mm}:${ss}` : `${pausePrefix}${mm}:${ss}`;
   }
 
+  const LAST_TAB_STORAGE_KEY = 'epilot_last_tab_v1';
   function switchTab(name) {
     currentTab = name;
     if (name !== 'tree') {
       lastToolTab = name;
+      try { localStorage.setItem(LAST_TAB_STORAGE_KEY, name); } catch (_) {}
     }
     const panes = [
       ['import', ui.paneImport],
@@ -4171,14 +4194,13 @@ renderList();
 
   function updateActionButtons() {
     const busy = state.running;
-    const testMode = Boolean(ui.actTestMode && ui.actTestMode.checked);
     const canResume = !busy && actionState.stoppedMidRun && actionState.resumeIndex < actionState.folders.length;
     if (ui.liveDot) ui.liveDot.style.display = busy ? 'inline-block' : 'none';
     ui.actCheckIn.disabled = busy;
     ui.actCheckIn.style.opacity = busy ? '0.45' : '1';
-    ui.actPublish.disabled = busy || testMode;
-    ui.actPublish.style.opacity = (busy || testMode) ? '0.45' : '1';
-    ui.actPublish.title = testMode ? 'Blocked in Test Mode (uncheck Test Mode to enable)' : 'Publish all applicable articles';
+    ui.actPublish.disabled = busy;
+    ui.actPublish.style.opacity = busy ? '0.45' : '1';
+    ui.actPublish.title = 'Publish all applicable articles';
     ui.actResume.style.display = canResume ? 'inline-flex' : 'none';
     ui.actResume.textContent = canResume ? `Resume ${actionState.mode === 'checkin' ? 'Check-In' : 'Publish'}` : 'Resume';
     ui.actReset.style.display = canResume ? 'inline-flex' : 'none';
@@ -4394,21 +4416,12 @@ renderList();
       return;
     }
     const includeSub = true;
-    const testMode = Boolean(ui.actTestMode && ui.actTestMode.checked);
     const rootPath = rootTr ? (computeFolderPath(rootTr) || getFolderInfo(rootTr).name) : '';
     const modeLabel = activeMode === 'checkin' ? 'Check-In' : 'Publish';
 
     const savedActionPath = (actionState.folders && actionState.folders[0] && actionState.folders[0].path) || '';
     if (activeMode === 'publish' && (/\bZzz Archive\b/i.test(rootPath) || (canResume && /\bZzz Archive\b/i.test(savedActionPath)))) {
       setActionStatus('🛑 SAFETY STOP: Publishing inside Zzz Archive is permanently disabled.', 'error');
-      return;
-    }
-    if (testMode && activeMode === 'publish') {
-      setActionStatus('🛑 SAFETY STOP: Publish All is disabled while Test Mode is checked.', 'error');
-      return;
-    }
-    if (testMode && (/\bAll Products\b/i.test(rootPath) || !/\bZzz Archive\b/i.test(rootPath))) {
-      setActionStatus(`🛑 SAFETY STOP: Test Mode is ON — target "${rootPath}" must be inside Zzz Archive (writes to All Products are blocked).`, 'error');
       return;
     }
 
@@ -6071,7 +6084,6 @@ renderList();
     setRunPaused(false);
     setUploadStatus('Stopping after current article...', 'info');
   });
-  if (ui.actTestMode) ui.actTestMode.addEventListener('change', updateActionButtons);
   updateActionButtons();
   ui.actCheckIn.addEventListener('click', () => runBulkAction('checkin', false));
   ui.actPublish.addEventListener('click', () => runBulkAction('publish', false));
@@ -6122,7 +6134,6 @@ renderList();
     counts: { folders: 0, created: 0, skipped: 0, errors: 0 },
   };
 
-  function syncImportTestModeUI() {}
 
   function extractMediaStats(htmlStr) {
     const tmp = document.createElement('div');
@@ -6510,6 +6521,29 @@ renderList();
         return pTxt.includes('save') || pTxt.includes('workflows');
       }) || exactCloseBtns[0];
 
+  // Helper: dismiss leave/discard prompts when backing out of Create/Edit Folder without accidentally re-saving an errored form
+  function tryDismissLeaveOrDiscardDialog() {
+    const modals = Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i], [class*="dialog" i], [class*="popup" i]'));
+    for (const m of modals) {
+      if (!isElVisible(m) || panel.contains(m)) continue;
+      const mTxt = cleanText(m.textContent || '').toLowerCase();
+      if (!mTxt) continue;
+      const btns = Array.from(m.querySelectorAll('button, [role="button"], a, input[type="button"], input[type="submit"]')).filter((b) => isElVisible(b) && !panel.contains(b));
+      if (!btns.length) continue;
+      // "Do you want to save your changes?" -> click No / Don't Save / Discard
+      if (mTxt.includes('want to save') || mTxt.includes('save your changes') || (mTxt.includes('modified') && mTxt.includes('save'))) {
+        const noBtn = btns.find((b) => /^(no|don'?t save|discard|leave)$/i.test(cleanText(b.textContent || b.value || '')));
+        if (noBtn) { try { noBtn.click(); } catch (_) {} return true; }
+      }
+      // "Are you sure you want to cancel / leave?" -> click Yes / Leave / OK
+      if (mTxt.includes('cancel') || mTxt.includes('leave') || mTxt.includes('discard') || mTxt.includes('unsaved')) {
+        const yesBtn = btns.find((b) => /^(yes|leave|discard|ok|continue)$/i.test(cleanText(b.textContent || b.value || '')));
+        if (yesBtn) { try { yesBtn.click(); } catch (_) {} return true; }
+      }
+    }
+    return false;
+  }
+
       if (toolbarClose) {
         // Dismiss any red eGain "Error Occurred" top banner so it never obscures toolbars
         const errBanner = Array.from(document.querySelectorAll('[role="alert"], .alert, .toast, div')).find((el) => isElVisible(el) && !panel.contains(el) && /Error Occurred/i.test(el.textContent || '') && el.getBoundingClientRect().height < 140);
@@ -6519,7 +6553,7 @@ renderList();
         }
         fireClick(toolbarClose);
         await waitFor(() => {
-          if (typeof tryClickModifiedFormYesNow === 'function') tryClickModifiedFormYesNow();
+          tryDismissLeaveOrDiscardDialog();
           return !isOnFolderEditPage();
         }, 5000, 100);
       }
@@ -6539,7 +6573,7 @@ renderList();
         if (backBtn) {
           fireClick(backBtn);
           await waitFor(() => {
-            if (typeof tryClickModifiedFormYesNow === 'function') tryClickModifiedFormYesNow();
+            tryDismissLeaveOrDiscardDialog();
             return !isOnFolderEditPage();
           }, 4000, 100);
         }
@@ -6549,7 +6583,7 @@ renderList();
       if (isOnFolderEditPage()) {
         window.history.go(window.location.hash ? -2 : -1);
         await waitFor(() => {
-          if (typeof tryClickModifiedFormYesNow === 'function') tryClickModifiedFormYesNow();
+          tryDismissLeaveOrDiscardDialog();
           return !isOnFolderEditPage();
         }, 6000, 100);
       }
@@ -7131,9 +7165,7 @@ renderList();
     const includeRoot = true;
     const skipExisting = ui.impSkipExisting ? ui.impSkipExisting.checked : true;
     const autoCtype = true;
-    const testMode = Boolean(ui.impTestMode && ui.impTestMode.checked);
     const titleSrc = 'filename';
-    syncImportTestModeUI();
     const postMode = ui.impMode.value;
     const postLabel = postMode === 'publish' ? 'Save & Publish' : postMode === 'save' ? 'Save Only (Checked Out)' : 'Save & Check-In';
     const destPath = destTr ? (computeFolderPath(destTr) || getFolderInfo(destTr).name) : '';
@@ -7287,10 +7319,6 @@ renderList();
 
         try {
           const targetFolderObj = await ensureFolderChain(targetParts);
-          // Gate 3 per-write destination verification
-          if (testMode && (/\bAll Products\b/i.test(targetFolderObj.path) || !/\bZzz Archive\b/i.test(targetFolderObj.path))) {
-            throw new Error(`SAFETY STOP: Refusing write outside Zzz Archive (${targetFolderObj.path})`);
-          }
           await ensureAncestorChainExpanded(targetFolderObj.path);
           await selectFolderAndWait(targetFolderObj);
           const liveDestId = parseFolderIdFromUrl();
@@ -7793,7 +7821,6 @@ renderList();
       ui.impInfo.innerHTML = `<div style="font-weight:700;">&#9989; ${escapeHtml(importState.rootFolderName)} — Preflight 100% OK</div><div style="font-size:11px;margin-top:2px;opacity:0.9;">${importState.folderOrder.length} folder(s) &amp; ${items.length}/${items.length} .htm files verified readable &amp; wrapped</div>`;
       setImportStatus(`Preflight passed! Select your eGain target folder and click Import.`, 'info');
     }
-    syncImportTestModeUI();
     updateImportButtons();
   }
 
@@ -7933,8 +7960,6 @@ renderList();
   ui.impContinue.addEventListener('click', () => {
     if (importState.continueResolver) importState.continueResolver();
   });
-  if (ui.impTestMode) ui.impTestMode.addEventListener('change', syncImportTestModeUI);
-  syncImportTestModeUI();
   ui.impDir.addEventListener('change', async (e) => {
     const files = Array.from(e.target.files || []).filter((f) => /\.(html?|xhtml)$/i.test(f.name) && !f.name.startsWith('.'));
     if (!files.length) {
@@ -9411,6 +9436,12 @@ renderList();
   if (ui.impMode) ui.impMode.addEventListener('change', syncPublishModeNotes);
   if (ui.medMode) ui.medMode.addEventListener('change', syncPublishModeNotes);
   syncPublishModeNotes();
+
+  // Restore last active tool tab across refreshes/reopens
+  try {
+    const savedTab = localStorage.getItem(LAST_TAB_STORAGE_KEY);
+    if (savedTab && TOOL_TAB_MAP.has(savedTab)) switchTab(savedTab);
+  } catch (_) {}
 
   // Expose API on window for debugging/testing if needed
   window.__egainScanner = { state, uploadState, importState, mediaState, reviewState, runScan, reviewArticleForPeerCsv, buildReviewZipAndDownload, runUploadApply, runImportFolder, runLinkMedia, parseXlsxBuffer, exportExcel, exportJSON, exportHTMLReport };
