@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.6.7';
+  const VERSION = '7.6.8';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -7754,19 +7754,19 @@ renderList();
         if (state.stopRequested) throw new Error('Stopped during Media Server upload.');
       }
 
-      // STEP 3: Create ALL remaining folders top-down before importing Articles #2..N!
+      // STEP 3: Create ONLY remaining unverified folders top-down before importing Articles #2..N!
       const folderPathsToEnsure = Array.from(new Set(
         importState.folderOrder
           .map((relKey) => {
             const parts = relKey.split('/').filter(Boolean);
             return (includeRoot ? parts : parts.slice(1)).join('/');
           })
-          .filter(Boolean)
+          .filter((relKey) => relKey && !folderCache.has(relKey))
       )).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b, undefined, { numeric: true }));
 
-      if (!state.stopRequested) {
-        setImportStatus(`Creating remaining folders (${folderPathsToEnsure.length} total)...`, 'info');
-        addImportLog('📁', `Creating remaining folders (${folderPathsToEnsure.length} total)...`, '#0369a1');
+      if (folderPathsToEnsure.length > 0 && !state.stopRequested) {
+        setImportStatus(`Creating remaining folders (${folderPathsToEnsure.length} remaining)...`, 'info');
+        addImportLog('📁', `Creating remaining folders (${folderPathsToEnsure.length} remaining)...`, '#0369a1');
       }
 
       const failedFolders = [];
@@ -7812,7 +7812,7 @@ renderList();
       }
       if (35 > tabProgress.import) setTabProgress('import', 35);
 
-      if (!state.stopRequested) {
+      if (!state.stopRequested && importState.doneKeys.size < importState.items.length) {
         addImportLog('✅', `All ${c.folders} folder(s) ready. Importing remaining articles hands-free...`, '#047857');
       }
 
