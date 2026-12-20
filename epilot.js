@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.1.2';
+  const VERSION = '8.1.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2851,18 +2851,20 @@
   .b-ok { background: var(--ok-bg); color: var(--ok-tx); }
   .b-warn { background: var(--warn-bg); color: var(--warn-tx); }
   .b-err { background: var(--err-bg); color: var(--err-tx); }
-  .reader-head { padding: 14px 20px; background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0; }
-  .reader-bc { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
-  .reader-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-  .reader-top h2 { margin: 0; font-size: 17px; line-height: 1.3; }
-  .reader-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-  .reader-bar { padding: 8px 20px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
-  .vtabs { display: flex; gap: 4px; background: var(--inset); padding: 3px; border-radius: 8px; }
-  .vtab { border: none; background: transparent; color: var(--muted); padding: 5px 11px; border-radius: 6px; font-size: 11.5px; font-weight: 600; cursor: pointer; }
-  .vtab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.2); }
-  .props-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; padding: 12px 20px; background: var(--elev); border-bottom: 1px solid var(--border); font-size: 11.5px; flex-shrink: 0; }
+  .reader-head { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .reader-bc-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 10.5px; color: var(--muted); margin-bottom: 3px; }
+  .reader-bc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .reader-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: nowrap; min-width: 0; }
+  .reader-top h2 { margin: 0; font-size: 15px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .reader-actions { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+  .reader-actions .btn { padding: 4px 8px; font-size: 11px; }
+  .reader-bar { padding: 6px 16px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; flex-shrink: 0; }
+  .vtabs { display: flex; gap: 3px; background: var(--inset); padding: 2.5px; border-radius: 7px; }
+  .vtab { border: none; background: transparent; color: var(--muted); padding: 4px 10px; border-radius: 5px; font-size: 11px; font-weight: 600; cursor: pointer; }
+  .vtab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.14); }
+  .props-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; padding: 10px 16px; background: var(--elev); border-bottom: 1px solid var(--border); font-size: 11.5px; flex-shrink: 0; }
   .props-grid b { color: var(--muted); font-weight: 600; display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 2px; }
-  .reader-body { flex: 1; overflow-y: auto; padding: 24px 28px; min-height: 0; background: #eef0f4; }
+  .reader-body { flex: 1; overflow-y: auto; padding: 14px 20px; min-height: 0; background: #eef0f4; }
   .paper { max-width: 840px; margin: 0 auto; background: var(--paper); color: var(--paper-tx); border-radius: 10px; border: 1px solid #e2e8f0; box-shadow: 0 8px 28px rgba(15,23,42,0.09); overflow: hidden; }
   .paper-frame { width: 100%; min-height: 460px; border: none; display: block; background: #ffffff; }
   pre.raw { background: var(--inset); color: var(--text); border: 1px solid var(--border); padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-size: 12px; line-height: 1.55; white-space: pre; tab-size: 2; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; margin: 0; }
@@ -3250,20 +3252,15 @@ function renderReader(a) {
 
   pane.innerHTML =
     '<div class="reader-head">' +
-      '<div class="reader-bc">' + esc(a.folderPath || '') + '</div>' +
+      '<div class="reader-bc-row">' +
+        '<div class="reader-bc" title="' + esc(a.folderPath || '') + '">' + esc(a.folderPath || '') + '</div>' +
+        '<span style="flex-shrink:0;white-space:nowrap;">Modified: ' + esc(a.lastModifiedOn || '-') + ' by ' + esc(a.lastModifiedBy || '-') + '</span>' +
+      '</div>' +
       '<div class="reader-top">' +
-        '<div><h2>' + esc(a.title || '(Untitled)') + '</h2>' +
-          '<div style="display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap;">' +
-            '<span class="badge b-id">' + esc(a.articleId || 'No ID') + '</span>' + statusBadge +
-            '<span style="font-size:11px;color:var(--muted);">' + esc(a.wordCount || 0) + ' words · ' + esc(a.imageCount || 0) + ' imgs · ' + esc(a.tableCount || 0) + ' tables</span>' +
-          '</div>' +
-        '</div>' +
-        '<div class="reader-actions">' +
-          '<button class="btn" id="btn-props">' + (showProps ? 'Hide Properties' : 'Properties') + '</button>' +
-          '<button class="btn" id="btn-copy-txt">Copy Text</button>' +
-          '<button class="btn" id="btn-copy-html">Copy HTML</button>' +
-          '<button class="btn" id="btn-print-pdf" style="background:#b91c1c;color:#ffffff;border-color:#b91c1c;">Download PDF</button>' +
-          (a.articleUrl ? '<a class="btn primary" href="' + esc(a.articleUrl) + '" target="_blank" rel="noopener">Open in eGain &#8599;</a>' : '') +
+        '<h2 title="' + esc(a.title || '(Untitled)') + '">' + esc(a.title || '(Untitled)') + '</h2>' +
+        '<div style="display:flex;gap:5px;align-items:center;flex-shrink:0;">' +
+          '<span class="badge b-id">' + esc(a.articleId || 'No ID') + '</span>' + statusBadge +
+          '<span style="font-size:10.5px;color:var(--muted);white-space:nowrap;">' + esc(a.wordCount || 0) + 'w · ' + esc(a.imageCount || 0) + ' img · ' + esc(a.tableCount || 0) + ' tbl</span>' +
         '</div>' +
       '</div>' +
     '</div>' +
@@ -3274,7 +3271,13 @@ function renderReader(a) {
         '<button class="vtab ' + (viewMode === 'text' ? 'active' : '') + '" data-v="text">Plain Text</button>' +
         '<button class="vtab ' + (viewMode === 'html' ? 'active' : '') + '" data-v="html">Raw HTML</button>' +
       '</div>' +
-      '<span style="font-size:11px;color:var(--muted);">Modified: ' + esc(a.lastModifiedOn || '-') + ' by ' + esc(a.lastModifiedBy || '-') + '</span>' +
+      '<div class="reader-actions">' +
+        '<button class="btn" id="btn-props">' + (showProps ? 'Hide Props' : 'Properties') + '</button>' +
+        '<button class="btn" id="btn-copy-txt">Copy Text</button>' +
+        '<button class="btn" id="btn-copy-html">Copy HTML</button>' +
+        '<button class="btn" id="btn-print-pdf" style="background:#b91c1c;color:#ffffff;border-color:#b91c1c;">Download PDF</button>' +
+        (a.articleUrl ? '<a class="btn primary" href="' + esc(a.articleUrl) + '" target="_blank" rel="noopener">Open in eGain &#8599;</a>' : '') +
+      '</div>' +
     '</div>' +
     '<div class="reader-body">' + bodyHtml + '</div>';
 
