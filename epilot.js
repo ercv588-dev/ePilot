@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.0.11';
+  const VERSION = '8.0.12';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -8330,9 +8330,6 @@ renderList();
               }
             } else {
               const attrsToApply = importState.capturedTemplate.map((a) => ({ ...a }));
-              if (!attrsToApply.some((a) => a.name.toLowerCase() === 'document access')) {
-                attrsToApply.push({ name: 'Document Access', value: 'Everyone' });
-              }
               if (autoCtype) {
                 const tplCtype = (attrsToApply.find((a) => a.name.toLowerCase() === 'content type') || {}).value || 'General';
                 chosenCtype = inferContentType(targetFolderObj.path, title, tplCtype);
