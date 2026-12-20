@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.3.8';
+  const VERSION = '8.3.9';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1629,22 +1629,7 @@
       if (liveTr) {
         const clickEl = liveTr.querySelector('.listViewForTree .common-ellipses') || liveTr;
         clickEl.click();
-        await waitFor(() => hasCapturedAuthHeader(), 1400, 60);
-      }
-      if (!hasCapturedAuthHeader()) {
-        // Clicking an already-selected folder doesn't fire an XHR in eGain; tap another visible folder briefly & return to capture the live X-egain-session header!
-        const allRows = getFolderRows();
-        const otherTr = allRows.find((r) => r !== liveTr && isElVisible(r));
-        if (otherTr) {
-          const otherClick = otherTr.querySelector('.listViewForTree .common-ellipses') || otherTr;
-          otherClick.click();
-          await waitFor(() => hasCapturedAuthHeader(), 2200, 60);
-          if (liveTr && document.contains(liveTr)) {
-            const backClick = liveTr.querySelector('.listViewForTree .common-ellipses') || liveTr;
-            backClick.click();
-            await sleep(250);
-          }
-        }
+        await waitFor(() => hasCapturedAuthHeader(), 2000, 60);
       }
       await sleep(150);
       if (!fId) fId = parseFolderIdFromUrl() || '';
