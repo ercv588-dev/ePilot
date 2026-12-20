@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.9.2';
+  const VERSION = '7.9.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -5776,18 +5776,50 @@ renderList();
   let treeUserScrolled = false;
   let treeProgrammaticScroll = false;
   let treeHovered = false;
+  const getTreeActiveTarget = () => {
+    const direct = ui.treeList.querySelector('#egs-tr-art-active') || ui.treeList.querySelector('.egs-tr-head.is-active');
+    if (direct) return direct;
+    if (!state.running || !state.folders.length) return null;
+    // If the active folder is hidden inside a collapsed ancestor, target its nearest visible ancestor
+    const activeIdx = state.folders.findIndex((f) => f.status === 'scanning');
+    if (activeIdx >= 0) {
+      let curDepth = state.folders[activeIdx].relativeDepth || 0;
+      for (let j = activeIdx - 1; j >= 0; j--) {
+        const d = state.folders[j].relativeDepth || 0;
+        if (d < curDepth) {
+          const anc = ui.treeList.querySelector(`#egs-tr-${j} > .egs-tr-head`);
+          if (anc) return anc;
+          curDepth = d;
+        }
+      }
+    }
+    // Brief gap between finishing one folder and starting the next: keep targeting next pending or last done folder
+    const nextPend = state.folders.findIndex((f) => f.status === 'pending');
+    if (nextPend >= 0) {
+      const el = ui.treeList.querySelector(`#egs-tr-${nextPend} > .egs-tr-head`);
+      if (el) return el;
+    }
+    for (let j = state.folders.length - 1; j >= 0; j--) {
+      if (state.folders[j].status === 'done') {
+        const el = ui.treeList.querySelector(`#egs-tr-${j} > .egs-tr-head`);
+        if (el) return el;
+      }
+    }
+    return null;
+  };
   const syncTreeJumpBtn = () => {
     if (!ui.treeJump) return;
     if (!state.running || ui.paneTree.style.display === 'none') {
       ui.treeJump.style.display = 'none';
       return;
     }
-    const target = ui.treeList.querySelector('#egs-tr-art-active') || ui.treeList.querySelector('.egs-tr-head.is-active');
+    const target = getTreeActiveTarget();
     if (!target) {
       ui.treeJump.style.display = 'none';
       return;
     }
     const lr = ui.treeList.getBoundingClientRect();
+    if (lr.height <= 0) return;
     const tr = target.getBoundingClientRect();
     const above = tr.bottom < lr.top + 4;
     const below = tr.top > lr.bottom - 4;
@@ -5812,9 +5844,30 @@ renderList();
   if (ui.treeJump) {
     ui.treeJump.addEventListener('click', () => {
       treeUserScrolled = false;
-      syncTreeJumpBtn();
-      const target = ui.treeList.querySelector('#egs-tr-art-active') || ui.treeList.querySelector('.egs-tr-head.is-active');
-      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // If active folder is hidden under a collapsed ancestor, expand its ancestors first
+      const activeIdx = state.folders.findIndex((f) => f.status === 'scanning');
+      if (activeIdx >= 0) {
+        let expandedAny = false;
+        let curDepth = state.folders[activeIdx].relativeDepth || 0;
+        for (let j = activeIdx - 1; j >= 0; j--) {
+          const d = state.folders[j].relativeDepth || 0;
+          if (d < curDepth) {
+            if (state.folders[j]._expanded === false) {
+              state.folders[j]._expanded = true;
+              expandedAny = true;
+            }
+            curDepth = d;
+          }
+        }
+        if (expandedAny) renderLiveTree(false);
+      }
+      const target = getTreeActiveTarget();
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(syncTreeJumpBtn, 280);
+      } else {
+        syncTreeJumpBtn();
+      }
     });
   }
 
@@ -5893,7 +5946,6 @@ renderList();
     ui.treeCount.innerHTML = `<span style="display:inline-flex;align-items:center;gap:3px;" title="Folders">${TR_SVG.folder}${state.stats.foldersDone}/${state.stats.foldersTotal}</span><span style="color:#cbd5e1;margin:0 4px;">·</span><span style="display:inline-flex;align-items:center;gap:3px;" title="Articles">${TR_SVG.doc}${artDoneNum}/${artTotalNum}</span>`;
     ui.tabTree.textContent = state.stats.foldersTotal > 0 ? `Tree ${state.stats.foldersDone}/${state.stats.foldersTotal}` : 'Tree';
     if (ui.treeFilterErr) ui.treeFilterErr.textContent = errCount > 0 ? `Errors (${errCount})` : 'Errors';
-    syncTreeJumpBtn();
     if (ui.treeLegend && totalArtCount > 0) {
       const parts = [];
       if (stDone > 0) parts.push(`<span style="display:inline-flex;align-items:center;gap:3px;color:#047857;font-weight:600;">${TR_SVG.done}${stDone} Done</span>`);
@@ -5905,6 +5957,7 @@ renderList();
     }
     if (!state.folders.length) {
       ui.treeList.innerHTML = '<div style="color:#64748b;padding:18px 12px;text-align:center;">Start an import, scan, action, or update to watch live folder &amp; article progress.</div>';
+      syncTreeJumpBtn();
       return;
     }
 
@@ -6046,6 +6099,8 @@ renderList();
         }
       }
     }
+    syncTreeJumpBtn();
+    requestAnimationFrame(() => { syncTreeJumpBtn(); });
     setTimeout(() => { treeProgrammaticScroll = false; }, 0);
   }
 
