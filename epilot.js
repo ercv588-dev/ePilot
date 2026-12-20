@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.2.7';
+  const VERSION = '8.2.8';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6730,13 +6730,10 @@ window.addEventListener('message', (e) => {
     const serviceHost = (mediaState.auth && mediaState.auth.serviceHost) || '';
     if (!tok) { if (preOpenedTab && !preOpenedTab.closed) preOpenedTab.close(); return; }
     try {
-      let fetchUrl = url;
-      if (deptId && !/[?&]departmentId=/i.test(fetchUrl)) {
-        fetchUrl += (fetchUrl.includes('?') ? '&' : '?') + 'departmentId=' + encodeURIComponent(deptId);
-      }
-      if (effArtId && !/[?&]articleId=/i.test(fetchUrl)) {
-        fetchUrl += (fetchUrl.includes('?') ? '&' : '?') + 'articleId=' + encodeURIComponent(effArtId);
-      }
+      const uObj = new URL(url, window.location.origin);
+      if (deptId) uObj.searchParams.set('departmentId', deptId);
+      if (effArtId) uObj.searchParams.set('articleId', effArtId);
+      const fetchUrl = uObj.toString();
       let r = await fetch(fetchUrl, { headers: { Authorization: `Bearer ${tok}`, Accept: '*/*' } });
       if (r.status === 401 || r.status === 403) {
         mediaState.auth = null;
