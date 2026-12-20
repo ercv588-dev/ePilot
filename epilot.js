@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.0.1';
+  const VERSION = '8.0.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4240,14 +4240,9 @@ renderList();
     const foldTxt = state.stats.foldersTotal > 0 ? `${state.stats.foldersDone}/${state.stats.foldersTotal} · ` : '';
     const pausePrefix = state.paused ? '⏸ ' : '';
     const curPct = tabProgress[activeRunTab] || 0;
-    let etaTxt = '';
-    if (!state.paused && curPct >= 8 && curPct < 100 && sec >= 6) {
-      const remSec = Math.max(1, Math.round((sec * (100 - curPct)) / curPct));
-      etaTxt = remSec < 60 ? ` · ~${remSec}s left` : ` · ~${Math.ceil(remSec / 60)}m left`;
-    }
     if (ui.elapsed) {
       ui.elapsed.style.display = 'inline';
-      ui.elapsed.textContent = minimized ? `${pausePrefix}${foldTxt}${mm}:${ss}` : `${pausePrefix}${mm}:${ss}${etaTxt}`;
+      ui.elapsed.textContent = minimized ? `${pausePrefix}${foldTxt}${mm}:${ss}` : `${pausePrefix}${mm}:${ss}`;
     }
     if (currentTab === activeRunTab || currentTab === 'tree') syncBarStyle(curPct);
     document.title = `${state.paused ? '⏸' : '●'} ${foldTxt}${mm}:${ss} · ePilot`;
