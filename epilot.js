@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.1.4';
+  const VERSION = '8.1.5';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2870,6 +2870,14 @@
   pre.raw { background: var(--inset); color: var(--text); border: 1px solid var(--border); padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-size: 12px; line-height: 1.55; white-space: pre; tab-size: 2; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; margin: 0; }
   pre.raw.wrap { white-space: pre-wrap; word-break: break-word; }
   .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--muted); text-align: center; padding: 24px; gap: 6px; }
+  .rep-lb { position: fixed; inset: 0; background: rgba(15,23,42,0.68); backdrop-filter: blur(2px); display: none; align-items: center; justify-content: center; padding: 24px; z-index: 99999; }
+  .rep-lb.open { display: flex; }
+  .rep-lb-card { background: #ffffff; border-radius: 12px; max-width: min(92vw, 960px); max-height: 88vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 60px rgba(15,23,42,0.35); border: 1px solid #cbd5e1; }
+  .rep-lb-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid #e2e8f0; background: #f8fafc; font-weight: 700; font-size: 13px; color: #0f172a; }
+  .rep-lb-x { border: 1px solid #cbd5e1; background: #ffffff; color: #334155; border-radius: 7px; width: 28px; height: 28px; cursor: pointer; font-size: 16px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+  .rep-lb-x:hover { background: #f1f5f9; color: #0f172a; }
+  .rep-lb-body { padding: 16px; overflow: auto; text-align: center; background: #ffffff; }
+  .rep-lb-body img { max-width: 100%; max-height: 74vh; height: auto; border-radius: 6px; box-shadow: 0 2px 10px rgba(15,23,42,0.08); }
   @media (max-width: 960px) { .workspace { grid-template-columns: 220px 250px 1fr; } }
   @media (max-width: 720px) { html, body { overflow: auto; } .workspace { grid-template-columns: 1fr; height: auto; } .pane { border-right: none; border-bottom: 1px solid var(--border); max-height: 45vh; } }
 </style>
@@ -3211,6 +3219,7 @@ function buildArticleSrcdoc(bodyHtml) {
     '      if(cur){var sib=cur.nextElementSibling;while(sib){if(sib.classList&&sib.classList.contains("ref-target")){t=sib;break;}if(sib.querySelector&&sib.querySelector(".ref-modal"))break;sib=sib.nextElementSibling;}}',
     '      if(!t)t=targets[idx]||targets[0]||null;',
     '      if(!t)return;',
+    '      if(window.parent&&window.parent!==window){window.parent.postMessage({type:"epilot-tko-lb",title:m.textContent.trim()||"Figure",html:t.innerHTML},"*");return;}',
     '      document.getElementById("tko-lb-t").textContent=m.textContent.trim()||"Figure";',
     '      document.getElementById("tko-lb-b").innerHTML=t.innerHTML;',
     '      lb.classList.add("open");',
@@ -3354,6 +3363,20 @@ document.addEventListener('keydown', (e) => {
 renderTopRight();
 renderTree();
 renderList();
+
+const repLb = document.createElement('div');
+repLb.className = 'rep-lb';
+repLb.innerHTML = '<div class="rep-lb-card"><div class="rep-lb-top"><span id="rep-lb-title"></span><button type="button" class="rep-lb-x" aria-label="Close">&times;</button></div><div class="rep-lb-body" id="rep-lb-body"></div></div>';
+document.body.appendChild(repLb);
+const closeRepLb = () => repLb.classList.remove('open');
+repLb.addEventListener('click', (e) => { if (e.target === repLb || e.target.classList.contains('rep-lb-x')) closeRepLb(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeRepLb(); });
+window.addEventListener('message', (e) => {
+  if (!e.data || e.data.type !== 'epilot-tko-lb') return;
+  document.getElementById('rep-lb-title').textContent = e.data.title || 'Figure';
+  document.getElementById('rep-lb-body').innerHTML = e.data.html || '';
+  repLb.classList.add('open');
+});
 </script>
 </body>
 </html>`;
