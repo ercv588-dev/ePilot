@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.9.1';
+  const VERSION = '7.9.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3309,6 +3309,7 @@ renderList();
     publish: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><polyline points="5 12 12 5 19 12"/></svg>',
     apply: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
     eye: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+    spinWhite: '<svg class="egs-tr-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></svg>',
   };
 
   const panel = document.createElement('div');
@@ -4352,11 +4353,11 @@ renderList();
     ui.actCheckIn.disabled = busy;
     ui.actCheckIn.style.opacity = runningCheckIn ? '0.92' : (busy ? '0.35' : '1');
     ui.actCheckIn.style.boxShadow = runningCheckIn ? '0 0 0 2.5px rgba(2,132,199,0.45)' : '';
-    ui.actCheckIn.innerHTML = `${SVG.checkin}<span>${runningCheckIn ? (state.paused ? 'Check-In (Paused)' : 'Checking-In...') : 'Check-In All'}</span>`;
+    ui.actCheckIn.innerHTML = `${runningCheckIn && !state.paused ? SVG.spinWhite : SVG.checkin}<span>${runningCheckIn ? (state.paused ? 'Check-In (Paused)' : 'Checking-In...') : 'Check-In All'}</span>`;
     ui.actPublish.disabled = busy || inZzz;
     ui.actPublish.style.opacity = runningPublish ? '0.92' : ((busy || inZzz) ? '0.35' : '1');
     ui.actPublish.style.boxShadow = runningPublish ? '0 0 0 2.5px rgba(5,150,105,0.45)' : '';
-    ui.actPublish.innerHTML = `${SVG.publish}<span>${runningPublish ? (state.paused ? 'Publish (Paused)' : 'Publishing...') : 'Publish All'}</span>`;
+    ui.actPublish.innerHTML = `${runningPublish && !state.paused ? SVG.spinWhite : SVG.publish}<span>${runningPublish ? (state.paused ? 'Publish (Paused)' : 'Publishing...') : 'Publish All'}</span>`;
     ui.actPublish.title = inZzz ? 'Publish All is permanently disabled inside Zzz Archive' : 'Publish all applicable articles';
     if (ui.actPubNote) ui.actPubNote.style.display = inZzz ? 'block' : 'none';
     ui.actResume.style.display = canResume ? 'inline-flex' : 'none';
@@ -5215,9 +5216,13 @@ renderList();
     if (ui.liveDot) ui.liveDot.style.display = busy ? 'inline-block' : 'none';
     ui.upPick.disabled = busy;
     ui.upPick.style.opacity = busy ? '0.45' : '1';
+    const runningHere = busy && activeRunTab === 'upload';
     ui.upApply.disabled = busy || !hasFile;
-    ui.upApply.style.opacity = (busy || !hasFile) ? '0.45' : '1';
-    ui.upApply.innerHTML = `${SVG.apply}<span>${canResume ? 'Resume Update' : 'Apply Excel'}</span>`;
+    ui.upApply.style.opacity = runningHere ? '0.94' : ((busy || !hasFile) ? '0.45' : '1');
+    ui.upApply.style.boxShadow = runningHere ? '0 0 0 2.5px rgba(37,99,235,0.35)' : '';
+    ui.upApply.innerHTML = runningHere
+      ? `${state.paused ? SVG.apply : SVG.spinWhite}<span>${state.paused ? 'Update (Paused)' : 'Updating eGain...'}</span>`
+      : `${SVG.apply}<span>${canResume ? 'Resume Update' : 'Apply Excel'}</span>`;
     ui.upApply.className = canResume ? 'egs-btn egs-btn-emerald' : 'egs-btn egs-btn-primary';
     ui.upReset.style.display = canResume ? 'inline-flex' : 'none';
     ui.upPause.disabled = !busy;
@@ -6129,9 +6134,13 @@ renderList();
   function updateButtons() {
     const canResume = !state.running && state.stoppedMidScan && state.resumeIndex < state.folders.length;
     if (ui.liveDot) ui.liveDot.style.display = state.running ? 'inline-block' : 'none';
+    const runningHere = state.running && activeRunTab === 'overview';
     ui.btnStart.disabled = state.running;
-    ui.btnStart.style.opacity = state.running ? '0.45' : '1';
-    ui.btnStart.innerHTML = `${SVG.play}<span>${canResume ? 'Resume Scan & Review' : 'Start Scan & Review'}</span>`;
+    ui.btnStart.style.opacity = runningHere ? '0.94' : (state.running ? '0.45' : '1');
+    ui.btnStart.style.boxShadow = runningHere ? '0 0 0 2.5px rgba(37,99,235,0.35)' : '';
+    ui.btnStart.innerHTML = runningHere
+      ? `${state.paused ? SVG.play : SVG.spinWhite}<span>${state.paused ? 'Scan (Paused)' : 'Scanning & Reviewing...'}</span>`
+      : `${SVG.play}<span>${canResume ? 'Resume Scan & Review' : 'Start Scan & Review'}</span>`;
     ui.btnStart.className = canResume ? 'egs-btn egs-btn-emerald' : 'egs-btn egs-btn-primary';
     ui.btnReset.style.display = canResume ? 'inline-flex' : 'none';
     ui.btnPause.disabled = !state.running;
@@ -6616,9 +6625,13 @@ renderList();
       ui.impMedClear.disabled = busy;
       ui.impMedClear.style.opacity = busy ? '0.45' : '1';
     }
+    const runningHere = busy && activeRunTab === 'import';
     ui.impStart.disabled = busy || !hasItems || hasPreflightErrors;
-    ui.impStart.style.opacity = (busy || !hasItems || hasPreflightErrors) ? '0.45' : '1';
-    ui.impStart.innerHTML = `${SVG.apply}<span>${hasPreflightErrors ? 'Fix Preflight Errors' : (canResume ? 'Resume Import' : 'Import to eGain')}</span>`;
+    ui.impStart.style.opacity = runningHere ? '0.94' : ((busy || !hasItems || hasPreflightErrors) ? '0.45' : '1');
+    ui.impStart.style.boxShadow = runningHere ? '0 0 0 2.5px rgba(37,99,235,0.35)' : '';
+    ui.impStart.innerHTML = runningHere
+      ? `${state.paused ? SVG.apply : SVG.spinWhite}<span>${state.paused ? 'Import (Paused)' : 'Importing to eGain...'}</span>`
+      : `${SVG.apply}<span>${hasPreflightErrors ? 'Fix Preflight Errors' : (canResume ? 'Resume Import' : 'Import to eGain')}</span>`;
     ui.impStart.className = hasPreflightErrors ? 'egs-btn egs-btn-danger' : (canResume ? 'egs-btn egs-btn-emerald' : 'egs-btn egs-btn-primary');
     ui.impReset.style.display = canResume ? 'inline-flex' : 'none';
     ui.impPause.disabled = !busy;
@@ -8650,11 +8663,15 @@ renderList();
     const hasMap = Boolean(mediaState.map && mediaState.map.files && Object.keys(mediaState.map.files).length > 0);
     const canStart = hasFolderName || hasMap;
     const canResume = mediaState.stoppedMidRun && mediaState.resumeIndex < mediaState.folders.length;
+    const runningHere = state.running && activeRunTab === 'media';
     ui.medStart.disabled = state.running || !canStart;
-    ui.medStart.style.opacity = (state.running || !canStart) ? '0.45' : '1';
-    ui.medStart.innerHTML = canResume
-      ? `${SVG.play}<span>Resume Link (${mediaState.resumeIndex}/${mediaState.folders.length})</span>`
-      : `${SVG.apply}<span>Link Media to eGain</span>`;
+    ui.medStart.style.opacity = runningHere ? '0.94' : ((state.running || !canStart) ? '0.45' : '1');
+    ui.medStart.style.boxShadow = runningHere ? '0 0 0 2.5px rgba(37,99,235,0.35)' : '';
+    ui.medStart.innerHTML = runningHere
+      ? `${state.paused ? SVG.apply : SVG.spinWhite}<span>${state.paused ? 'Media Link (Paused)' : 'Linking Media...'}</span>`
+      : (canResume
+        ? `${SVG.play}<span>Resume Link (${mediaState.resumeIndex}/${mediaState.folders.length})</span>`
+        : `${SVG.apply}<span>Link Media to eGain</span>`);
     ui.medReset.style.display = (!state.running && canResume) ? 'inline-flex' : 'none';
     ui.medPause.disabled = !state.running;
     ui.medPause.style.opacity = state.running ? '1' : '0.45';
