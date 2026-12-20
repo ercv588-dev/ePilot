@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.0.7';
+  const VERSION = '8.0.8';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3687,7 +3687,7 @@ renderList();
         <div id="egs-imp-med-info" style="display:none;border-radius:9px;padding:6px 9px;font-size:11px;line-height:1.35;border:1px solid #38bdf8;background:#f0f9ff;color:#0369a1;"></div>
 
         <div id="egs-imp-tpl-box" class="egs-card" style="font-size:11px;color:#334155;line-height:1.35;padding:6px 10px;">
-          <div id="egs-imp-tpl-text"><span style="font-size:9.5px;text-transform:uppercase;letter-spacing:0.05em;color:#475569;font-weight:700;margin-right:6px;">Attributes</span><b style="color:#2563eb;">fLoadTKOTheme · Auto Content Type</b> · opens on Article #1, then hands-free</div>
+          <div id="egs-imp-tpl-text"><span style="font-size:9.5px;text-transform:uppercase;letter-spacing:0.05em;color:#475569;font-weight:700;margin-right:6px;">Attributes</span><b style="color:#2563eb;">fLoadTKOTheme · Everyone · Auto Type</b> · opens on Article #1</div>
           <button id="egs-imp-continue" class="egs-btn egs-btn-emerald" style="display:none;width:100%;margin-top:7px;">${SVG.play}<span>Continue Import (Use These Attributes)</span></button>
         </div>
 
@@ -7402,18 +7402,19 @@ renderList();
 
   async function pauseForUserTemplateAttributes(suggestedContentType = 'General') {
     const preCtype = suggestedContentType || 'General';
-    // Open Custom Attributes modal and pre-fill fixed JS Theme = fLoadTKOTheme & auto-detected Content Type
+    // Open Custom Attributes modal and pre-fill fixed JS Theme = fLoadTKOTheme, Document Access = Everyone & auto-detected Content Type
     const modal = await openCustomAttributesModal();
     if (modal) {
       await applyCustomAttributes([
         { name: 'JS Theme', value: FIXED_JS_THEME },
+        { name: 'Document Access', value: 'Everyone' },
         { name: 'Content Type', value: preCtype },
       ], false);
     }
 
     setImportStatus('Fill Custom Attributes in eGain & click Done — import resumes automatically!', 'warn');
     setImportTemplateBanner(
-      `<b>Step 1:</b> Fill out Custom Attributes in eGain (<b style="color:#2563eb;">JS Theme = ${FIXED_JS_THEME}</b> &amp; <b style="color:#2563eb;">Content Type = ${escapeHtml(preCtype)}</b> are already set) and click <b>Done</b> — ePilot will automatically capture them and continue hands-free!`,
+      `<b>Step 1:</b> Fill out Custom Attributes in eGain (<b style="color:#2563eb;">JS Theme = ${FIXED_JS_THEME}</b>, <b style="color:#2563eb;">Document Access = Everyone</b> &amp; <b style="color:#2563eb;">Content Type = ${escapeHtml(preCtype)}</b> are already set) and click <b>Done</b> — ePilot will automatically capture them and continue hands-free!`,
       'wait',
       true
     );
@@ -7907,7 +7908,7 @@ renderList();
         ? `\nMedia Server: Upload "${importState.mediaRootName}" (${importState.mediaItems.length} files) & auto-link all media in one go!`
         : (mediaState.map ? `\nAuto-link media: Using "${mediaState.map.folderName}"` : '');
       if (!window.confirm(
-        `ePilot: Import "${importState.rootFolderName}" (${importState.folderOrder.length} folders, ${importState.items.length} .htm files) into:\n\n${destPath}${mediaLine}\n\nCustom Attributes: ePilot will pre-fill JS Theme = ${FIXED_JS_THEME} & auto-detected Content Type on Article #1, then copy your attributes and auto-set Content Type for every remaining article.\nMode: ${postLabel}\nSkip existing: ${skipExisting ? 'Yes' : 'No'}\n\nClick OK to proceed.`
+        `ePilot: Import "${importState.rootFolderName}" (${importState.folderOrder.length} folders, ${importState.items.length} .htm files) into:\n\n${destPath}${mediaLine}\n\nCustom Attributes: ePilot will pre-fill JS Theme = ${FIXED_JS_THEME}, Document Access = Everyone & auto-detected Content Type on Article #1, then copy your attributes and auto-set Content Type for every remaining article.\nMode: ${postLabel}\nSkip existing: ${skipExisting ? 'Yes' : 'No'}\n\nClick OK to proceed.`
       )) {
         return;
       }
@@ -8270,6 +8271,9 @@ renderList();
               }
             } else {
               const attrsToApply = importState.capturedTemplate.map((a) => ({ ...a }));
+              if (!attrsToApply.some((a) => a.name.toLowerCase() === 'document access')) {
+                attrsToApply.push({ name: 'Document Access', value: 'Everyone' });
+              }
               if (autoCtype) {
                 const tplCtype = (attrsToApply.find((a) => a.name.toLowerCase() === 'content type') || {}).value || 'General';
                 chosenCtype = inferContentType(targetFolderObj.path, title, tplCtype);
