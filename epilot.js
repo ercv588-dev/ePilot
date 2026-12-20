@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.2.8';
+  const VERSION = '8.2.9';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6730,9 +6730,23 @@ window.addEventListener('message', (e) => {
     const serviceHost = (mediaState.auth && mediaState.auth.serviceHost) || '';
     if (!tok) { if (preOpenedTab && !preOpenedTab.closed) preOpenedTab.close(); return; }
     try {
+      const detectPortalId = () => {
+        try {
+          for (const st of [sessionStorage, localStorage]) {
+            for (let i = 0; i < st.length; i++) {
+              const k = st.key(i) || '';
+              const v = st.getItem(k) || '';
+              const m = v.match(/"portalId"\s*:\s*"?(\d{4,})"?/i) || k.match(/portalId=(\d{4,})/i);
+              if (m && m[1]) return m[1];
+            }
+          }
+        } catch (_) {}
+        return '0';
+      };
       const uObj = new URL(url, window.location.origin);
       if (deptId) uObj.searchParams.set('departmentId', deptId);
       if (effArtId) uObj.searchParams.set('articleId', effArtId);
+      if (!uObj.searchParams.get('portalId')) uObj.searchParams.set('portalId', detectPortalId());
       const fetchUrl = uObj.toString();
       let r = await fetch(fetchUrl, { headers: { Authorization: `Bearer ${tok}`, Accept: '*/*' } });
       if (r.status === 401 || r.status === 403) {
@@ -6745,19 +6759,34 @@ window.addEventListener('message', (e) => {
         if (msUrl) showInTab(msUrl);
         return;
       }
-      // Fallback: if /v1/asset/<id> still returned 4xx, look up asset metadata via /v1/assets?assetId=<id>&departmentId=<deptId>
+      // Fallback: try Media Server library download & metadata endpoints if /v1/asset/<id> still rejected
       if (!r.ok && deptId) {
         const idM = url.match(/\/media-server\/v1\/asset\/([^/?#]+)/i);
         if (idM && idM[1]) {
-          const host = serviceHost || (new URL(url)).origin;
-          const metaResp = await fetch(`${host}/media-server/v1/assets?departmentId=${encodeURIComponent(deptId)}&assetId=${encodeURIComponent(idM[1])}`, {
-            headers: { Authorization: `Bearer ${tok}`, Accept: 'application/json' },
-          });
-          if (metaResp.ok) {
-            const md = await metaResp.json();
-            const item = Array.isArray(md) ? md[0] : (md && (md.asset || (md.assets && md.assets[0]) || (md.items && md.items[0]) || md.data || md));
-            const directUrl = item && (item.url || item.signedUrl || item.downloadUrl || item.presignedUrl || (item.location && tenantId ? `${host}/media-server/public/inline/${tenantId}/${item.location}` : ''));
-            if (directUrl) { showInTab(directUrl); return; }
+          const aid = encodeURIComponent(idM[1]);
+          const did = encodeURIComponent(deptId);
+          const host = serviceHost || uObj.origin;
+          const altUrls = [
+            `${host}/media-server/v1/download/file/${aid}?departmentId=${did}`,
+            `${host}/media-server/v1/assets/download?departmentId=${did}&assetId=${aid}`,
+            `${host}/media-server/v1/asset/${aid}/content?departmentId=${did}`,
+          ];
+          for (const au of altUrls) {
+            try {
+              const ar = await fetch(au, { headers: { Authorization: `Bearer ${tok}`, Accept: '*/*' } });
+              if (ar.ok) { r = ar; break; }
+            } catch (_) {}
+          }
+          if (!r.ok) {
+            const metaResp = await fetch(`${host}/media-server/v1/assets?departmentId=${did}&assetId=${aid}`, {
+              headers: { Authorization: `Bearer ${tok}`, Accept: 'application/json' },
+            });
+            if (metaResp.ok) {
+              const md = await metaResp.json();
+              const item = Array.isArray(md) ? md[0] : (md && (md.asset || (md.assets && md.assets[0]) || (md.items && md.items[0]) || md.data || md));
+              const directUrl = item && (item.url || item.signedUrl || item.downloadUrl || item.presignedUrl || (item.location && tenantId ? `${host}/media-server/public/inline/${tenantId}/${item.location}` : ''));
+              if (directUrl) { showInTab(directUrl); return; }
+            }
           }
         }
       }
