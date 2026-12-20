@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.2.1';
+  const VERSION = '8.2.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6704,6 +6704,35 @@ window.addEventListener('message', (e) => {
     }
     const titleEl = document.querySelector('.article-name-component_input-span') || document.querySelector('input[name="articleName"], input[data-testid*="article-name" i]');
     const artTitle = cleanText(titleEl ? (titleEl.getAttribute('title') || titleEl.value || titleEl.textContent) : '') || 'Article Preview';
+    const selFolder = getSelectedFolderRow();
+    const folderPath = selFolder ? (computeFolderPath(selFolder) || getFolderInfo(selFolder).name || '') : '';
+    const selArtRow = document.querySelector('tr.selected, tr[aria-selected="true"], .article-list-item.selected, [data-testid*="article-list" i] .selected');
+    const rowMeta = selArtRow ? parseArticleRowMetadata(selArtRow) : {};
+    const artId = rowMeta.articleId || parseArticleIdFromUrl() || '';
+    const stageEl = document.querySelector('[data-testid="button-article-stage"] #article-workflow-stage .article_stage');
+    const stage = cleanText((stageEl && (stageEl.getAttribute('title') || stageEl.textContent)) || rowMeta.stage || '');
+    const modByEl = document.querySelector('#summary-last-modified-by, [data-testid="label-article-properties-additional-details-last-modified-by-value"]');
+    const modOnEl = document.querySelector('#summary-last-modified-on, [data-testid="label-article-properties-additional-details-last-modified-on-value"]');
+    const modBy = cleanText((modByEl && modByEl.textContent) || rowMeta.lastModifiedBy || '');
+    const modOn = cleanText((modOnEl && modOnEl.textContent) || rowMeta.lastModifiedOn || '');
+    const attrTitles = Array.from(document.querySelectorAll('[data-testid="label-article-custom-attribute-title"]'));
+    const attrValues = Array.from(document.querySelectorAll('[data-testid="label-article-custom-attribute-value"]'));
+    const customAttrs = [];
+    for (let i = 0; i < Math.max(attrTitles.length, attrValues.length); i++) {
+      const k = cleanText(attrTitles[i] ? attrTitles[i].textContent : '');
+      const v = cleanText(attrValues[i] ? attrValues[i].textContent : '');
+      if (k && v) customAttrs.push({ k, v });
+    }
+    const tmpDoc = new DOMParser().parseFromString(bodyHtml, 'text/html');
+    const plainWords = (cleanText(tmpDoc.body ? tmpDoc.body.textContent : '') || '').split(/\s+/).filter(Boolean).length;
+    const imgCount = tmpDoc.querySelectorAll('img').length;
+    const tblCount = tmpDoc.querySelectorAll('table').length;
+    const hasDetails = Boolean(modBy || modOn || customAttrs.length);
+    const detailsHtml = hasDetails ? `<div id="pv-details" class="pv-details" style="display:none;">` +
+      (modBy ? `<div><b>Modified By</b><span>${escapeHtml(modBy)}</span></div>` : '') +
+      (modOn ? `<div><b>Modified On</b><span>${escapeHtml(modOn)}</span></div>` : '') +
+      customAttrs.map((a) => `<div><b>${escapeHtml(a.k)}</b><span>${escapeHtml(a.v)}</span></div>`).join('') +
+      `</div>` : '';
     const baseTag = `<base href="${escapeHtml(window.location.origin)}/" target="_blank" />`;
     const previewHtml = `<!DOCTYPE html>
 <html lang="en">
@@ -6711,16 +6740,27 @@ window.addEventListener('message', (e) => {
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 ${baseTag}
-<title>${escapeHtml(artTitle)} — ePilot Preview</title>
+<title>${escapeHtml(artId ? `${artId} · ${artTitle}` : artTitle)} — ePilot Preview</title>
 <style>
   *,*::before,*::after{box-sizing:border-box;}
   html,body{margin:0;padding:0;min-height:100%;background:#eef0f4;color:#111827;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased;}
-  .pv-bar{position:sticky;top:0;z-index:20;background:#ffffff;border-bottom:1px solid #cbd5e1;padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;}
-  .pv-title{display:flex;align-items:center;gap:8px;min-width:0;font-size:13.5px;font-weight:700;color:#0f172a;}
-  .pv-title span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .pv-pdf{background:#b91c1c;color:#ffffff;border:none;border-radius:7px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;}
+  .pv-bar{position:sticky;top:0;z-index:20;background:#ffffff;border-bottom:1px solid #cbd5e1;padding:8px 20px;display:flex;align-items:center;justify-content:space-between;gap:14px;}
+  .pv-meta{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px;}
+  .pv-bc{font-size:11px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .pv-title-row{display:flex;align-items:center;gap:7px;min-width:0;flex-wrap:wrap;}
+  .pv-title-txt{font-size:14.5px;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
+  .pv-pill{font-size:10.5px;font-weight:700;padding:1.5px 7px;border-radius:999px;white-space:nowrap;flex-shrink:0;}
+  .pv-pill-id{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;}
+  .pv-pill-stage{background:#dcfce7;color:#047857;border:1px solid #86efac;}
+  .pv-stats{font-size:11px;color:#64748b;white-space:nowrap;flex-shrink:0;}
+  .pv-acts{display:flex;align-items:center;gap:6px;flex-shrink:0;}
+  .pv-btn{background:#f8fafc;color:#0f172a;border:1px solid #cbd5e1;border-radius:7px;padding:5px 10px;font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap;}
+  .pv-btn:hover{background:#f1f5f9;}
+  .pv-pdf{background:#b91c1c;color:#ffffff;border:none;border-radius:7px;padding:6px 12px;font-size:11.5px;font-weight:700;cursor:pointer;flex-shrink:0;white-space:nowrap;}
   .pv-pdf:hover{background:#991b1b;}
-  .pv-wrap{padding:24px 20px 44px;}
+  .pv-details{background:#f8fafc;border-bottom:1px solid #cbd5e1;padding:10px 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px 14px;font-size:11.5px;color:#0f172a;}
+  .pv-details b{display:block;font-size:9.5px;text-transform:uppercase;letter-spacing:0.04em;color:#64748b;margin-bottom:2px;}
+  .pv-wrap{padding:20px 20px 44px;}
   .pv-card{max-width:960px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 8px 28px rgba(15,23,42,0.09);padding:32px 40px;font-size:14.5px;line-height:1.65;overflow:hidden;}
   #custom-article-div{max-width:100%;}
   .overview{margin-bottom:22px;}
@@ -6766,14 +6806,26 @@ ${baseTag}
   .pv-lb-x{border:1px solid #cbd5e1;background:#ffffff;color:#334155;border-radius:7px;width:28px;height:28px;cursor:pointer;font-size:16px;line-height:1;}
   .pv-lb-body{padding:16px;overflow:auto;text-align:center;background:#ffffff;}
   .pv-lb-body img{max-width:100%;max-height:74vh;height:auto;border-radius:6px;}
-  @media print{.pv-bar,.pv-lb{display:none !important;}.pv-wrap{padding:0;}.pv-card{border:none;box-shadow:none;padding:12px 16px;max-width:none;}.ref-target{display:block;margin:10px 0;}}
+  @media print{.pv-bar,.pv-details,.pv-lb{display:none !important;}.pv-wrap{padding:0;}.pv-card{border:none;box-shadow:none;padding:12px 16px;max-width:none;}.ref-target{display:block;margin:10px 0;}}
 </style>
 </head>
 <body>
 <div class="pv-bar">
-  <div class="pv-title"><span style="color:#2563eb;">Article Preview</span><span style="color:#cbd5e1;">·</span><span>${escapeHtml(artTitle)}</span></div>
-  <button type="button" class="pv-pdf" onclick="window.print()">Download PDF</button>
+  <div class="pv-meta">
+    ${folderPath ? `<div class="pv-bc" title="${escapeHtml(folderPath)}">${escapeHtml(folderPath.replace(/\s*>\s*/g, ' › '))}</div>` : ''}
+    <div class="pv-title-row">
+      <span class="pv-title-txt" title="${escapeHtml(artTitle)}">${escapeHtml(artTitle)}</span>
+      ${artId ? `<span class="pv-pill pv-pill-id">${escapeHtml(artId)}</span>` : ''}
+      ${stage ? `<span class="pv-pill pv-pill-stage">${escapeHtml(stage)}</span>` : ''}
+      <span class="pv-stats">${plainWords}w · ${imgCount} img · ${tblCount} tbl</span>
+    </div>
+  </div>
+  <div class="pv-acts">
+    ${hasDetails ? `<button type="button" class="pv-btn" onclick="var d=document.getElementById('pv-details');var o=d.style.display==='none';d.style.display=o?'grid':'none';this.textContent=o?'Hide Details':'Details';">Details</button>` : ''}
+    <button type="button" class="pv-pdf" onclick="window.print()">Download PDF</button>
+  </div>
 </div>
+${detailsHtml}
 <div class="pv-wrap"><div class="pv-card">${bodyHtml}</div></div>
 <div id="pv-lb" class="pv-lb"><div class="pv-lb-card"><div class="pv-lb-top"><span id="pv-lb-t"></span><button type="button" class="pv-lb-x" aria-label="Close">&times;</button></div><div class="pv-lb-body" id="pv-lb-b"></div></div></div>
 <${'script'}>
