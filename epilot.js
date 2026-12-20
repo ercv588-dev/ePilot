@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.5.4';
+  const VERSION = '8.5.5';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3082,12 +3082,38 @@ function renderTree(scrollActive = false) {
   renderReader(curArt);
 }
 
-function copyText(str, btn, label) {
-  navigator.clipboard.writeText(str || '').then(() => {
-    const orig = btn.textContent;
-    btn.textContent = 'Copied!';
-    setTimeout(() => { btn.textContent = orig; }, 1400);
-  }).catch(() => {});
+function copyText(str, btn) {
+  const flash = () => {
+    if (!btn) return;
+    const orig = btn.dataset.origLabel || btn.textContent;
+    btn.dataset.origLabel = orig;
+    btn.textContent = '\u2713 Copied!';
+    btn.style.background = '#ecfdf5';
+    btn.style.color = '#047857';
+    btn.style.borderColor = '#6ee7b7';
+    clearTimeout(btn._copyTimer);
+    btn._copyTimer = setTimeout(() => {
+      btn.textContent = orig;
+      btn.style.background = '';
+      btn.style.color = '';
+      btn.style.borderColor = '';
+    }, 1400);
+  };
+  const fallback = () => {
+    const ta = document.createElement('textarea');
+    ta.value = str || '';
+    ta.style.cssText = 'position:fixed;opacity:0;left:-9999px;top:0;';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try { if (document.execCommand('copy')) flash(); } catch (_) {}
+    ta.remove();
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(str || '').then(flash, fallback);
+  } else {
+    fallback();
+  }
 }
 
 function formatHtml(raw) {
@@ -7002,13 +7028,29 @@ ${baseTag}
     propsBtn.textContent=o?'Hide Props':'Properties';
   });
   var copyWithFlash=function(str,btn){
-    var orig=btn.textContent;
-    var ok=function(){btn.textContent='\u2713 Copied';setTimeout(function(){btn.textContent=orig;},1300);};
-    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(str||'').then(ok,function(){});}
-    else{var ta=document.createElement('textarea');ta.value=str||'';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');ok();}catch(e){}ta.remove();}
+    var orig=btn.getAttribute('data-orig')||btn.textContent;
+    btn.setAttribute('data-orig',orig);
+    var ok=function(){
+      btn.textContent='\u2713 Copied!';
+      btn.style.background='#ecfdf5';
+      btn.style.color='#047857';
+      btn.style.borderColor='#6ee7b7';
+      clearTimeout(btn._ct);
+      btn._ct=setTimeout(function(){btn.textContent=orig;btn.style.background='';btn.style.color='';btn.style.borderColor='';},1400);
+    };
+    var fb=function(){
+      var ta=document.createElement('textarea');
+      ta.value=str||'';
+      ta.style.cssText='position:fixed;opacity:0;left:-9999px;top:0;';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try{if(document.execCommand('copy'))ok();}catch(e){}
+      ta.remove();
+    };
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(str||'').then(ok,fb);}
+    else{fb();}
   };
-  var cTxt=document.getElementById('pv-btn-copy-txt');
-  if(cTxt)cTxt.addEventListener('click',function(){copyWithFlash(rawText,cTxt);});
   var cHtml=document.getElementById('pv-btn-copy-html');
   if(cHtml)cHtml.addEventListener('click',function(){copyWithFlash(rawHtml,cHtml);});
   var pdfBtn=document.getElementById('pv-btn-pdf');
