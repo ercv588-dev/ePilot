@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.9.3';
+  const VERSION = '8.0.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1681,6 +1681,8 @@
       reviewState.counts = { reviewed: 0, clean: 0, comments: 0, linkIssues: 0 };
       reviewState.mediaCache = new Map();
       if (ui.revLog) ui.revLog.innerHTML = '';
+      revLogFilter = 'all';
+      applyReviewLogFilter();
       ui.accuracy.style.display = 'none';
       updateButtons();
       updateStatsUI();
@@ -3310,7 +3312,31 @@ renderList();
     apply: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
     eye: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
     spinWhite: '<svg class="egs-tr-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></svg>',
+    search: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+    okCircle: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#dcfce7"/><path d="M8 12.5l2.5 2.5L16 9.5" stroke="#059669" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    warnTri: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" fill="#fef3c7" stroke="#d97706" stroke-width="2" stroke-linejoin="round"/><line x1="12" y1="9" x2="12" y2="13" stroke="#d97706" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17" r="1" fill="#d97706"/></svg>',
+    errCircle: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#ffe4e6"/><path d="M15 9l-6 6M9 9l6 6" stroke="#dc2626" stroke-width="2.3" stroke-linecap="round"/></svg>',
+    skipCircle: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#f1f5f9"/><path d="M9 8.5l4.5 3.5L9 15.5V8.5zM15.5 8.5v7" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    comment: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" fill="#dbeafe" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    linkIcon: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" stroke="#be123c" stroke-width="2.2" stroke-linecap="round"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" stroke="#be123c" stroke-width="2.2" stroke-linecap="round"/></svg>',
+    cloud: '<svg width="13" height="13" viewBox="0 0 24 24" fill="#e0f2fe" stroke="#0284c7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>',
+    folderSm: '<svg width="13" height="13" viewBox="0 0 24 24" fill="#fef3c7" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+    infoCircle: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#e0f2fe"/><line x1="12" y1="16" x2="12" y2="12" stroke="#0284c7" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="8" r="1" fill="#0284c7"/></svg>',
   };
+
+  function logIconHtml(icon) {
+    const raw = String(icon || '').trim();
+    if (raw === '✅' || raw === '✓') return SVG.okCircle;
+    if (raw === '⚠️' || raw === '⚠') return SVG.warnTri;
+    if (raw === '❌' || raw === '🛑') return SVG.errCircle;
+    if (raw === '⏭️' || raw === '⏭') return SVG.skipCircle;
+    if (raw === '💬') return SVG.comment;
+    if (raw === '🔗') return SVG.linkIcon;
+    if (raw === '☁️' || raw === '☁') return SVG.cloud;
+    if (raw === '📁') return SVG.folderSm;
+    if (raw === 'ℹ️' || raw === 'ℹ') return SVG.infoCircle;
+    return `<span>${escapeHtml(raw)}</span>`;
+  }
 
   const panel = document.createElement('div');
   panel.id = PANEL_ID;
@@ -3323,9 +3349,9 @@ renderList();
     'background:#ffffff',
     'color:#0f172a',
     'color-scheme:light',
-    'border:1px solid #cbd5e1',
+    'border:1px solid rgba(203,213,225,0.88)',
     'border-radius:14px',
-    'box-shadow:0 18px 46px rgba(15,23,42,0.18),0 2px 8px rgba(15,23,42,0.08)',
+    'box-shadow:0 22px 54px -10px rgba(15,23,42,0.20),0 6px 16px -4px rgba(15,23,42,0.08),0 0 0 1px rgba(15,23,42,0.05)',
     'z-index:2147483647',
     'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif',
     'font-size:12.5px',
@@ -3344,8 +3370,21 @@ renderList();
       #${PANEL_ID} button:not(:disabled):active{transform:translateY(0.5px);}
       #${PANEL_ID} .egs-icon-btn{width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.16);color:#ffffff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}
       #${PANEL_ID} .egs-icon-btn:hover{background:rgba(255,255,255,0.22);border-color:rgba(255,255,255,0.32);color:#ffffff;filter:none;}
-      #${PANEL_ID} .egs-card{background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:7px 10px;}
+      #${PANEL_ID} .egs-card{background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:7px 10px;transition:border-color 0.15s,background 0.15s,box-shadow 0.15s;}
       #${PANEL_ID} .egs-card > div:first-child{font-variant-numeric:tabular-nums;}
+      #${PANEL_ID} .egs-filter-card{cursor:pointer;user-select:none;}
+      #${PANEL_ID} .egs-filter-card:hover{border-color:#93c5fd;background:#f8faff;}
+      #${PANEL_ID} .egs-filter-card.is-on{border-color:#2563eb;background:#eff6ff;box-shadow:0 0 0 2px rgba(37,99,235,0.14);}
+      #${PANEL_ID} .egs-mini-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:#f8fafc;border:1px solid #e2e8f0;font-variant-numeric:tabular-nums;transition:border-color 0.15s,background 0.15s;}
+      #${PANEL_ID} .egs-mini-pill.is-clickable{cursor:pointer;user-select:none;}
+      #${PANEL_ID} .egs-mini-pill.is-clickable:hover{border-color:#93c5fd;background:#eff6ff;}
+      #${PANEL_ID} .egs-mini-pill.is-on{border-color:#059669;background:#ecfdf5;box-shadow:0 0 0 2px rgba(5,150,105,0.14);}
+      @keyframes egs-shimmer{0%{background-position:200% 0;}100%{background-position:-200% 0;}}
+      #${PANEL_ID} #egs-bar{transition:width 0.28s ease,background 0.3s ease;}
+      #${PANEL_ID} #egs-bar.egs-bar-run{background:linear-gradient(90deg,#2563eb 0%,#38bdf8 40%,#60a5fa 50%,#2563eb 100%) !important;background-size:200% 100% !important;animation:egs-shimmer 1.8s linear infinite;}
+      #${PANEL_ID} #egs-bar.egs-bar-done{background:linear-gradient(90deg,#10b981,#059669) !important;animation:none !important;}
+      #${PANEL_ID} .egs-tr-search-in{width:100%;height:26px;padding:0 24px 0 26px;border:1px solid #cbd5e1;border-radius:8px;font-size:11.5px;color:#0f172a;background:#f8fafc;outline:none;transition:border-color 0.15s,box-shadow 0.15s,background 0.15s;}
+      #${PANEL_ID} .egs-tr-search-in:focus{border-color:#2563eb;background:#ffffff;box-shadow:0 0 0 2.5px rgba(37,99,235,0.14);}
       #${PANEL_ID} .egs-tab-tree-btn{height:35px;padding:0 13px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;border:1.5px solid #cbd5e1;background:#f8fafc;color:#334155;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;flex-shrink:0;}
       #${PANEL_ID} .egs-tab-tree-btn:hover{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;filter:none;}
       #${PANEL_ID} .egs-tab-trigger{width:100%;height:35px;padding:0 11px;font-size:12.5px;font-weight:700;color:#0f172a;background:#eff6ff;border:1.5px solid #2563eb;border-radius:9px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;}
@@ -3471,20 +3510,20 @@ renderList();
             <div id="egs-s-articles" style="font-weight:700;font-size:13px;color:#2563eb;">0</div>
             <div style="font-size:9.5px;color:#475569;">Articles</div>
           </div>
-          <div class="egs-card" style="padding:5px 4px;">
+          <div id="egs-card-rv-issues" class="egs-card egs-filter-card" data-rev-filter="comments" title="Click to filter review log by comments" style="padding:5px 4px;">
             <div id="egs-rv-issues" style="font-weight:700;font-size:13px;color:#b45309;">0</div>
             <div style="font-size:9.5px;color:#475569;">Comments</div>
           </div>
-          <div class="egs-card" style="padding:5px 4px;">
+          <div id="egs-card-rv-links" class="egs-card egs-filter-card" data-rev-filter="links" title="Click to filter review log by link issues" style="padding:5px 4px;">
             <div id="egs-rv-links" style="font-weight:700;font-size:13px;color:#be123c;">0</div>
             <div style="font-size:9.5px;color:#475569;">Link Issues</div>
           </div>
         </div>
 
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:#475569;padding:0 2px;">
-          <span>Clean: <b id="egs-rv-clean" style="color:#047857;">0</b></span>
-          <span>Locked: <b id="egs-s-locked" style="color:#b45309;">0</b></span>
-          <span>Empty: <b id="egs-s-empty" style="color:#be123c;">0</b></span>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:#475569;padding:0 1px;gap:6px;">
+          <span id="egs-pill-rv-clean" class="egs-mini-pill is-clickable" data-rev-filter="clean" title="Click to filter review log by clean articles">Clean <b id="egs-rv-clean" style="color:#047857;">0</b></span>
+          <span class="egs-mini-pill">Locked <b id="egs-s-locked" style="color:#b45309;">0</b></span>
+          <span class="egs-mini-pill">Empty <b id="egs-s-empty" style="color:#be123c;">0</b></span>
         </div>
 
         <div id="egs-accuracy" style="display:none;border-radius:8px;padding:6px 9px;font-size:11.5px;border:1px solid #34d399;background:#ecfdf5;color:#047857;"></div>
@@ -3514,11 +3553,17 @@ renderList();
           <div style="display:flex;gap:4px;align-items:center;">
             <button id="egs-tr-f-all" class="egs-tr-pill is-on">All</button>
             <button id="egs-tr-f-err" class="egs-tr-pill">Errors</button>
+            <button id="egs-tr-search-btn" class="egs-tr-pill" title="Quick search folders &amp; articles" style="width:24px;height:22px;padding:0;display:inline-flex;align-items:center;justify-content:center;">${SVG.search}</button>
           </div>
           <div style="display:flex;gap:6px;align-items:center;min-width:0;">
             <span id="egs-tree-count" style="font-size:10.5px;color:#334155;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;">0/0</span>
             <button id="egs-tr-toggle-all" class="egs-tr-pill" title="Collapse or expand all folders">Collapse</button>
           </div>
+        </div>
+        <div id="egs-tr-search-wrap" style="display:none;position:relative;align-items:center;">
+          <span style="position:absolute;left:8px;top:50%;transform:translateY(-50%);color:#94a3b8;display:inline-flex;pointer-events:none;">${SVG.search}</span>
+          <input id="egs-tr-search" type="text" class="egs-tr-search-in" placeholder="Filter folders or articles..." autocomplete="off" />
+          <button id="egs-tr-search-clear" type="button" title="Clear search" style="display:none;position:absolute;right:5px;top:50%;transform:translateY(-50%);width:18px;height:18px;border:none;background:transparent;color:#64748b;cursor:pointer;font-size:13px;line-height:1;padding:0;">&times;</button>
         </div>
         <div style="position:relative;">
           <div id="egs-tree-list" style="max-height:345px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:10px;padding:6px;background:#ffffff;font-size:11.5px;display:flex;flex-direction:column;gap:0;box-shadow:0 1px 2px rgba(15,23,42,0.04) inset;">
@@ -3829,6 +3874,13 @@ renderList();
     treeFilterAll: panel.querySelector('#egs-tr-f-all'),
     treeFilterErr: panel.querySelector('#egs-tr-f-err'),
     treeToggleAll: panel.querySelector('#egs-tr-toggle-all'),
+    treeSearchBtn: panel.querySelector('#egs-tr-search-btn'),
+    treeSearchWrap: panel.querySelector('#egs-tr-search-wrap'),
+    treeSearchInput: panel.querySelector('#egs-tr-search'),
+    treeSearchClear: panel.querySelector('#egs-tr-search-clear'),
+    revCardIssues: panel.querySelector('#egs-card-rv-issues'),
+    revCardLinks: panel.querySelector('#egs-card-rv-links'),
+    revPillClean: panel.querySelector('#egs-pill-rv-clean'),
     actSubfolders: panel.querySelector('#egs-act-subfolders'),
     actCheckIn: panel.querySelector('#egs-act-checkin'),
     actPublish: panel.querySelector('#egs-act-publish'),
@@ -3960,11 +4012,20 @@ renderList();
     updateHeaderProgress();
   }
 
+  function syncBarStyle(pct) {
+    if (!ui.bar) return;
+    ui.bar.style.width = `${pct}%`;
+    const isDone = pct >= 100;
+    const isLive = state.running && !state.paused && pct > 0 && pct < 100;
+    ui.bar.classList.toggle('egs-bar-done', isDone);
+    ui.bar.classList.toggle('egs-bar-run', isLive);
+  }
+
   function setTabProgress(tab, pct) {
     const clamped = Math.max(0, Math.min(100, Math.round(pct || 0)));
     tabProgress[tab] = clamped;
     if (currentTab === tab || (currentTab === 'tree' && activeRunTab === tab)) {
-      ui.bar.style.width = `${clamped}%`;
+      syncBarStyle(clamped);
     }
   }
 
@@ -4154,6 +4215,8 @@ renderList();
     }
     if (!state.running) {
       if (ui.elapsed) ui.elapsed.style.display = 'none';
+      const curKey = currentTab === 'tree' ? (activeRunTab || lastToolTab || 'overview') : currentTab;
+      syncBarStyle(tabProgress[curKey] || 0);
       if (prevRunningForTitle) {
         prevRunningForTitle = false;
         playDoneChime();
@@ -4175,10 +4238,17 @@ renderList();
     const minimized = ui.body.style.display === 'none';
     const foldTxt = state.stats.foldersTotal > 0 ? `${state.stats.foldersDone}/${state.stats.foldersTotal} · ` : '';
     const pausePrefix = state.paused ? '⏸ ' : '';
+    const curPct = tabProgress[activeRunTab] || 0;
+    let etaTxt = '';
+    if (!state.paused && curPct >= 8 && curPct < 100 && sec >= 6) {
+      const remSec = Math.max(1, Math.round((sec * (100 - curPct)) / curPct));
+      etaTxt = remSec < 60 ? ` · ~${remSec}s left` : ` · ~${Math.ceil(remSec / 60)}m left`;
+    }
     if (ui.elapsed) {
       ui.elapsed.style.display = 'inline';
-      ui.elapsed.textContent = minimized ? `${pausePrefix}${foldTxt}${mm}:${ss}` : `${pausePrefix}${mm}:${ss}`;
+      ui.elapsed.textContent = minimized ? `${pausePrefix}${foldTxt}${mm}:${ss}` : `${pausePrefix}${mm}:${ss}${etaTxt}`;
     }
+    if (currentTab === activeRunTab || currentTab === 'tree') syncBarStyle(curPct);
     document.title = `${state.paused ? '⏸' : '●'} ${foldTxt}${mm}:${ss} · ePilot`;
   }
 
@@ -4218,7 +4288,7 @@ renderList();
       ui.tabTree.style.color = isTree ? '#ffffff' : '#334155';
     }
     const barKey = isTree ? (activeRunTab || lastToolTab || 'overview') : name;
-    ui.bar.style.width = `${tabProgress[barKey] || 0}%`;
+    syncBarStyle(tabProgress[barKey] || 0);
     if (isTree) renderLiveTree(true);
     if (name === 'media' && typeof updateMediaButtons === 'function') updateMediaButtons();
   }
@@ -4301,8 +4371,8 @@ renderList();
   function addActionLog(icon, text, color = '#334155') {
     const darkMap = { '#0369a1': '#0369a1', '#047857': '#047857', '#b91c1c': '#be123c', '#6b7280': '#475569', '#374151': '#334155' };
     const row = document.createElement('div');
-    row.style.cssText = `color:${darkMap[color] || color};line-height:1.35;word-break:break-word;`;
-    row.textContent = `${icon} ${text}`;
+    row.style.cssText = `display:flex;gap:6px;align-items:flex-start;color:${darkMap[color] || color};line-height:1.35;word-break:break-word;`;
+    row.innerHTML = `<span style="display:inline-flex;margin-top:1px;flex-shrink:0;">${logIconHtml(icon)}</span><span>${escapeHtml(text)}</span>`;
     ui.actLog.appendChild(row);
     ui.actLog.scrollTop = ui.actLog.scrollHeight;
     actionState.logEntries.push({ time: new Date().toISOString(), status: icon, text });
@@ -5181,8 +5251,8 @@ renderList();
   function addUploadLog(icon, text, color = '#334155') {
     const darkMap = { '#0369a1': '#0369a1', '#047857': '#047857', '#b91c1c': '#be123c', '#6b7280': '#475569', '#4f46e5': '#2563eb', '#374151': '#334155' };
     const row = document.createElement('div');
-    row.style.cssText = `color:${darkMap[color] || color};line-height:1.35;word-break:break-word;`;
-    row.textContent = `${icon} ${text}`;
+    row.style.cssText = `display:flex;gap:6px;align-items:flex-start;color:${darkMap[color] || color};line-height:1.35;word-break:break-word;`;
+    row.innerHTML = `<span style="display:inline-flex;margin-top:1px;flex-shrink:0;">${logIconHtml(icon)}</span><span>${escapeHtml(text)}</span>`;
     ui.upLog.appendChild(row);
     ui.upLog.scrollTop = ui.upLog.scrollHeight;
     uploadState.logEntries.push({ time: new Date().toISOString(), status: icon, text });
@@ -5873,6 +5943,7 @@ renderList();
 
   let treeFilterMode = 'all';
   let treeAllCollapsed = false;
+  let treeSearchQuery = '';
   const TR_SVG = {
     spin: '<svg class="egs-tr-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></svg>',
     done: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#dcfce7"/><path d="M8 12.5l2.5 2.5L16 9.5" stroke="#059669" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -5916,6 +5987,50 @@ renderList();
       ui.treeToggleAll.textContent = treeAllCollapsed ? 'Expand' : 'Collapse';
       renderLiveTree(false);
     });
+  }
+  if (ui.treeSearchBtn && ui.treeSearchWrap && ui.treeSearchInput) {
+    const syncSearchUI = () => {
+      const open = ui.treeSearchWrap.style.display !== 'none';
+      ui.treeSearchBtn.classList.toggle('is-on', open || !!treeSearchQuery);
+      if (ui.treeSearchClear) ui.treeSearchClear.style.display = treeSearchQuery ? 'inline-flex' : 'none';
+    };
+    ui.treeSearchBtn.addEventListener('click', () => {
+      const opening = ui.treeSearchWrap.style.display === 'none';
+      ui.treeSearchWrap.style.display = opening ? 'flex' : 'none';
+      if (opening) {
+        ui.treeSearchInput.focus();
+        ui.treeSearchInput.select();
+      } else if (treeSearchQuery) {
+        treeSearchQuery = '';
+        ui.treeSearchInput.value = '';
+        renderLiveTree(false);
+      }
+      syncSearchUI();
+    });
+    ui.treeSearchInput.addEventListener('input', () => {
+      treeSearchQuery = ui.treeSearchInput.value.trim().toLowerCase();
+      syncSearchUI();
+      renderLiveTree(false);
+    });
+    ui.treeSearchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        treeSearchQuery = '';
+        ui.treeSearchInput.value = '';
+        ui.treeSearchWrap.style.display = 'none';
+        syncSearchUI();
+        renderLiveTree(false);
+      }
+    });
+    if (ui.treeSearchClear) {
+      ui.treeSearchClear.addEventListener('click', () => {
+        treeSearchQuery = '';
+        ui.treeSearchInput.value = '';
+        ui.treeSearchInput.focus();
+        syncSearchUI();
+        renderLiveTree(false);
+      });
+    }
   }
 
   function renderLiveTree(autoScroll = false) {
@@ -5962,9 +6077,28 @@ renderList();
     }
 
     // Determine which folders have subfolders and which are hidden by a collapsed ancestor
+    const q = treeSearchQuery;
     const folderHasSub = state.folders.map((f, i) => i + 1 < state.folders.length && (state.folders[i + 1].relativeDepth || 0) > (f.relativeDepth || 0));
+    const folderMatchesSearch = q ? new Array(state.folders.length).fill(false) : null;
+    if (q) {
+      for (let i = state.folders.length - 1; i >= 0; i--) {
+        const f = state.folders[i];
+        const selfHit = String(f.name || '').toLowerCase().includes(q) || (f.treeArticles || []).some((a) => String(a.title || '').toLowerCase().includes(q));
+        if (selfHit) {
+          folderMatchesSearch[i] = true;
+          let curDepth = f.relativeDepth || 0;
+          for (let p = i - 1; p >= 0; p--) {
+            const pd = state.folders[p].relativeDepth || 0;
+            if (pd < curDepth) {
+              folderMatchesSearch[p] = true;
+              curDepth = pd;
+            }
+          }
+        }
+      }
+    }
     const hiddenByAncestor = new Array(state.folders.length).fill(false);
-    if (treeFilterMode !== 'errors') {
+    if (treeFilterMode !== 'errors' && !q) {
       let collapsedDepth = null;
       for (let i = 0; i < state.folders.length; i++) {
         const d = state.folders[i].relativeDepth || 0;
@@ -5984,6 +6118,7 @@ renderList();
     const hasSiblingAfter = (rowIdx, targetDepth) => {
       for (let j = rowIdx + 1; j < state.folders.length; j++) {
         if (hiddenByAncestor[j]) continue;
+        if (folderMatchesSearch && !folderMatchesSearch[j]) continue;
         const nd = Math.min(state.folders[j].relativeDepth || 0, 6);
         if (nd < targetDepth) return false;
         if (nd === targetDepth) return true;
@@ -5993,6 +6128,7 @@ renderList();
 
     const rendered = state.folders.map((f, i) => {
       if (hiddenByAncestor[i]) return '';
+      if (folderMatchesSearch && !folderMatchesSearch[i]) return '';
       const arts = f.treeArticles || [];
       const hasFolderErr = f.status === 'error' || arts.some((a) => a.status === 'error');
       if (treeFilterMode === 'errors' && !hasFolderErr) return '';
@@ -6010,8 +6146,10 @@ renderList();
           guidesHtml += `<span style="position:absolute;top:0;bottom:0;left:${x}px;width:1px;background:#e2e8f0;pointer-events:none;"></span>`;
         }
       }
-      const visibleArts = treeFilterMode === 'errors' ? arts.filter((a) => a.status === 'error') : arts;
-      const showArts = visibleArts.length > 0 && f._expanded !== false;
+      const folderNameHit = q && String(f.name || '').toLowerCase().includes(q);
+      let visibleArts = treeFilterMode === 'errors' ? arts.filter((a) => a.status === 'error') : arts;
+      if (q && !folderNameHit) visibleArts = visibleArts.filter((a) => String(a.title || '').toLowerCase().includes(q));
+      const showArts = visibleArts.length > 0 && (q ? true : f._expanded !== false);
       const isActive = f.status === 'scanning';
       const hasActiveArt = showArts && visibleArts.some((a) => a.status === 'active');
       const folderSpotlight = isActive && !hasActiveArt;
@@ -6071,7 +6209,9 @@ renderList();
         `</div>${subHtml}</div>`;
     }).join('');
 
-    ui.treeList.innerHTML = rendered || '<div style="color:#047857;padding:18px 12px;text-align:center;font-weight:600;">No errors found!</div>';
+    ui.treeList.innerHTML = rendered || (q
+      ? `<div style="color:#64748b;padding:18px 12px;text-align:center;">No folders or articles matching "${escapeHtml(treeSearchQuery)}".</div>`
+      : '<div style="color:#047857;padding:18px 12px;text-align:center;font-weight:600;">No errors found!</div>');
 
     ui.treeList.querySelectorAll('[data-tr-idx]').forEach((el) => {
       el.addEventListener('click', () => {
@@ -6151,10 +6291,12 @@ renderList();
     const ok = acc.pct === 100 && missed === 0;
     const warn = !ok && acc.pct >= 80;
     ui.accuracy.style.display = 'block';
-    ui.accuracy.style.background = ok ? 'rgba(16,185,129,0.14)' : warn ? 'rgba(245,158,11,0.14)' : 'rgba(244,63,94,0.14)';
-    ui.accuracy.style.borderColor = ok ? 'rgba(52,211,153,0.35)' : warn ? 'rgba(251,191,36,0.35)' : 'rgba(251,113,133,0.35)';
+    ui.accuracy.style.background = ok ? '#ecfdf5' : warn ? '#fffbeb' : '#fff1f2';
+    ui.accuracy.style.borderColor = ok ? '#6ee7b7' : warn ? '#fcd34d' : '#fda4af';
     ui.accuracy.style.color = ok ? '#047857' : warn ? '#b45309' : '#be123c';
-    const icon = ok ? '&#9989;' : '&#9888;&#65039;';
+    ui.accuracy.style.borderRadius = '10px';
+    ui.accuracy.style.padding = '8px 10px';
+    const icon = ok ? SVG.okCircle : SVG.warnTri;
     const apiTag = opts.viaApi ? ' (API)' : '';
     const titleTxt = (opts.elapsed && !opts.stopped)
       ? `Done in ${opts.elapsed}${apiTag} · ${acc.pct}% Accuracy`
@@ -6163,7 +6305,7 @@ renderList();
     const detail = ok
       ? `All ${state.stats.foldersDone} folders & ${state.stats.articlesDone} articles verified (0 errors, 0 mismatches)`
       : `${acc.issues.join(' · ') || `${state.stats.foldersDone}/${state.stats.foldersTotal} folders · ${state.stats.articlesDone} articles`}${missSuffix}`;
-    ui.accuracy.innerHTML = `<div style="font-weight:700;">${icon} ${escapeHtml(titleTxt)}</div><div style="font-size:11px;margin-top:2px;opacity:0.9;">${escapeHtml(detail)}</div>`;
+    ui.accuracy.innerHTML = `<div style="display:flex;align-items:flex-start;gap:7px;"><span style="display:inline-flex;margin-top:1px;flex-shrink:0;">${icon}</span><div style="min-width:0;"><div style="font-weight:700;line-height:1.3;">${escapeHtml(titleTxt)}</div><div style="font-size:11px;margin-top:2px;opacity:0.9;line-height:1.35;">${escapeHtml(detail)}</div></div></div>`;
   }
 
   function setStatus(msg, isError = false) {
@@ -6410,10 +6552,32 @@ renderList();
     panel.remove();
   });
 
-  ui.btnXlsx.addEventListener('click', exportExcel);
-  ui.btnHtml.addEventListener('click', exportHTMLReport);
-  ui.btnJson.addEventListener('click', exportJSON);
-  ui.btnMd.addEventListener('click', copyMarkdownSummary);
+  function flashButtonFeedback(btn, label = 'Saved!') {
+    if (!btn) return;
+    if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+    if (btn._flashTimer) clearTimeout(btn._flashTimer);
+    const origBg = btn.dataset.origBg != null ? btn.dataset.origBg : (btn.dataset.origBg = btn.style.background || '');
+    const origColor = btn.dataset.origColor != null ? btn.dataset.origColor : (btn.dataset.origColor = btn.style.color || '');
+    const origBorder = btn.dataset.origBorder != null ? btn.dataset.origBorder : (btn.dataset.origBorder = btn.style.borderColor || '');
+    btn.innerHTML = `${SVG.apply}<span>${label}</span>`;
+    if (btn.classList.contains('egs-btn-soft')) {
+      btn.style.background = '#ecfdf5';
+      btn.style.color = '#047857';
+      btn.style.borderColor = '#34d399';
+    }
+    btn._flashTimer = setTimeout(() => {
+      btn.innerHTML = btn.dataset.origHtml;
+      btn.style.background = origBg;
+      btn.style.color = origColor;
+      btn.style.borderColor = origBorder;
+      btn._flashTimer = null;
+    }, 1400);
+  }
+
+  ui.btnXlsx.addEventListener('click', () => { exportExcel(); flashButtonFeedback(ui.btnXlsx, 'Saved!'); });
+  ui.btnHtml.addEventListener('click', () => { exportHTMLReport(); flashButtonFeedback(ui.btnHtml, 'Saved!'); });
+  ui.btnJson.addEventListener('click', () => { exportJSON(); flashButtonFeedback(ui.btnJson, 'Saved!'); });
+  ui.btnMd.addEventListener('click', () => { copyMarkdownSummary(); flashButtonFeedback(ui.btnMd, 'Copied!'); });
   ui.tabTrigger.addEventListener('click', () => setTabMenuOpen(!tabMenuOpen));
   for (const opt of ui.tabOptions) {
     opt.addEventListener('mouseenter', () => renderTabPreview(opt.dataset.tab));
@@ -6632,8 +6796,8 @@ renderList();
   function addImportLog(icon, text, color = '#334155') {
     const darkMap = { '#0369a1': '#0369a1', '#047857': '#047857', '#b91c1c': '#be123c', '#6b7280': '#475569', '#4f46e5': '#2563eb', '#374151': '#334155' };
     const row = document.createElement('div');
-    row.style.cssText = `color:${darkMap[color] || color};line-height:1.35;word-break:break-word;`;
-    row.textContent = `${icon} ${text}`;
+    row.style.cssText = `display:flex;gap:6px;align-items:flex-start;color:${darkMap[color] || color};line-height:1.35;word-break:break-word;`;
+    row.innerHTML = `<span style="display:inline-flex;margin-top:1px;flex-shrink:0;">${logIconHtml(icon)}</span><span>${escapeHtml(text)}</span>`;
     ui.impLog.appendChild(row);
     ui.impLog.scrollTop = ui.impLog.scrollHeight;
     importState.logEntries.push({ time: new Date().toISOString(), status: icon, text });
@@ -8356,14 +8520,14 @@ renderList();
       ui.impInfo.style.borderColor = 'rgba(251,113,133,0.4)';
       ui.impInfo.style.color = '#be123c';
       const errList = preflightErrors.slice(0, 6).map((x) => `• ${escapeHtml(x)}`).join('<br/>') + (preflightErrors.length > 6 ? `<br/>… +${preflightErrors.length - 6} more` : '');
-      ui.impInfo.innerHTML = `<div style="font-weight:700;">&#9940; Preflight FAILED (${preflightErrors.length} of ${items.length} files blocked)</div><div style="font-size:10.5px;margin-top:3px;line-height:1.35;">${errList}</div>`;
+      ui.impInfo.innerHTML = `<div style="display:flex;align-items:flex-start;gap:6px;"><span style="display:inline-flex;margin-top:1px;flex-shrink:0;">${SVG.errCircle}</span><div style="min-width:0;"><div style="font-weight:700;">Preflight FAILED (${preflightErrors.length} of ${items.length} files blocked)</div><div style="font-size:10.5px;margin-top:3px;line-height:1.35;">${errList}</div></div></div>`;
       setImportStatus(`Import blocked: ${preflightErrors.length} file(s) failed preflight. Use 📦 .zip or move folder to C:\\ePilotTest\\ and re-select.`, 'error');
     } else if (preflightWarnings.length > 0) {
       ui.impInfo.style.background = 'rgba(245,158,11,0.14)';
       ui.impInfo.style.borderColor = 'rgba(251,191,36,0.4)';
       ui.impInfo.style.color = '#b45309';
       const warnList = preflightWarnings.slice(0, 4).map((x) => `• ${escapeHtml(x)}`).join('<br/>') + (preflightWarnings.length > 4 ? `<br/>… +${preflightWarnings.length - 4} more` : '');
-      ui.impInfo.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;"><div style="min-width:0;"><div style="font-weight:700;">&#9888;&#65039; ${escapeHtml(importState.rootFolderName)} — Preflight OK (${items.length}/${items.length}) · ${preflightWarnings.length} warning(s)</div><div style="font-size:10.5px;margin-top:3px;line-height:1.35;">${warnList}</div></div><button id="egs-imp-chip-chg" class="egs-chip-btn" title="Choose a different folder or .zip">Change</button></div>`;
+      ui.impInfo.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;"><div style="display:flex;align-items:flex-start;gap:6px;min-width:0;"><span style="display:inline-flex;margin-top:1px;flex-shrink:0;">${SVG.warnTri}</span><div style="min-width:0;"><div style="font-weight:700;">${escapeHtml(importState.rootFolderName)} — Preflight OK (${items.length}/${items.length}) · ${preflightWarnings.length} warning(s)</div><div style="font-size:10.5px;margin-top:3px;line-height:1.35;">${warnList}</div></div></div><button id="egs-imp-chip-chg" class="egs-chip-btn" title="Choose a different folder or .zip">Change</button></div>`;
       if (impPickRow) impPickRow.style.display = 'none';
       const chgW = ui.impInfo.querySelector('#egs-imp-chip-chg');
       if (chgW) chgW.addEventListener('click', () => { if (impPickRow) impPickRow.style.display = 'flex'; });
@@ -8372,7 +8536,7 @@ renderList();
       ui.impInfo.style.background = 'rgba(16,185,129,0.14)';
       ui.impInfo.style.borderColor = 'rgba(52,211,153,0.32)';
       ui.impInfo.style.color = '#047857';
-      ui.impInfo.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><div style="min-width:0;"><div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">&#9989; ${escapeHtml(importState.rootFolderName)} — Preflight 100% OK</div><div style="font-size:10.5px;margin-top:1px;opacity:0.9;">${importState.folderOrder.length} folder(s) · ${items.length}/${items.length} .htm verified</div></div><button id="egs-imp-chip-chg" class="egs-chip-btn" title="Choose a different folder or .zip">Change</button></div>`;
+      ui.impInfo.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><div style="display:flex;align-items:flex-start;gap:6px;min-width:0;"><span style="display:inline-flex;margin-top:1px;flex-shrink:0;">${SVG.okCircle}</span><div style="min-width:0;"><div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(importState.rootFolderName)} — Preflight 100% OK</div><div style="font-size:10.5px;margin-top:1px;opacity:0.9;">${importState.folderOrder.length} folder(s) · ${items.length}/${items.length} .htm verified</div></div></div><button id="egs-imp-chip-chg" class="egs-chip-btn" title="Choose a different folder or .zip">Change</button></div>`;
       if (impPickRow) impPickRow.style.display = 'none';
       const chgOk = ui.impInfo.querySelector('#egs-imp-chip-chg');
       if (chgOk) chgOk.addEventListener('click', () => { if (impPickRow) impPickRow.style.display = 'flex'; });
@@ -8679,8 +8843,8 @@ renderList();
     const fg = colorMap[color] || color;
     mediaState.logEntries.push({ time: new Date().toLocaleTimeString(), icon, text });
     const row = document.createElement('div');
-    row.style.cssText = `color:${fg};line-height:1.35;word-break:break-word;`;
-    row.textContent = `${icon} ${text}`;
+    row.style.cssText = `display:flex;gap:6px;align-items:flex-start;color:${fg};line-height:1.35;word-break:break-word;`;
+    row.innerHTML = `<span style="display:inline-flex;margin-top:1px;flex-shrink:0;">${logIconHtml(icon)}</span><span>${escapeHtml(text)}</span>`;
     ui.medLog.appendChild(row);
     ui.medLog.scrollTop = ui.medLog.scrollHeight;
   }
@@ -9517,12 +9681,52 @@ renderList();
     mediaCache: new Map(),
   };
 
+  let revLogFilter = 'all';
+  function applyReviewLogFilter() {
+    if (ui.revCardIssues) ui.revCardIssues.classList.toggle('is-on', revLogFilter === 'comments');
+    if (ui.revCardLinks) ui.revCardLinks.classList.toggle('is-on', revLogFilter === 'links');
+    if (ui.revPillClean) ui.revPillClean.classList.toggle('is-on', revLogFilter === 'clean');
+    if (!ui.revLog) return;
+    const oldEmpty = ui.revLog.querySelector('[data-rv-empty="1"]');
+    if (oldEmpty) oldEmpty.remove();
+    const rows = Array.from(ui.revLog.querySelectorAll('[data-rv-kind]'));
+    if (!rows.length) return;
+    let shown = 0;
+    for (const r of rows) {
+      const k = r.getAttribute('data-rv-kind');
+      const ok = revLogFilter === 'all'
+        || (revLogFilter === 'clean' && k === 'clean')
+        || (revLogFilter === 'links' && k === 'links')
+        || (revLogFilter === 'comments' && (k === 'comments' || k === 'links'));
+      r.style.display = ok ? 'flex' : 'none';
+      if (ok) shown++;
+    }
+    if (shown === 0 && revLogFilter !== 'all') {
+      const empty = document.createElement('div');
+      empty.setAttribute('data-rv-empty', '1');
+      empty.style.cssText = 'color:#64748b;text-align:center;padding:8px;font-size:11px;';
+      const lbl = revLogFilter === 'links' ? 'link issues' : revLogFilter === 'clean' ? 'clean articles' : 'comments';
+      empty.textContent = `No articles with ${lbl}. Click again to show all.`;
+      ui.revLog.appendChild(empty);
+    }
+  }
+  const toggleRevFilter = (mode) => {
+    revLogFilter = revLogFilter === mode ? 'all' : mode;
+    applyReviewLogFilter();
+  };
+  if (ui.revCardIssues) ui.revCardIssues.addEventListener('click', () => toggleRevFilter('comments'));
+  if (ui.revCardLinks) ui.revCardLinks.addEventListener('click', () => toggleRevFilter('links'));
+  if (ui.revPillClean) ui.revPillClean.addEventListener('click', () => toggleRevFilter('clean'));
+
   function addReviewLog(icon, text, color = '#334155') {
     if (ui.revLog.children.length === 1 && ui.revLog.firstElementChild.style.textAlign === 'center') ui.revLog.innerHTML = '';
     const row = document.createElement('div');
+    const kind = icon === '🔗' ? 'links' : icon === '💬' ? 'comments' : icon === '✅' ? 'clean' : 'other';
+    row.setAttribute('data-rv-kind', kind);
     row.style.cssText = `display:flex;gap:6px;align-items:flex-start;line-height:1.35;color:${color};word-break:break-word;`;
-    row.innerHTML = `<span style="flex-shrink:0;">${icon}</span><span>${escapeHtml(text)}</span>`;
+    row.innerHTML = `<span style="display:inline-flex;margin-top:1px;flex-shrink:0;">${logIconHtml(icon)}</span><span>${escapeHtml(text)}</span>`;
     ui.revLog.appendChild(row);
+    if (revLogFilter !== 'all') applyReviewLogFilter();
     ui.revLog.scrollTop = ui.revLog.scrollHeight;
   }
 
@@ -10027,7 +10231,9 @@ renderList();
     return zipName;
   }
 
-  ui.revExportZip.addEventListener('click', () => buildReviewZipAndDownload());
+  ui.revExportZip.addEventListener('click', () => {
+    if (buildReviewZipAndDownload()) flashButtonFeedback(ui.revExportZip, 'Saved!');
+  });
 
   function syncPublishModeNotes() {
     const selTr = getSelectedFolderRow();
