@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.0.6';
+  const VERSION = '8.0.7';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -5952,14 +5952,16 @@ renderList();
     doc: '<svg width="12" height="12" viewBox="0 0 24 24" fill="#f8fafc" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
   };
   const TR_FOLDER_PALETTE = [
-    { fill: '#dbeafe', stroke: '#2563eb' }, // Level 0: Root (Blue)
-    { fill: '#fef3c7', stroke: '#d97706' }, // Level 1: Main Sections (Amber)
-    { fill: '#ccfbf1', stroke: '#0d9488' }, // Level 2: Subsections (Teal)
-    { fill: '#ede9fe', stroke: '#7c3aed' }, // Level 3: Sub-subsections (Violet)
-    { fill: '#e2e8f0', stroke: '#475569' }, // Level 4+: Deep folders (Slate)
+    { fill: '#dbeafe', stroke: '#2563eb' }, // Level 0: Blue
+    { fill: '#fef3c7', stroke: '#d97706' }, // Level 1: Amber
+    { fill: '#ccfbf1', stroke: '#0d9488' }, // Level 2: Teal
+    { fill: '#ede9fe', stroke: '#7c3aed' }, // Level 3: Violet
+    { fill: '#ffe4e6', stroke: '#e11d48' }, // Level 4: Rose
+    { fill: '#dcfce7', stroke: '#059669' }, // Level 5: Emerald
+    { fill: '#e0f2fe', stroke: '#0284c7' }, // Level 6: Sky
   ];
   const treeFolderSvg = (depth) => {
-    const p = TR_FOLDER_PALETTE[Math.min(Math.max(0, depth || 0), TR_FOLDER_PALETTE.length - 1)];
+    const p = TR_FOLDER_PALETTE[Math.max(0, depth || 0) % TR_FOLDER_PALETTE.length];
     return `<svg width="13" height="13" viewBox="0 0 24 24" fill="${p.fill}" stroke="${p.stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`;
   };
 
