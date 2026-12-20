@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.0.12';
+  const VERSION = '8.1.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2862,9 +2862,9 @@
   .vtab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.2); }
   .props-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; padding: 12px 20px; background: var(--elev); border-bottom: 1px solid var(--border); font-size: 11.5px; flex-shrink: 0; }
   .props-grid b { color: var(--muted); font-weight: 600; display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 2px; }
-  .reader-body { flex: 1; overflow-y: auto; padding: 18px 20px; min-height: 0; }
-  .paper { background: var(--paper); color: var(--paper-tx); border-radius: 10px; border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(0,0,0,0.12); overflow: hidden; }
-  .paper-frame { width: 100%; min-height: 420px; border: none; display: block; background: #ffffff; }
+  .reader-body { flex: 1; overflow-y: auto; padding: 24px 28px; min-height: 0; background: #eef0f4; }
+  .paper { max-width: 840px; margin: 0 auto; background: var(--paper); color: var(--paper-tx); border-radius: 10px; border: 1px solid #e2e8f0; box-shadow: 0 8px 28px rgba(15,23,42,0.09); overflow: hidden; }
+  .paper-frame { width: 100%; min-height: 460px; border: none; display: block; background: #ffffff; }
   pre.raw { background: var(--inset); color: var(--text); border: 1px solid var(--border); padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-size: 12px; line-height: 1.55; white-space: pre; tab-size: 2; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; margin: 0; }
   pre.raw.wrap { white-space: pre-wrap; word-break: break-word; }
   .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--muted); text-align: center; padding: 24px; gap: 6px; }
@@ -3137,10 +3137,86 @@ function formatHtml(raw) {
 
 function buildArticleSrcdoc(bodyHtml) {
   const baseTag = REPORT.sourceOrigin ? '<base href="' + esc(REPORT.sourceOrigin) + '/" target="_blank" />' : '';
-  const linkTags = (REPORT.editorLinks || []).map(h => '<link rel="stylesheet" href="' + esc(h) + '" />').join('');
-  const baseCss = 'body{margin:0;padding:20px 24px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:13.5px;line-height:1.55;color:#111827;background:#fff;}img{max-width:100%;height:auto;}table{border-collapse:collapse;max-width:100%;margin:10px 0;}td,th{border:1px solid #cbd5e1;padding:6px 8px;vertical-align:top;}th{background:#f1f5f9;font-weight:600;}.note{background:#eff6ff;border-left:4px solid #2563eb;padding:10px 12px;margin:10px 0;border-radius:4px;}.warning{background:#fef2f2;border-left:4px solid #dc2626;padding:10px 12px;margin:10px 0;border-radius:4px;}.caution{background:#fffbeb;border-left:4px solid #d97706;padding:10px 12px;margin:10px 0;border-radius:4px;}.overview,.section{margin-bottom:14px;}.product_info2{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:10px 0;}.ref-modal{color:#2563eb;text-decoration:underline;cursor:pointer;}';
-  const captured = REPORT.editorCss ? '<style>' + REPORT.editorCss.replace(/<\\/style/gi, '<\\\\/style') + '</style>' : '';
-  return '<!DOCTYPE html><html><head><meta charset="UTF-8">' + baseTag + '<style>' + baseCss + '</style>' + linkTags + captured + '</head><body class="cke_editable cke_contents_ltr">' + (bodyHtml || '<em style="color:#64748b;">(Empty article body)</em>') + '</body></html>';
+  const tkoCss = [
+    '*,*::before,*::after{box-sizing:border-box;}',
+    'body{margin:0;padding:34px 42px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:14.5px;line-height:1.65;color:#111827;background:#ffffff;-webkit-font-smoothing:antialiased;}',
+    '#custom-article-div{max-width:100%;}',
+    '.overview{margin-bottom:22px;}',
+    '.overview .intro{font-size:15px;line-height:1.65;color:#111827;}',
+    '.overview .intro::first-letter{font-size:23px;font-weight:800;color:#111827;line-height:1;}',
+    '.section{border-top:2px dotted #333333;padding-top:14px;margin-top:24px;}',
+    '.section:first-child{border-top:none;padding-top:0;margin-top:0;}',
+    'h1{font-size:18px;font-weight:800;text-transform:uppercase;letter-spacing:0.02em;color:#1f2937;margin:0 0 14px;}',
+    'h2{font-size:15.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.02em;color:#222222;margin:0 0 14px;}',
+    'h3{font-size:13.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.02em;color:#222222;margin:22px 0 10px;}',
+    'h4{font-size:13px;font-weight:700;color:#1f2937;margin:16px 0 8px;}',
+    '.subsection{margin-top:18px;}',
+    'p{margin:0 0 12px;}',
+    'ol,ul{margin:8px 0 14px;padding-left:26px;}',
+    'li{margin:6px 0;line-height:1.6;}',
+    'em,i{font-style:italic;}',
+    'img{max-width:100%;height:auto;border-radius:4px;}',
+    'table{border-collapse:collapse;width:100%;max-width:100%;margin:14px 0;font-size:13.5px;}',
+    'td,th{border:1px solid #cbd5e1;padding:8px 10px;vertical-align:top;text-align:left;}',
+    'th{background:#3d3d3d;color:#ffffff;font-weight:700;}',
+    'tr:nth-child(even) td{background:#f8fafc;}',
+    '.ref-target{display:none;}',
+    '.ref-modal{color:#111827;border-bottom:1.5px dotted #64748b;cursor:pointer;display:inline;padding-bottom:1px;transition:color 0.12s,border-color 0.12s;}',
+    '.ref-modal:hover{color:#2563eb;border-bottom-color:#2563eb;}',
+    '.ref-modal::after{content:"";display:inline-block;width:12px;height:12px;margin-left:4px;vertical-align:-1px;background:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23475569%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Crect x=%279%27 y=%279%27 width=%2713%27 height=%2713%27 rx=%272%27/%3E%3Cpath d=%27M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1%27/%3E%3C/svg%3E") no-repeat center/contain;}',
+    '.tko-box{border:1.5px solid #333333;margin:16px 0;background:#ffffff;}',
+    '.tko-box-hdr{background:#3d3d3d;color:#ffffff;font-weight:700;font-size:13.5px;padding:6px 12px;letter-spacing:0.01em;}',
+    '.tko-box-body{padding:10px 12px;color:#111827;line-height:1.6;}',
+    '.tko-box.is-caution{border-color:#b45309;}.tko-box.is-caution .tko-box-hdr{background:#d97706;}',
+    '.tko-box.is-warning,.tko-box.is-danger{border-color:#b91c1c;}.tko-box.is-warning .tko-box-hdr,.tko-box.is-danger .tko-box-hdr{background:#dc2626;}',
+    '.tko-box.is-important{border-color:#1d4ed8;}.tko-box.is-important .tko-box-hdr{background:#2563eb;}',
+    '.product_info2{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:12px 0;}',
+    '.tko-lb{position:fixed;inset:0;background:rgba(15,23,42,0.72);display:none;align-items:center;justify-content:center;padding:20px;z-index:9999;}',
+    '.tko-lb.open{display:flex;}',
+    '.tko-lb-card{background:#ffffff;border-radius:10px;max-width:92%;max-height:90%;overflow:auto;padding:14px 16px;box-shadow:0 20px 50px rgba(0,0,0,0.35);position:relative;}',
+    '.tko-lb-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;font-weight:700;font-size:13px;color:#0f172a;}',
+    '.tko-lb-x{border:1px solid #cbd5e1;background:#f8fafc;color:#334155;border-radius:6px;width:26px;height:26px;cursor:pointer;font-size:15px;line-height:1;}',
+    '@media print{body{padding:12px 16px;}.ref-target{display:block;margin:10px 0;}.tko-lb{display:none !important;}}'
+  ].join('');
+  const tkoJs = [
+    '(function(){',
+    '  var boxSel=".note,.caution,.warning,.danger,.important";',
+    '  document.querySelectorAll(boxSel).forEach(function(el){',
+    '    if(el.classList.contains("tko-box"))return;',
+    '    var cls=el.classList.contains("warning")?"warning":el.classList.contains("danger")?"danger":el.classList.contains("caution")?"caution":el.classList.contains("important")?"important":"note";',
+    '    var defTitle=cls.charAt(0).toUpperCase()+cls.slice(1)+":";',
+    '    var html=el.innerHTML.trim();',
+    '    var m=html.match(/^\\\\s*(?:<(?:strong|b)[^>]*>)?\\\\s*(Note|Caution|Warning|Danger|Important)\\\\s*:?\\\\s*(?:<\\\\/(?:strong|b)>)?\\\\s*:?\\\\s*/i);',
+    '    var title=m?(m[1].charAt(0).toUpperCase()+m[1].slice(1).toLowerCase()+":"):defTitle;',
+    '    var rest=m?html.slice(m[0].length):html;',
+    '    el.classList.add("tko-box","is-"+cls);',
+    '    el.innerHTML="<div class=tko-box-hdr>"+title+"</div><div class=tko-box-body>"+rest+"</div>";',
+    '  });',
+    '  var lb=document.createElement("div");',
+    '  lb.className="tko-lb";',
+    '  lb.innerHTML="<div class=tko-lb-card><div class=tko-lb-top><span id=tko-lb-t></span><button type=button class=tko-lb-x aria-label=Close>&times;</button></div><div id=tko-lb-b></div></div>";',
+    '  document.body.appendChild(lb);',
+    '  var closeLb=function(){lb.classList.remove("open");};',
+    '  lb.addEventListener("click",function(e){if(e.target===lb||e.target.classList.contains("tko-lb-x"))closeLb();});',
+    '  document.addEventListener("keydown",function(e){if(e.key==="Escape")closeLb();});',
+    '  var modals=Array.from(document.querySelectorAll(".ref-modal"));',
+    '  var targets=Array.from(document.querySelectorAll(".ref-target"));',
+    '  modals.forEach(function(m,idx){',
+    '    m.title="Click to view figure";',
+    '    m.addEventListener("click",function(){',
+    '      var t=null;',
+    '      var cur=m.parentElement;',
+    '      if(cur){var sib=cur.nextElementSibling;while(sib){if(sib.classList&&sib.classList.contains("ref-target")){t=sib;break;}if(sib.querySelector&&sib.querySelector(".ref-modal"))break;sib=sib.nextElementSibling;}}',
+    '      if(!t)t=targets[idx]||targets[0]||null;',
+    '      if(!t)return;',
+    '      document.getElementById("tko-lb-t").textContent=m.textContent.trim()||"Figure";',
+    '      document.getElementById("tko-lb-b").innerHTML=t.innerHTML;',
+    '      lb.classList.add("open");',
+    '    });',
+    '  });',
+    '})();'
+  ].join('');
+  return '<!DOCTYPE html><html><head><meta charset="UTF-8">' + baseTag + '<style>' + tkoCss + '</style></head><body class="cke_editable cke_contents_ltr">' + (bodyHtml || '<em style="color:#64748b;">(Empty article body)</em>') + '<script>' + tkoJs + '<\\\\/script></body></html>';
 }
 
 function renderReader(a) {
@@ -3186,6 +3262,7 @@ function renderReader(a) {
           '<button class="btn" id="btn-props">' + (showProps ? 'Hide Properties' : 'Properties') + '</button>' +
           '<button class="btn" id="btn-copy-txt">Copy Text</button>' +
           '<button class="btn" id="btn-copy-html">Copy HTML</button>' +
+          '<button class="btn" id="btn-print-pdf" style="background:#b91c1c;color:#ffffff;border-color:#b91c1c;">Download PDF</button>' +
           (a.articleUrl ? '<a class="btn primary" href="' + esc(a.articleUrl) + '" target="_blank" rel="noopener">Open in eGain &#8599;</a>' : '') +
         '</div>' +
       '</div>' +
@@ -3217,6 +3294,14 @@ function renderReader(a) {
   pane.querySelector('#btn-props').onclick = () => { showProps = !showProps; renderReader(a); };
   pane.querySelector('#btn-copy-txt').onclick = (e) => copyText(a.bodyText, e.target);
   pane.querySelector('#btn-copy-html').onclick = (e) => copyText(a.bodyHtml, e.target);
+  const printBtn = pane.querySelector('#btn-print-pdf');
+  if (printBtn) {
+    printBtn.onclick = () => {
+      const pf = pane.querySelector('#paper-frame');
+      if (pf && pf.contentWindow) { pf.contentWindow.focus(); pf.contentWindow.print(); }
+      else window.print();
+    };
+  }
   pane.querySelectorAll('.vtab').forEach(b => {
     b.onclick = () => { viewMode = b.getAttribute('data-v'); renderReader(a); };
   });
