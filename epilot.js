@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.0.0';
+  const VERSION = '8.0.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3383,8 +3383,9 @@ renderList();
       #${PANEL_ID} #egs-bar{transition:width 0.28s ease,background 0.3s ease;}
       #${PANEL_ID} #egs-bar.egs-bar-run{background:linear-gradient(90deg,#2563eb 0%,#38bdf8 40%,#60a5fa 50%,#2563eb 100%) !important;background-size:200% 100% !important;animation:egs-shimmer 1.8s linear infinite;}
       #${PANEL_ID} #egs-bar.egs-bar-done{background:linear-gradient(90deg,#10b981,#059669) !important;animation:none !important;}
-      #${PANEL_ID} .egs-tr-search-in{width:100%;height:26px;padding:0 24px 0 26px;border:1px solid #cbd5e1;border-radius:8px;font-size:11.5px;color:#0f172a;background:#f8fafc;outline:none;transition:border-color 0.15s,box-shadow 0.15s,background 0.15s;}
-      #${PANEL_ID} .egs-tr-search-in:focus{border-color:#2563eb;background:#ffffff;box-shadow:0 0 0 2.5px rgba(37,99,235,0.14);}
+      #${PANEL_ID} .egs-tr-search-box{display:none;align-items:center;gap:6px;height:28px;padding:0 8px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;transition:border-color 0.15s,box-shadow 0.15s,background 0.15s;}
+      #${PANEL_ID} .egs-tr-search-box:focus-within{border-color:#2563eb;background:#ffffff;box-shadow:0 0 0 2.5px rgba(37,99,235,0.14);}
+      #${PANEL_ID} .egs-tr-search-in{flex:1;min-width:0;height:100%;padding:0 !important;margin:0 !important;border:none !important;background:transparent !important;box-shadow:none !important;font-size:11.5px !important;color:#0f172a !important;outline:none !important;}
       #${PANEL_ID} .egs-tab-tree-btn{height:35px;padding:0 13px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;border:1.5px solid #cbd5e1;background:#f8fafc;color:#334155;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;flex-shrink:0;}
       #${PANEL_ID} .egs-tab-tree-btn:hover{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;filter:none;}
       #${PANEL_ID} .egs-tab-trigger{width:100%;height:35px;padding:0 11px;font-size:12.5px;font-weight:700;color:#0f172a;background:#eff6ff;border:1.5px solid #2563eb;border-radius:9px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;}
@@ -3560,10 +3561,10 @@ renderList();
             <button id="egs-tr-toggle-all" class="egs-tr-pill" title="Collapse or expand all folders">Collapse</button>
           </div>
         </div>
-        <div id="egs-tr-search-wrap" style="display:none;position:relative;align-items:center;">
-          <span style="position:absolute;left:8px;top:50%;transform:translateY(-50%);color:#94a3b8;display:inline-flex;pointer-events:none;">${SVG.search}</span>
+        <div id="egs-tr-search-wrap" class="egs-tr-search-box" style="display:none;">
+          <span style="color:#94a3b8;display:inline-flex;flex-shrink:0;pointer-events:none;">${SVG.search}</span>
           <input id="egs-tr-search" type="text" class="egs-tr-search-in" placeholder="Filter folders or articles..." autocomplete="off" />
-          <button id="egs-tr-search-clear" type="button" title="Clear search" style="display:none;position:absolute;right:5px;top:50%;transform:translateY(-50%);width:18px;height:18px;border:none;background:transparent;color:#64748b;cursor:pointer;font-size:13px;line-height:1;padding:0;">&times;</button>
+          <button id="egs-tr-search-clear" type="button" title="Clear search" style="display:none;width:18px;height:18px;border:none;background:transparent;color:#64748b;cursor:pointer;font-size:14px;line-height:1;padding:0;flex-shrink:0;align-items:center;justify-content:center;">&times;</button>
         </div>
         <div style="position:relative;">
           <div id="egs-tree-list" style="max-height:345px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:10px;padding:6px;background:#ffffff;font-size:11.5px;display:flex;flex-direction:column;gap:0;box-shadow:0 1px 2px rgba(15,23,42,0.04) inset;">
