@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.8.8';
+  const VERSION = '7.8.9';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3516,7 +3516,7 @@ renderList();
           <div id="egs-tree-list" style="max-height:345px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:10px;padding:6px;background:#ffffff;font-size:11.5px;display:flex;flex-direction:column;gap:0;box-shadow:0 1px 2px rgba(15,23,42,0.04) inset;">
             <div style="color:#64748b;padding:18px 12px;text-align:center;">Start an import, scan, action, or update to watch live folder &amp; article progress.</div>
           </div>
-          <button id="egs-tr-jump" style="display:none;position:absolute;right:12px;bottom:10px;background:#2563eb;color:#ffffff;border:none;border-radius:999px;padding:4px 10px;font-size:10.5px;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(37,99,235,0.35);">↓ Active</button>
+          <button id="egs-tr-jump" title="Jump to active item" style="display:none;position:absolute;right:12px;bottom:10px;width:28px;height:28px;align-items:center;justify-content:center;background:#2563eb;color:#ffffff;border:none;border-radius:999px;cursor:pointer;box-shadow:0 4px 12px rgba(37,99,235,0.38);padding:0;"></button>
         </div>
         <div id="egs-tree-legend" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;font-size:10px;color:#64748b;padding:2px 4px;font-variant-numeric:tabular-nums;">
           <span style="display:inline-flex;align-items:center;gap:3px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#dcfce7"/><path d="M8 12.5l2.5 2.5L16 9.5" stroke="#059669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Done</span>
@@ -5698,7 +5698,10 @@ renderList();
     const above = tr.bottom < lr.top + 4;
     const below = tr.top > lr.bottom - 4;
     if (above || below) {
-      ui.treeJump.textContent = above ? '↑ Active' : '↓ Active';
+      ui.treeJump.innerHTML = above
+        ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>'
+        : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>';
+      ui.treeJump.title = above ? 'Scroll up to active item' : 'Scroll down to active item';
       ui.treeJump.style.display = 'inline-flex';
     } else {
       ui.treeJump.style.display = 'none';
