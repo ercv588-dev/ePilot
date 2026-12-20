@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.0.2';
+  const VERSION = '8.0.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6052,7 +6052,7 @@ renderList();
         totalArtCount += f.articleTotal || f.articleCount || 0;
       }
     }
-    const artDoneNum = Math.max(doneArtCount, state.stats.articlesDone || 0);
+    const artDoneNum = doneArtCount;
     const artTotalNum = Math.max(totalArtCount, artDoneNum);
     ui.treeCount.innerHTML = `<span style="display:inline-flex;align-items:center;gap:3px;" title="Folders">${TR_SVG.folder}${state.stats.foldersDone}/${state.stats.foldersTotal}</span><span style="color:#cbd5e1;margin:0 4px;">·</span><span style="display:inline-flex;align-items:center;gap:3px;" title="Articles">${TR_SVG.doc}${artDoneNum}/${artTotalNum}</span>`;
     ui.tabTree.textContent = state.stats.foldersTotal > 0 ? `Tree ${state.stats.foldersDone}/${state.stats.foldersTotal}` : 'Tree';
