@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.8.1';
+  const VERSION = '7.8.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -5687,6 +5687,8 @@ renderList();
     pend: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="7" stroke="#cbd5e1" stroke-width="2"/></svg>',
     chevDown: '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="6 9 12 15 18 9"/></svg>',
     chevRight: '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="9 6 15 12 9 18"/></svg>',
+    folder: '<svg width="13" height="13" viewBox="0 0 24 24" fill="#fef3c7" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+    doc: '<svg width="12" height="12" viewBox="0 0 24 24" fill="#f8fafc" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
   };
 
   if (ui.treeFilterAll) {
@@ -5748,10 +5750,23 @@ renderList();
       if (treeFilterMode === 'errors' && !hasFolderErr) return '';
 
       const depth = Math.min(f.relativeDepth || 0, 6);
-      const indent = depth * 14;
+      const indent = depth * 15;
+      // Check whether this folder is the last sibling at its depth (for clean └─ L-corner vs ├─ T-branch)
+      let isLastFolder = true;
+      for (let j = i + 1; j < state.folders.length; j++) {
+        const nd = Math.min(state.folders[j].relativeDepth || 0, 6);
+        if (nd < depth) break;
+        if (nd === depth) { isLastFolder = false; break; }
+      }
       let guidesHtml = '';
       for (let d = 0; d < depth; d++) {
-        guidesHtml += `<span style="position:absolute;top:0;bottom:0;left:${11 + d * 14}px;width:1px;background:#e2e8f0;pointer-events:none;"></span>`;
+        const x = 9 + d * 15;
+        if (d === depth - 1) {
+          guidesHtml += `<span style="position:absolute;top:0;height:${isLastFolder ? '13px' : '100%'};left:${x}px;width:1px;background:#cbd5e1;pointer-events:none;"></span>`;
+          guidesHtml += `<span style="position:absolute;top:12.5px;left:${x}px;width:10px;height:1px;background:#cbd5e1;pointer-events:none;"></span>`;
+        } else {
+          guidesHtml += `<span style="position:absolute;top:0;bottom:0;left:${x}px;width:1px;background:#e2e8f0;pointer-events:none;"></span>`;
+        }
       }
       const isActive = f.status === 'scanning';
       const icon = isActive ? TR_SVG.spin : f.status === 'done' ? TR_SVG.done : f.status === 'error' ? TR_SVG.err : TR_SVG.pend;
@@ -5784,14 +5799,19 @@ renderList();
 
       let subHtml = '';
       if (showArts) {
-        subHtml = `<div style="position:relative;margin-top:1px;padding-left:14px;display:flex;flex-direction:column;gap:0;">` +
-          `<span style="position:absolute;top:0;bottom:0;left:6px;width:1px;background:#e2e8f0;pointer-events:none;"></span>` +
-          visibleArts.map((a) => {
+        subHtml = `<div style="position:relative;margin-top:1px;padding-left:15px;display:flex;flex-direction:column;gap:0;">` +
+          visibleArts.map((a, aIdx) => {
             const aActive = a.status === 'active';
+            const isLastArt = aIdx === visibleArts.length - 1;
             const aIcon = aActive ? TR_SVG.spin : a.status === 'done' ? TR_SVG.done : a.status === 'skipped' ? TR_SVG.skip : a.status === 'error' ? TR_SVG.err : TR_SVG.pend;
-            const aColor = aActive ? '#1d4ed8' : a.status === 'error' ? '#be123c' : a.status === 'done' ? '#1e293b' : '#64748b';
+            const aColor = aActive ? '#1d4ed8' : a.status === 'error' ? '#be123c' : a.status === 'done' ? '#334155' : '#64748b';
             const aBg = aActive ? '#dbeafe' : a.status === 'error' ? '#fff1f2' : 'transparent';
-            return `<div ${aActive ? 'id="egs-tr-art-active"' : ''} style="display:flex;align-items:center;gap:6px;font-size:11px;padding:2.5px 6px;border-radius:5px;background:${aBg};color:${aColor};font-weight:${aActive || a.status === 'error' ? '600' : '400'};min-width:0;">${aIcon}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.title)}</span></div>`;
+            return `<div ${aActive ? 'id="egs-tr-art-active"' : ''} style="position:relative;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;padding:2.5px 6px 2.5px 8px;border-radius:5px;background:${aBg};color:${aColor};font-weight:${aActive || a.status === 'error' ? '600' : '400'};min-width:0;">` +
+              `<span style="position:absolute;top:0;height:${isLastArt ? '12px' : '100%'};left:-9px;width:1px;background:#cbd5e1;pointer-events:none;"></span>` +
+              `<span style="position:absolute;top:11.5px;left:-9px;width:9px;height:1px;background:#cbd5e1;pointer-events:none;"></span>` +
+              `<span style="display:flex;align-items:center;gap:5px;min-width:0;">${TR_SVG.doc}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.title)}</span></span>` +
+              aIcon +
+              `</div>`;
           }).join('') +
           `</div>`;
       } else if (isActive && f.currentArticle) {
@@ -5800,8 +5820,8 @@ renderList();
       const toggleHint = arts.length > 0 ? 'cursor:pointer;' : '';
       return `<div id="egs-tr-${i}" data-tr-idx="${i}" class="egs-tr-row${isActive ? ' is-active' : ''}" style="position:relative;padding:3.5px 6px 3.5px ${6 + indent}px;border-radius:6px;background:${bg};border-left:${border};color:${color};${toggleHint}">${guidesHtml}` +
         `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">` +
-          `<div style="display:flex;align-items:center;gap:5px;min-width:0;font-weight:${isActive ? '700' : '600'};">${chev}${icon}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(f.name)}</span></div>` +
-          badge +
+          `<div style="display:flex;align-items:center;gap:5px;min-width:0;font-weight:${isActive ? '700' : '600'};">${chev}${TR_SVG.folder}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(f.name)}</span></div>` +
+          `<div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">${badge}${icon}</div>` +
         `</div>${subHtml}</div>`;
     }).join('');
 
