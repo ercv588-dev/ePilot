@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.4.3';
+  const VERSION = '8.5.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2795,35 +2795,34 @@
   .btn { background: var(--elev); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; font-size: 11.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
   .btn:hover { filter: brightness(1.1); }
   .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
-  .workspace { display: grid; grid-template-columns: 240px 280px minmax(0, 1fr); height: calc(100vh - 54px); }
+  .workspace { display: grid; grid-template-columns: 320px minmax(0, 1fr); height: calc(100vh - 54px); }
   .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; border-right: 1px solid var(--border); background: var(--surface); }
   .pane:last-child { border-right: none; background: var(--bg); }
-  .pane-head { padding: 10px 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; background: var(--surface); }
+  .pane-head { padding: 9px 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; background: var(--surface); }
   .pane-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
   .pane-scroll { flex: 1; overflow-y: auto; min-height: 0; padding: 6px; }
-  .tree-item { display: flex; align-items: center; gap: 5px; padding: 6px 8px; border-radius: 7px; cursor: pointer; font-size: 12px; color: var(--text); user-select: none; }
-  .tree-item:hover { background: var(--elev); }
-  .tree-item.active { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
-  .tree-item.empty-f { color: var(--dim); }
-  .tree-chev { width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; color: var(--muted); flex-shrink: 0; font-size: 10px; }
-  .tree-chev:hover { background: var(--border); }
-  .tree-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tree-cnt { font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: var(--inset); color: var(--muted); font-weight: 600; flex-shrink: 0; }
-  .tree-item.active .tree-cnt { background: var(--accent); color: #fff; }
-  .search-box { padding: 8px 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 7px; background: var(--surface); flex-shrink: 0; }
+  .tr-f-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4.5px 6px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; color: var(--text); user-select: none; transition: background 0.12s; }
+  .tr-f-row:hover { background: #f1f5f9; }
+  .tr-f-row.empty-f { color: var(--dim); }
+  .tr-f-l { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; }
+  .tr-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tr-cnt { font-size: 10px; padding: 1px 6px; border-radius: 999px; background: var(--inset); color: var(--muted); font-weight: 700; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+  .tr-a-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 7px; border-radius: 6px; cursor: pointer; font-size: 12px; color: #334155; user-select: none; transition: background 0.12s, color 0.12s; }
+  .tr-a-row:hover { background: #f1f5f9; color: #0f172a; }
+  .tr-a-row.active { background: #dbeafe; color: #1d4ed8; font-weight: 600; }
+  .tr-a-l { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+  .tr-dot { width: 7px; height: 7px; border-radius: 999px; flex-shrink: 0; }
+  .tr-dot-warn { background: #d97706; }
+  .tr-dot-err { background: #dc2626; }
+  .search-box { padding: 8px 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; background: var(--surface); flex-shrink: 0; }
   .search-wrap { position: relative; display: flex; align-items: center; }
-  .search-box input { width: 100%; background: var(--inset); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 7px 26px 7px 10px; font-size: 12px; outline: none; }
-  .search-box input:focus { border-color: var(--accent); }
+  .search-box input { width: 100%; background: var(--inset); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 6px 26px 6px 10px; font-size: 12px; outline: none; }
+  .search-box input:focus { border-color: var(--accent); background: #ffffff; }
   .search-clear { position: absolute; right: 6px; border: none; background: transparent; color: var(--muted); cursor: pointer; font-size: 14px; line-height: 1; padding: 2px 5px; border-radius: 4px; display: none; }
   .search-clear:hover { color: var(--text); background: var(--elev); }
   .chips { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
-  .chip { background: var(--inset); color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 3px 8px; font-size: 11px; font-weight: 600; cursor: pointer; }
+  .chip { background: var(--inset); color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 2.5px 8px; font-size: 10.5px; font-weight: 600; cursor: pointer; }
   .chip.active { background: var(--accent); color: #fff; border-color: transparent; }
-  .art-row { padding: 9px 10px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; margin-bottom: 4px; }
-  .art-row:hover { background: var(--elev); }
-  .art-row.active { background: var(--accent-soft); border-color: var(--accent); }
-  .art-title { font-weight: 600; font-size: 12.5px; line-height: 1.3; margin-bottom: 4px; color: var(--text); }
-  .art-meta { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; font-size: 10.5px; color: var(--muted); }
   .badge { font-size: 10px; padding: 1.5px 6px; border-radius: 999px; font-weight: 600; }
   .b-id { background: var(--accent-soft); color: var(--accent-text); }
   .b-ok { background: var(--ok-bg); color: var(--ok-tx); }
@@ -2843,7 +2842,7 @@
   .props-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; padding: 10px 16px; background: var(--elev); border-bottom: 1px solid var(--border); font-size: 11.5px; flex-shrink: 0; }
   .props-grid b { color: var(--muted); font-weight: 600; display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 2px; }
   .reader-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 16px 22px; min-height: 0; min-width: 0; background: #eef0f4; }
-  .paper { width: 100%; max-width: 860px; margin: 0 auto; background: var(--paper); color: var(--paper-tx); border-radius: 10px; border: 1px solid #e2e8f0; box-shadow: 0 8px 28px rgba(15,23,42,0.09); overflow: hidden; }
+  .paper { width: 100%; max-width: 960px; margin: 0 auto; background: var(--paper); color: var(--paper-tx); border-radius: 10px; border: 1px solid #e2e8f0; box-shadow: 0 8px 28px rgba(15,23,42,0.09); overflow: hidden; }
   .paper-frame { width: 100%; min-height: 460px; border: none; display: block; background: #ffffff; }
   pre.raw { background: var(--inset); color: var(--text); border: 1px solid var(--border); padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-size: 12px; line-height: 1.55; white-space: pre; tab-size: 2; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; margin: 0; }
   pre.raw.wrap { white-space: pre-wrap; word-break: break-word; }
@@ -2856,7 +2855,7 @@
   .rep-lb-x:hover { background: #f1f5f9; color: #0f172a; }
   .rep-lb-body { padding: 16px; overflow: auto; text-align: center; background: #ffffff; }
   .rep-lb-body img { max-width: 100%; max-height: 74vh; height: auto; border-radius: 6px; box-shadow: 0 2px 10px rgba(15,23,42,0.08); }
-  @media (max-width: 960px) { .workspace { grid-template-columns: 220px 250px 1fr; } }
+  @media (max-width: 900px) { .workspace { grid-template-columns: 260px minmax(0, 1fr); } }
   @media (max-width: 720px) { html, body { overflow: auto; } .workspace { grid-template-columns: 1fr; height: auto; } .pane { border-right: none; border-bottom: 1px solid var(--border); max-height: 45vh; } }
 </style>
 </head>
@@ -2874,15 +2873,15 @@
 <div class="workspace">
   <div class="pane">
     <div class="pane-head">
-      <span class="pane-title">Folders</span>
-      <button class="btn" id="btn-toggle-tree" style="padding:3px 7px;font-size:10.5px;">Collapse All</button>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span class="pane-title">Tree</span>
+        <span id="art-count" style="font-size:10.5px;color:var(--muted);font-weight:600;">0</span>
+      </div>
+      <button class="btn" id="btn-toggle-tree" style="padding:3px 8px;font-size:10.5px;">Collapse All</button>
     </div>
-    <div class="pane-scroll" id="tree"></div>
-  </div>
-  <div class="pane">
     <div class="search-box">
       <div class="search-wrap">
-        <input id="q" placeholder="Search title, ID, author, body..." />
+        <input id="q" placeholder="Search folders, articles, ID, body..." />
         <button id="q-clear" class="search-clear" title="Clear search">&times;</button>
       </div>
       <div class="chips" id="chips">
@@ -2891,49 +2890,47 @@
         <button class="chip" data-f="empty">Empty</button>
         <button class="chip" data-f="nonempty">Has Body</button>
       </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);">
-        <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
-          <input type="checkbox" id="chk-sub" style="accent-color:var(--accent);" />
-          <span>Include subfolders</span>
-        </label>
-        <span id="art-count">0</span>
-      </div>
     </div>
-    <div class="pane-scroll" id="art-list"></div>
+    <div class="pane-scroll" id="tree"></div>
   </div>
   <div class="pane" id="reader-pane">
-    <div class="empty-state">Select an article to preview its content and properties.</div>
+    <div class="empty-state">Select an article from the tree to preview its content and properties.</div>
   </div>
 </div>
 <script>
 const REPORT = ${dataJson};
 const esc = (s) => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 
-let selectedFolderPath = '__ALL__';
 let activeFilter = 'all';
 let selectedArticleKey = '';
 let viewMode = 'rendered';
 let showProps = false;
 const collapsedFolders = new Set();
 
+const F_PAL = [
+  { f: '#dbeafe', s: '#2563eb' },
+  { f: '#fef3c7', s: '#d97706' },
+  { f: '#ccfbf1', s: '#0d9488' },
+  { f: '#ede9fe', s: '#7c3aed' },
+  { f: '#ffe4e6', s: '#e11d48' },
+  { f: '#dcfce7', s: '#059669' },
+  { f: '#e0f2fe', s: '#0284c7' },
+];
+const folderSvg = (d) => {
+  const p = F_PAL[Math.max(0, d || 0) % F_PAL.length];
+  return '<svg width="13" height="13" viewBox="0 0 24 24" fill="' + p.f + '" stroke="' + p.s + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>';
+};
+const docSvg = '<svg width="12" height="12" viewBox="0 0 24 24" fill="#f8fafc" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>';
+const chevDown = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="6 9 12 15 18 9"/></svg>';
+const chevRight = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="9 6 15 12 9 18"/></svg>';
+
 // Build folder hierarchy metadata
 const folders = (REPORT.folders && REPORT.folders.length)
   ? REPORT.folders
   : Array.from(new Set(REPORT.articles.map(a => a.folderPath))).filter(Boolean).map(p => ({ name: p.split(' > ').pop(), path: p, relativeDepth: 0, articleCount: 0 }));
 
-const hasChildren = new Set();
-for (let i = 0; i < folders.length; i++) {
-  const prefix = folders[i].path + ' > ';
-  if (folders.some((f, j) => j !== i && f.path.startsWith(prefix))) hasChildren.add(folders[i].path);
-}
-
-function directCount(path) {
-  return REPORT.articles.filter(a => a.folderPath === path).length;
-}
-function subtreeCount(path) {
-  const pref = path + ' > ';
-  return REPORT.articles.filter(a => a.folderPath === path || (a.folderPath && a.folderPath.startsWith(pref))).length;
-}
+const folderHasSub = folders.map((f, i) => i + 1 < folders.length && (folders[i + 1].relativeDepth || 0) > (f.relativeDepth || 0));
+function artKeyOf(a) { return (a.articleId || '') + '::' + (a.folderPath || '') + '::' + (a.title || ''); }
 
 document.getElementById('r-name').textContent = REPORT.rootName;
 document.getElementById('r-path').textContent = REPORT.rootPath;
@@ -2949,65 +2946,9 @@ function renderTopRight() {
     '<span class="pill ok"><b>' + accPct + '%</b> Accuracy</span>';
 }
 
-function isHiddenByAncestor(path) {
-  for (const c of collapsedFolders) {
-    if (path.startsWith(c + ' > ')) return true;
-  }
-  return false;
-}
-
-function renderTree() {
-  const el = document.getElementById('tree');
-  let out = '<div class="tree-item ' + (selectedFolderPath === '__ALL__' ? 'active' : '') + '" data-path="__ALL__">' +
-    '<span class="tree-chev"></span><span class="tree-name">All Articles</span><span class="tree-cnt">' + REPORT.articles.length + '</span></div>';
-
-  for (const f of folders) {
-    if (isHiddenByAncestor(f.path)) continue;
-    const indent = Math.min(f.relativeDepth || 0, 7) * 14;
-    const isParent = hasChildren.has(f.path);
-    const isCollapsed = collapsedFolders.has(f.path);
-    const cnt = document.getElementById('chk-sub').checked ? subtreeCount(f.path) : directCount(f.path);
-    const active = selectedFolderPath === f.path ? ' active' : '';
-    const emptyCls = cnt === 0 ? ' empty-f' : '';
-    const chev = isParent ? (isCollapsed ? '&#9656;' : '&#9662;') : '';
-    out += '<div class="tree-item' + active + emptyCls + '" style="padding-left:' + (8 + indent) + 'px;" data-path="' + esc(f.path) + '">' +
-      '<span class="tree-chev" data-toggle="' + (isParent ? esc(f.path) : '') + '">' + chev + '</span>' +
-      '<span class="tree-name" title="' + esc(f.path) + '">' + esc(f.name) + '</span>' +
-      (cnt > 0 ? '<span class="tree-cnt">' + cnt + '</span>' : '') +
-      '</div>';
-  }
-  el.innerHTML = out;
-  el.querySelectorAll('.tree-chev[data-toggle]').forEach(ch => {
-    const p = ch.getAttribute('data-toggle');
-    if (!p) return;
-    ch.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (collapsedFolders.has(p)) collapsedFolders.delete(p);
-      else collapsedFolders.add(p);
-      renderTree();
-    });
-  });
-  el.querySelectorAll('.tree-item').forEach(row => {
-    row.addEventListener('click', () => {
-      selectedFolderPath = row.getAttribute('data-path');
-      renderTree();
-      renderList();
-    });
-  });
-}
-
 function getFilteredArticles() {
   const q = document.getElementById('q').value.toLowerCase().trim();
-  const incSub = document.getElementById('chk-sub').checked;
   return REPORT.articles.filter(a => {
-    if (selectedFolderPath !== '__ALL__') {
-      const fp = a.folderPath || '';
-      if (incSub) {
-        if (fp !== selectedFolderPath && !fp.startsWith(selectedFolderPath + ' > ')) return false;
-      } else {
-        if (fp !== selectedFolderPath) return false;
-      }
-    }
     if (activeFilter === 'checkedout' && a.isCheckedOut !== 'Yes') return false;
     if (activeFilter === 'empty' && a.isEmpty !== 'TRUE') return false;
     if (activeFilter === 'nonempty' && a.isEmpty === 'TRUE') return false;
@@ -3016,47 +2957,145 @@ function getFilteredArticles() {
   });
 }
 
-function artKeyOf(a) { return (a.articleId || '') + '::' + (a.folderPath || '') + '::' + (a.title || ''); }
+let visibleArticleOrder = [];
+function renderTree(scrollActive = false) {
+  const el = document.getElementById('tree');
+  const q = document.getElementById('q').value.toLowerCase().trim();
+  const filtered = getFilteredArticles();
+  document.getElementById('art-count').textContent = filtered.length + ' article' + (filtered.length === 1 ? '' : 's');
 
-function renderList(scrollActive = false) {
-  const items = getFilteredArticles();
-  document.getElementById('art-count').textContent = items.length + ' article' + (items.length === 1 ? '' : 's');
-  const listEl = document.getElementById('art-list');
-  if (!items.length) {
-    listEl.innerHTML = '<div class="empty-state" style="height:auto;padding:28px 12px;">No matching articles in this view.</div>';
+  const artsByFolder = new Map();
+  for (const a of filtered) {
+    const fp = a.folderPath || '';
+    if (!artsByFolder.has(fp)) artsByFolder.set(fp, []);
+    artsByFolder.get(fp).push(a);
+  }
+
+  const filterActive = Boolean(q || activeFilter !== 'all');
+  const folderVisible = new Array(folders.length).fill(!filterActive);
+  if (filterActive) {
+    for (let i = folders.length - 1; i >= 0; i--) {
+      const f = folders[i];
+      const selfHit = (artsByFolder.get(f.path) || []).length > 0 || (q && activeFilter === 'all' && String(f.name || '').toLowerCase().includes(q));
+      if (selfHit) {
+        folderVisible[i] = true;
+        let curD = f.relativeDepth || 0;
+        for (let p = i - 1; p >= 0; p--) {
+          const pd = folders[p].relativeDepth || 0;
+          if (pd < curD) { folderVisible[p] = true; curD = pd; }
+        }
+      }
+    }
+  }
+
+  const hiddenByAnc = new Array(folders.length).fill(false);
+  if (!filterActive) {
+    let colDepth = null;
+    for (let i = 0; i < folders.length; i++) {
+      const d = folders[i].relativeDepth || 0;
+      if (colDepth !== null) {
+        if (d > colDepth) { hiddenByAnc[i] = true; continue; }
+        colDepth = null;
+      }
+      if (folderHasSub[i] && collapsedFolders.has(folders[i].path)) colDepth = d;
+    }
+  }
+
+  const hasSibAfter = (rowIdx, targetDepth) => {
+    for (let j = rowIdx + 1; j < folders.length; j++) {
+      if (hiddenByAnc[j] || !folderVisible[j]) continue;
+      const nd = Math.min(folders[j].relativeDepth || 0, 6);
+      if (nd < targetDepth) return false;
+      if (nd === targetDepth) return true;
+    }
+    return false;
+  };
+
+  visibleArticleOrder = [];
+  let curArt = filtered.find(a => artKeyOf(a) === selectedArticleKey) || filtered[0] || null;
+  if (curArt) selectedArticleKey = artKeyOf(curArt);
+
+  let out = '';
+  for (let i = 0; i < folders.length; i++) {
+    if (hiddenByAnc[i] || !folderVisible[i]) continue;
+    const f = folders[i];
+    const arts = artsByFolder.get(f.path) || [];
+    const depth = Math.min(f.relativeDepth || 0, 6);
+    const indent = depth * 16;
+    const isLastF = !hasSibAfter(i, depth);
+    let guides = '';
+    for (let d = 0; d < depth; d++) {
+      const x = 10 + d * 16;
+      if (d === depth - 1) {
+        guides += '<span style="position:absolute;top:0;height:' + (isLastF ? '15px' : '100%') + ';left:' + x + 'px;width:1px;background:#cbd5e1;pointer-events:none;"></span>';
+        guides += '<span style="position:absolute;top:14.5px;left:' + x + 'px;width:10px;height:1px;background:#cbd5e1;pointer-events:none;"></span>';
+      } else if (hasSibAfter(i, d + 1)) {
+        guides += '<span style="position:absolute;top:0;bottom:0;left:' + x + 'px;width:1px;background:#e2e8f0;pointer-events:none;"></span>';
+      }
+    }
+    const isCollapsed = !filterActive && collapsedFolders.has(f.path);
+    const hasKids = arts.length > 0 || folderHasSub[i];
+    const chev = hasKids ? (isCollapsed ? chevRight : chevDown) : '<span style="width:10px;flex-shrink:0;"></span>';
+    const showArts = arts.length > 0 && !isCollapsed;
+
+    let artsHtml = '';
+    if (showArts) {
+      artsHtml = '<div style="position:relative;padding-left:28px;display:flex;flex-direction:column;gap:1px;">' +
+        arts.map((a, aIdx) => {
+          visibleArticleOrder.push(a);
+          const key = artKeyOf(a);
+          const isAct = key === selectedArticleKey;
+          const isLastA = aIdx === arts.length - 1;
+          const dot = a.isEmpty === 'TRUE'
+            ? '<span class="tr-dot tr-dot-err" title="Empty body"></span>'
+            : a.isCheckedOut === 'Yes'
+            ? '<span class="tr-dot tr-dot-warn" title="Locked: ' + esc(a.checkedOutBy || 'Yes') + '"></span>'
+            : '';
+          const tip = [a.title, a.articleId, a.stage || 'Published', (a.wordCount || 0) + 'w'].filter(Boolean).join(' · ');
+          return '<div class="tr-a-row' + (isAct ? ' active' : '') + '" data-art-key="' + esc(key) + '" title="' + esc(tip) + '">' +
+            '<span style="position:absolute;top:0;height:' + (isLastA ? '13px' : '100%') + ';left:-10px;width:1px;background:#cbd5e1;pointer-events:none;"></span>' +
+            '<span style="position:absolute;top:12.5px;left:-10px;width:10px;height:1px;background:#cbd5e1;pointer-events:none;"></span>' +
+            '<span class="tr-a-l">' + docSvg + '<span class="tr-name">' + esc(a.title || '(Untitled)') + '</span></span>' +
+            dot +
+          '</div>';
+        }).join('') + '</div>';
+    } else if (arts.length > 0) {
+      for (const a of arts) visibleArticleOrder.push(a);
+    }
+
+    out += '<div style="position:relative;padding-left:' + indent + 'px;">' + guides +
+      '<div class="tr-f-row' + (arts.length === 0 && !folderHasSub[i] ? ' empty-f' : '') + '" data-folder-path="' + esc(f.path) + '" data-has-kids="' + (hasKids ? '1' : '0') + '" title="' + esc(f.path) + '">' +
+        '<span class="tr-f-l">' + chev + folderSvg(depth) + '<span class="tr-name">' + esc(f.name) + '</span></span>' +
+        (arts.length > 0 ? '<span class="tr-cnt">' + arts.length + '</span>' : '') +
+      '</div>' + artsHtml + '</div>';
+  }
+
+  if (!out) {
+    el.innerHTML = '<div class="empty-state" style="height:auto;padding:28px 12px;">No matching folders or articles.</div>';
     renderReader(null);
     return;
   }
-  let cur = items.find(a => artKeyOf(a) === selectedArticleKey);
-  if (!cur) { cur = items[0]; selectedArticleKey = artKeyOf(cur); }
+  el.innerHTML = out;
 
-  listEl.innerHTML = items.map(a => {
-    const key = artKeyOf(a);
-    const active = key === selectedArticleKey ? ' active' : '';
-    const statusBadge = a.isCheckedOut === 'Yes'
-      ? '<span class="badge b-warn">Locked: ' + esc(a.checkedOutBy || 'Yes') + '</span>'
-      : '<span class="badge b-ok">' + esc(a.stage || 'Published') + '</span>';
-    const emptyBadge = a.isEmpty === 'TRUE' ? '<span class="badge b-err">Empty</span>' : '';
-    return '<div class="art-row' + active + '" data-key="' + esc(key) + '">' +
-      '<div class="art-title">' + esc(a.title || '(Untitled)') + '</div>' +
-      '<div class="art-meta">' +
-        '<span class="badge b-id">' + esc(a.articleId || 'No ID') + '</span>' +
-        statusBadge + emptyBadge +
-        '<span>' + esc(a.wordCount || 0) + 'w</span>' +
-      '</div></div>';
-  }).join('');
-
-  listEl.querySelectorAll('.art-row').forEach(r => {
-    r.addEventListener('click', () => {
-      selectedArticleKey = r.getAttribute('data-key');
-      renderList();
+  el.querySelectorAll('.tr-f-row[data-has-kids="1"]').forEach(row => {
+    row.addEventListener('click', () => {
+      const p = row.getAttribute('data-folder-path');
+      if (collapsedFolders.has(p)) collapsedFolders.delete(p);
+      else collapsedFolders.add(p);
+      renderTree();
+    });
+  });
+  el.querySelectorAll('.tr-a-row').forEach(row => {
+    row.addEventListener('click', () => {
+      selectedArticleKey = row.getAttribute('data-art-key');
+      renderTree();
     });
   });
   if (scrollActive) {
-    const activeRow = listEl.querySelector('.art-row.active');
+    const activeRow = el.querySelector('.tr-a-row.active');
     if (activeRow) activeRow.scrollIntoView({ block: 'nearest' });
   }
-  renderReader(cur);
+  renderReader(curArt);
 }
 
 function copyText(str, btn, label) {
@@ -3326,26 +3365,27 @@ const qInput = document.getElementById('q');
 const qClear = document.getElementById('q-clear');
 qInput.addEventListener('input', () => {
   qClear.style.display = qInput.value ? 'inline-block' : 'none';
-  renderList();
+  renderTree();
 });
 qClear.addEventListener('click', () => {
   qInput.value = '';
   qClear.style.display = 'none';
   qInput.focus();
-  renderList();
+  renderTree();
 });
-document.getElementById('chk-sub').addEventListener('change', () => { renderTree(); renderList(); });
 document.getElementById('chips').querySelectorAll('.chip').forEach(c => {
   c.addEventListener('click', () => {
     document.getElementById('chips').querySelectorAll('.chip').forEach(x => x.classList.remove('active'));
     c.classList.add('active');
     activeFilter = c.getAttribute('data-f');
-    renderList();
+    renderTree();
   });
 });
 document.getElementById('btn-toggle-tree').addEventListener('click', (e) => {
   if (collapsedFolders.size === 0) {
-    hasChildren.forEach(p => collapsedFolders.add(p));
+    folders.forEach((f, i) => {
+      if (i > 0 || !folderHasSub[0]) collapsedFolders.add(f.path);
+    });
     e.target.textContent = 'Expand All';
   } else {
     collapsedFolders.clear();
@@ -3356,16 +3396,15 @@ document.getElementById('btn-toggle-tree').addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-  const items = getFilteredArticles();
+  const items = visibleArticleOrder;
   const idx = items.findIndex(a => artKeyOf(a) === selectedArticleKey);
   if (idx === -1) return;
   const next = e.key === 'ArrowDown' ? Math.min(items.length - 1, idx + 1) : Math.max(0, idx - 1);
-  if (next !== idx) { e.preventDefault(); selectedArticleKey = artKeyOf(items[next]); renderList(true); }
+  if (next !== idx) { e.preventDefault(); selectedArticleKey = artKeyOf(items[next]); renderTree(true); }
 });
 
 renderTopRight();
 renderTree();
-renderList();
 
 const repLb = document.createElement('div');
 repLb.className = 'rep-lb';
