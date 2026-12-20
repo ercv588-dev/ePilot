@@ -147,6 +147,7 @@ const installerHtml = `<!DOCTYPE html>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Install ePilot v${VERSION}</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%232563eb'/%3E%3Cpath d='M19.5 4.5L4.5 10.9c-.6.3-.5 1.1.1 1.3l5.7 1.8 1.8 5.7c.2.6 1 .7 1.3.1L19.5 4.5Z' fill='rgba(255,255,255,0.22)' stroke='%23ffffff' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M19 5L10.3 13.7' stroke='%23ffffff' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E" />
 <style>
   * { box-sizing: border-box; }
   body {
@@ -246,7 +247,7 @@ const installerHtml = `<!DOCTYPE html>
     </div>
     <div class="content">
       <div class="drag-box">
-        <a class="bookmarklet-btn" href="${escapeHtmlAttr(autoLoaderUri)}">&#129517; ePilot</a>
+        <a class="bookmarklet-btn" href="${escapeHtmlAttr(autoLoaderUri)}">&#9992;&#65039; ePilot</a>
         <div class="hint">
           <b>Drag this blue button up to your browser's Bookmarks Bar — once!</b><br />
           Auto-updates to the latest version (<b>v${VERSION}</b>) on every click &amp; syncs across Chrome on Mac &amp; Windows.<br />
@@ -258,7 +259,7 @@ const installerHtml = `<!DOCTYPE html>
       <ol>
         <li>Open <b>eGain AI Knowledge Hub</b> in any browser.</li>
         <li>Click any product or archive folder in the left <b>Folders</b> tree.</li>
-        <li>Click the <b>&#129517; ePilot</b> bookmark in your bookmarks bar.</li>
+        <li>Click the <b>&#9992;&#65039; ePilot</b> bookmark in your bookmarks bar.</li>
         <li>A floating <b>ePilot</b> panel appears in the top-right corner with <b>Scan</b>, <b>Tree</b>, <b>Actions</b>, <b>Update</b>, and <b>Import</b> tabs.</li>
         <li>When finished (or even if you click <b>Stop</b> partway through), export as <b>Excel (.xlsx)</b>, <b>Interactive HTML Report</b>, <b>Full JSON</b>, or <b>Markdown</b>.</li>
       </ol>
