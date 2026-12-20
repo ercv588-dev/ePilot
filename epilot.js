@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.3.1';
+  const VERSION = '8.3.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1629,7 +1629,20 @@
       if (liveTr) {
         const clickEl = liveTr.querySelector('.listViewForTree .common-ellipses') || liveTr;
         clickEl.click();
-        await waitFor(() => hasCapturedAuthHeader(), 2500, 60);
+        await waitFor(() => hasCapturedAuthHeader(), 1400, 60);
+      }
+      if (!hasCapturedAuthHeader()) {
+        const refreshBtn = Array.from(document.querySelectorAll('button, [role="button"]')).find((b) => {
+          if (!isElVisible(b) || panel.contains(b)) return false;
+          const r = b.getBoundingClientRect();
+          if (r.left > 420 || r.top > 240) return false;
+          const m = `${b.getAttribute('title') || ''} ${b.getAttribute('aria-label') || ''} ${b.getAttribute('data-testid') || ''}`;
+          return /refresh/i.test(m);
+        });
+        if (refreshBtn) {
+          refreshBtn.click();
+          await waitFor(() => hasCapturedAuthHeader(), 2500, 60);
+        }
       }
       await sleep(150);
       if (!fId) fId = parseFolderIdFromUrl() || '';
