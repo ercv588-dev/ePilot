@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.5.3';
+  const VERSION = '8.5.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2783,19 +2783,14 @@
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; background: var(--bg); color: var(--text); overflow: hidden; }
-  .topbar { height: 54px; background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .brand h1 { margin: 0; font-size: 14.5px; font-weight: 700; white-space: nowrap; }
-  .brand .sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .top-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-  .pill { background: var(--elev); border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; font-size: 11.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
-  .pill b { color: var(--text); }
-  .pill.ok { background: var(--ok-bg); color: var(--ok-tx); border-color: transparent; }
-  .pill.ok b { color: var(--ok-tx); }
-  .btn { background: var(--elev); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; font-size: 11.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
-  .btn:hover { filter: brightness(1.1); }
+  .topbar { height: 36px; background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .brand h1 { margin: 0; font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; font-size: 11px; color: var(--dim); white-space: nowrap; }
+  .btn { background: var(--elev); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 3.5px 9px; font-size: 11px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
+  .btn:hover { filter: brightness(0.97); }
   .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
-  .workspace { display: grid; grid-template-columns: 320px minmax(0, 1fr); height: calc(100vh - 54px); }
+  .workspace { display: grid; grid-template-columns: 320px minmax(0, 1fr); height: calc(100vh - 36px); }
   .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; border-right: 1px solid var(--border); background: var(--surface); }
   .pane:last-child { border-right: none; background: var(--bg); }
   .pane-head { padding: 9px 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; background: var(--surface); }
@@ -2828,16 +2823,15 @@
   .b-ok { background: var(--ok-bg); color: var(--ok-tx); }
   .b-warn { background: var(--warn-bg); color: var(--warn-tx); }
   .b-err { background: var(--err-bg); color: var(--err-tx); }
-  .reader-head { padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0; }
-  .reader-bc-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 10.5px; color: var(--muted); margin-bottom: 3px; }
-  .reader-bc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .reader-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: nowrap; min-width: 0; }
-  .reader-top h2 { margin: 0; font-size: 15px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .reader-head { padding: 6px 16px; background: var(--surface); border-bottom: 1px solid #e2e8f0; flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; min-width: 0; }
+  .reader-title-wrap { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }
+  .reader-title-wrap h2 { margin: 0; font-size: 14px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .reader-bc { font-size: 10.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 42%; flex-shrink: 1; text-align: right; }
   .reader-actions { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
-  .reader-actions .btn { padding: 4px 8px; font-size: 11px; }
-  .reader-bar { padding: 6px 16px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; flex-shrink: 0; }
-  .vtabs { display: flex; gap: 3px; background: var(--inset); padding: 2.5px; border-radius: 7px; }
-  .vtab { border: none; background: transparent; color: var(--muted); padding: 4px 10px; border-radius: 5px; font-size: 11px; font-weight: 600; cursor: pointer; }
+  .reader-actions .btn { padding: 3.5px 8px; font-size: 11px; }
+  .reader-bar { padding: 4px 16px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; flex-shrink: 0; }
+  .vtabs { display: flex; gap: 2px; background: var(--inset); padding: 2px; border-radius: 6px; }
+  .vtab { border: none; background: transparent; color: var(--muted); padding: 3px 9px; border-radius: 4px; font-size: 11px; font-weight: 600; cursor: pointer; }
   .vtab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.14); }
   .props-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; padding: 10px 16px; background: var(--elev); border-bottom: 1px solid var(--border); font-size: 11.5px; flex-shrink: 0; }
   .props-grid b { color: var(--muted); font-weight: 600; display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 2px; }
@@ -2862,11 +2856,8 @@
 <body>
 <div class="topbar">
   <div class="brand">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M21 3L3.5 10.6c-.7.3-.6 1.3.1 1.5l6.8 2.1 2.1 6.8c.2.7 1.2.8 1.5.1L21 3Z" fill="rgba(129,140,248,0.24)" stroke="#818cf8" stroke-width="2" stroke-linejoin="round"/><path d="M20.5 3.5L10.4 13.6" stroke="#818cf8" stroke-width="2" stroke-linecap="round"/></svg>
-    <div style="min-width:0;">
-      <h1>ePilot — <span id="r-name"></span></h1>
-      <div class="sub"><span id="r-path"></span> · Exported <span id="r-date"></span></div>
-    </div>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><path d="M21 3L3.5 10.6c-.7.3-.6 1.3.1 1.5l6.8 2.1 2.1 6.8c.2.7 1.2.8 1.5.1L21 3Z" fill="rgba(129,140,248,0.24)" stroke="#818cf8" stroke-width="2" stroke-linejoin="round"/><path d="M20.5 3.5L10.4 13.6" stroke="#818cf8" stroke-width="2" stroke-linecap="round"/></svg>
+    <h1 id="r-title" title="">ePilot — <span id="r-name"></span></h1>
   </div>
   <div class="top-right" id="r-top-right"></div>
 </div>
@@ -2933,17 +2924,10 @@ const folderHasSub = folders.map((f, i) => i + 1 < folders.length && (folders[i 
 function artKeyOf(a) { return (a.articleId || '') + '::' + (a.folderPath || '') + '::' + (a.title || ''); }
 
 document.getElementById('r-name').textContent = REPORT.rootName;
-document.getElementById('r-path').textContent = REPORT.rootPath;
-document.getElementById('r-date').textContent = REPORT.exportedAt;
+document.getElementById('r-title').title = REPORT.rootPath || REPORT.rootName || '';
 
 function renderTopRight() {
-  const accPct = REPORT.accuracy ? REPORT.accuracy.pct : 100;
-  document.getElementById('r-top-right').innerHTML =
-    '<span class="pill"><b>' + folders.length + '</b> Folders</span>' +
-    '<span class="pill"><b>' + REPORT.articles.length + '</b> Articles</span>' +
-    (REPORT.stats.checkedOutArticles ? '<span class="pill"><b>' + REPORT.stats.checkedOutArticles + '</b> Locked</span>' : '') +
-    (REPORT.stats.emptyArticles ? '<span class="pill"><b>' + REPORT.stats.emptyArticles + '</b> Empty</span>' : '') +
-    '<span class="pill ok"><b>' + accPct + '%</b> Accuracy</span>';
+  document.getElementById('r-top-right').textContent = REPORT.exportedAt ? 'Exported ' + REPORT.exportedAt : '';
 }
 
 function getFilteredArticles() {
@@ -3303,17 +3287,11 @@ function renderReader(a) {
 
   pane.innerHTML =
     '<div class="reader-head">' +
-      '<div class="reader-bc-row">' +
-        '<div class="reader-bc" title="' + esc(a.folderPath || '') + '">' + esc(a.folderPath || '') + '</div>' +
-        '<span style="flex-shrink:0;white-space:nowrap;">Modified: ' + esc(a.lastModifiedOn || '-') + ' by ' + esc(a.lastModifiedBy || '-') + '</span>' +
-      '</div>' +
-      '<div class="reader-top">' +
+      '<div class="reader-title-wrap">' +
         '<h2 title="' + esc(a.title || '(Untitled)') + '">' + esc(a.title || '(Untitled)') + '</h2>' +
-        '<div style="display:flex;gap:5px;align-items:center;flex-shrink:0;">' +
-          '<span class="badge b-id">' + esc(a.articleId || 'No ID') + '</span>' + statusBadge +
-          '<span style="font-size:10.5px;color:var(--muted);white-space:nowrap;">' + esc(a.wordCount || 0) + 'w · ' + esc(a.imageCount || 0) + ' img · ' + esc(a.tableCount || 0) + ' tbl</span>' +
-        '</div>' +
+        '<span class="badge b-id" style="flex-shrink:0;">' + esc(a.articleId || 'No ID') + '</span>' + statusBadge +
       '</div>' +
+      (a.folderPath ? '<div class="reader-bc" title="' + esc(a.folderPath) + '">' + esc(a.folderPath) + '</div>' : '') +
     '</div>' +
     propsHtml +
     '<div class="reader-bar">' +
@@ -3324,7 +3302,6 @@ function renderReader(a) {
       '</div>' +
       '<div class="reader-actions">' +
         '<button class="btn" id="btn-props">' + (showProps ? 'Hide Props' : 'Properties') + '</button>' +
-        '<button class="btn" id="btn-copy-txt">Copy Text</button>' +
         '<button class="btn" id="btn-copy-html">Copy HTML</button>' +
         '<button class="btn" id="btn-print-pdf" style="background:#b91c1c;color:#ffffff;border-color:#b91c1c;">Download PDF</button>' +
         (a.articleUrl ? '<a class="btn primary" href="' + esc(a.articleUrl) + '" target="_blank" rel="noopener">Open in eGain &#8599;</a>' : '') +
@@ -3346,7 +3323,6 @@ function renderReader(a) {
   }
 
   pane.querySelector('#btn-props').onclick = () => { showProps = !showProps; renderReader(a); };
-  pane.querySelector('#btn-copy-txt').onclick = (e) => copyText(a.bodyText, e.target);
   pane.querySelector('#btn-copy-html').onclick = (e) => copyText(a.bodyHtml, e.target);
   const printBtn = pane.querySelector('#btn-print-pdf');
   if (printBtn) {
@@ -6863,25 +6839,21 @@ ${baseTag}
   *,*::before,*::after{box-sizing:border-box;}
   html,body{margin:0;padding:0;min-height:100%;background:#eef0f4;color:#111827;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased;}
   .pv-sticky{position:sticky;top:0;z-index:20;background:#ffffff;box-shadow:0 1px 3px rgba(15,23,42,0.05);}
-  .pv-head{padding:8px 20px;background:#ffffff;border-bottom:1px solid #e2e8f0;}
-  .pv-bc-row{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:10.5px;color:#64748b;margin-bottom:3px;}
-  .pv-bc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
-  .pv-mod{flex-shrink:0;white-space:nowrap;}
-  .pv-top{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0;}
-  .pv-title-txt{margin:0;font-size:15px;font-weight:700;line-height:1.25;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
-  .pv-badges{display:flex;gap:5px;align-items:center;flex-shrink:0;}
+  .pv-head{padding:6px 20px;background:#ffffff;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;gap:12px;min-width:0;}
+  .pv-title-wrap{display:flex;align-items:center;gap:7px;min-width:0;flex:1;}
+  .pv-title-txt{margin:0;font-size:14px;font-weight:700;line-height:1.2;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+  .pv-bc{font-size:10.5px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%;flex-shrink:1;text-align:right;}
   .pv-pill{font-size:10px;font-weight:600;padding:1.5px 6.5px;border-radius:999px;white-space:nowrap;flex-shrink:0;}
   .pv-pill-id{background:#dbeafe;color:#1d4ed8;}
   .pv-pill-stage{background:#dcfce7;color:#15803d;}
-  .pv-stats{font-size:10.5px;color:#64748b;white-space:nowrap;flex-shrink:0;}
-  .pv-bar{padding:6px 20px;background:#ffffff;border-bottom:1px solid #cbd5e1;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
-  .pv-vtabs{display:flex;gap:3px;background:#f1f5f9;padding:2.5px;border-radius:7px;}
-  .pv-vtab{border:none;background:transparent;color:#64748b;padding:4px 10px;border-radius:5px;font-size:11px;font-weight:600;cursor:pointer;transition:background 0.12s,color 0.12s;}
+  .pv-bar{padding:4px 20px;background:#ffffff;border-bottom:1px solid #cbd5e1;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+  .pv-vtabs{display:flex;gap:2px;background:#f1f5f9;padding:2px;border-radius:6px;}
+  .pv-vtab{border:none;background:transparent;color:#64748b;padding:3px 9px;border-radius:4px;font-size:11px;font-weight:600;cursor:pointer;transition:background 0.12s,color 0.12s;}
   .pv-vtab.active{background:#ffffff;color:#0f172a;box-shadow:0 1px 2px rgba(0,0,0,0.14);}
   .pv-acts{display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
-  .pv-btn{background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;border-radius:7px;padding:4px 9px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;}
+  .pv-btn{background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;border-radius:6px;padding:3.5px 9px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;}
   .pv-btn:hover{background:#f1f5f9;}
-  .pv-pdf{background:#b91c1c;color:#ffffff;border:1px solid #b91c1c;border-radius:7px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;white-space:nowrap;}
+  .pv-pdf{background:#b91c1c;color:#ffffff;border:1px solid #b91c1c;border-radius:6px;padding:3.5px 10px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;white-space:nowrap;}
   .pv-pdf:hover{background:#991b1b;border-color:#991b1b;}
   .pv-details{background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:10px 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 14px;font-size:11.5px;color:#0f172a;}
   .pv-details b{display:block;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.03em;color:#64748b;margin-bottom:2px;}
@@ -6939,15 +6911,12 @@ ${baseTag}
 <body>
 <div class="pv-sticky">
   <div class="pv-head">
-    ${(folderPath || modLine) ? `<div class="pv-bc-row"><div class="pv-bc" title="${escapeHtml(folderPath)}">${escapeHtml(folderPath)}</div>${modLine ? `<span class="pv-mod">${escapeHtml(modLine)}</span>` : ''}</div>` : ''}
-    <div class="pv-top">
+    <div class="pv-title-wrap">
       <h2 class="pv-title-txt" title="${escapeHtml(artTitle)}">${escapeHtml(artTitle)}</h2>
-      <div class="pv-badges">
-        ${artId ? `<span class="pv-pill pv-pill-id">${escapeHtml(artId)}</span>` : ''}
-        ${stage ? `<span class="pv-pill pv-pill-stage">${escapeHtml(stage)}</span>` : ''}
-        <span class="pv-stats">${plainWords}w · ${imgCount} img · ${tblCount} tbl</span>
-      </div>
+      ${artId ? `<span class="pv-pill pv-pill-id">${escapeHtml(artId)}</span>` : ''}
+      ${stage ? `<span class="pv-pill pv-pill-stage">${escapeHtml(stage)}</span>` : ''}
     </div>
+    ${folderPath ? `<div class="pv-bc" title="${escapeHtml(folderPath)}">${escapeHtml(folderPath)}</div>` : ''}
   </div>
   ${detailsHtml}
   <div class="pv-bar">
@@ -6958,7 +6927,6 @@ ${baseTag}
     </div>
     <div class="pv-acts">
       <button type="button" class="pv-btn" id="pv-btn-props">Properties</button>
-      <button type="button" class="pv-btn" id="pv-btn-copy-txt">Copy Text</button>
       <button type="button" class="pv-btn" id="pv-btn-copy-html">Copy HTML</button>
       <button type="button" class="pv-pdf" id="pv-btn-pdf">Download PDF</button>
     </div>
