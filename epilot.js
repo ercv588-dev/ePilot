@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.3.6';
+  const VERSION = '8.3.7';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6777,15 +6777,25 @@ window.addEventListener('message', (e) => {
       if (!uObj.searchParams.get('portalId')) uObj.searchParams.set('portalId', detectPortalId());
       const fetchUrl = uObj.toString();
       let r = await fetch(fetchUrl, { headers: { Authorization: `Bearer ${tok}`, Accept: '*/*' } });
-      if (r.status === 401 || r.status === 403) {
-        mediaState.auth = null;
-        try { sessionStorage.removeItem(MEDIA_AUTH_STORAGE_KEY); } catch (_) {}
-        updateMediaConnUI();
-        pendingAutoPreviewUrl = url;
-        pendingAutoPreviewArtId = effArtId;
-        const msUrl = getMediaServerLandingUrl('#epilot-autoconnect');
-        if (msUrl) showInTab(msUrl);
-        return;
+      if (r.status === 401) {
+        // Only treat 401 as expired token if token actually fails a real /v1/assets check too
+        let tokenStillValid = false;
+        try {
+          if (deptId && serviceHost) {
+            const chk = await fetch(`${serviceHost}/media-server/v1/assets?departmentId=${encodeURIComponent(deptId)}&type=folder`, { headers: { Authorization: `Bearer ${tok}`, Accept: 'application/json' } });
+            if (chk.ok) tokenStillValid = true;
+          }
+        } catch (_) {}
+        if (!tokenStillValid) {
+          mediaState.auth = null;
+          try { sessionStorage.removeItem(MEDIA_AUTH_STORAGE_KEY); } catch (_) {}
+          updateMediaConnUI();
+          pendingAutoPreviewUrl = url;
+          pendingAutoPreviewArtId = effArtId;
+          const msUrl = getMediaServerLandingUrl('#epilot-autoconnect');
+          if (msUrl) showInTab(msUrl);
+          return;
+        }
       }
       // Fallback: try Media Server library download & metadata endpoints if /v1/asset/<id> still rejected
       if (!r.ok && deptId) {
