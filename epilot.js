@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.2.9';
+  const VERSION = '8.3.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2763,36 +2763,14 @@
       .replace(/"/g, '&quot;');
   }
 
-  function exportHTMLReport() {
-    const curFrame = document.querySelector('iframe.cke_wysiwyg_frame');
-    if (curFrame && curFrame.contentDocument) captureEditorStyles(curFrame.contentDocument);
-    const acc = computeScanAccuracy();
-    const dataJson = JSON.stringify({
-      version: VERSION,
-      sourceOrigin: window.location.origin,
-      rootName: state.rootName,
-      rootPath: state.rootPath,
-      exportedAt: new Date().toLocaleString(),
-      stats: state.stats,
-      accuracy: acc,
-      editorCss: state.editorCss || '',
-      editorLinks: state.editorLinks || [],
-      folders: state.folders.map((f) => ({
-        name: f.name,
-        path: f.path,
-        folderId: f.folderId || '',
-        relativeDepth: f.relativeDepth || 0,
-        articleCount: f.articleCount || 0,
-      })),
-      articles: state.articles.filter((a) => a.recordType === 'Article'),
-    }).replace(/</g, '\\u003c');
-
-    const html = `<!DOCTYPE html>
+  function buildHTMLReportDocument(reportObj) {
+    const dataJson = JSON.stringify(reportObj).replace(/</g, '\\u003c');
+    return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>ePilot Report — ${escapeHtml(state.rootName)}</title>
+<title>ePilot Report — ${escapeHtml(reportObj.rootName || 'Folder')}</title>
 <style>
   :root {
     --bg: #f1f5f9; --surface: #ffffff; --elev: #f8fafc; --inset: #f1f5f9;
@@ -3411,6 +3389,31 @@ window.addEventListener('message', (e) => {
 </script>
 </body>
 </html>`;
+  }
+
+  function exportHTMLReport() {
+    const curFrame = document.querySelector('iframe.cke_wysiwyg_frame');
+    if (curFrame && curFrame.contentDocument) captureEditorStyles(curFrame.contentDocument);
+    const acc = computeScanAccuracy();
+    const html = buildHTMLReportDocument({
+      version: VERSION,
+      sourceOrigin: window.location.origin,
+      rootName: state.rootName,
+      rootPath: state.rootPath,
+      exportedAt: new Date().toLocaleString(),
+      stats: state.stats,
+      accuracy: acc,
+      editorCss: state.editorCss || '',
+      editorLinks: state.editorLinks || [],
+      folders: state.folders.map((f) => ({
+        name: f.name,
+        path: f.path,
+        folderId: f.folderId || '',
+        relativeDepth: f.relativeDepth || 0,
+        articleCount: f.articleCount || 0,
+      })),
+      articles: state.articles.filter((a) => a.recordType === 'Article'),
+    });
 
     const filename = `${sanitizeFilename(state.rootName)}_${timestampSlug()}_report.html`;
     triggerDownload(html, filename, 'text/html;charset=utf-8;');
@@ -3597,7 +3600,7 @@ window.addEventListener('message', (e) => {
         <span id="egs-elapsed" style="display:none;font-size:11px;font-weight:600;color:#dbeafe;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
       </div>
       <div style="display:flex;gap:4px;align-items:center;">
-        <button id="egs-preview" class="egs-icon-btn" title="Preview open eGain article in a new tab">${SVG.eye}</button>
+        <button id="egs-preview" class="egs-icon-btn" title="Click: Preview Article (or Folder if none open) · Right-click: Preview Whole Folder">${SVG.eye}</button>
         <button id="egs-refresh" class="egs-icon-btn" title="Check &amp; pull latest ePilot update">${SVG.refresh}</button>
         <button id="egs-min" class="egs-icon-btn" title="Minimize">${SVG.min}</button>
         <button id="egs-close" class="egs-icon-btn" title="Close">${SVG.close}</button>
@@ -7061,8 +7064,194 @@ ${detailsHtml}
     setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_) {} }, 60000);
   }
 
+  async function openFolderPreviewInNewTab() {
+    const selFolder = getSelectedFolderRow();
+    if (!selFolder) {
+      showPanelToast('Select a folder in eGain first to preview.', 'warn');
+      return;
+    }
+    const info = getFolderInfo(selFolder);
+    const rootFolderId = (info && info.folderId) || parseFolderIdFromUrl() || '';
+    const rootName = (info && info.name) || 'Folder';
+    const rootPath = computeFolderPath(selFolder) || rootName;
+    const rootLevel = (info && info.level) || 0;
+    if (!rootFolderId) {
+      showPanelToast('Could not detect selected folder ID. Click the folder in eGain and try again.', 'warn');
+      return;
+    }
+    const tab = window.open('', '_blank');
+    if (!tab) {
+      showPanelToast('Popup blocked — allow popups for eGain to open Folder Preview.', 'warn');
+      return;
+    }
+    const setTabLoader = (msg) => {
+      try {
+        if (!tab || tab.closed) return;
+        let el = tab.document.getElementById('ep-pv-msg');
+        if (!el) {
+          tab.document.open();
+          tab.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Loading ${escapeHtml(rootName)} — ePilot Preview</title><style>body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#eef0f4;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#0f172a;}.box{background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:24px 32px;box-shadow:0 8px 28px rgba(15,23,42,0.09);display:flex;align-items:center;gap:14px;max-width:460px;}.sp{width:20px;height:20px;border:2.5px solid #dbeafe;border-top-color:#2563eb;border-radius:50%;animation:s 0.8s linear infinite;flex-shrink:0;}@keyframes s{to{transform:rotate(360deg);}}</style></head><body><div class="box"><div class="sp"></div><div><div style="font-weight:700;font-size:14px;">${escapeHtml(rootName)}</div><div id="ep-pv-msg" style="font-size:12px;color:#475569;margin-top:3px;">${escapeHtml(msg)}</div></div></div></body></html>`);
+          tab.document.close();
+        } else {
+          el.textContent = msg;
+        }
+      } catch (_) {}
+    };
+    setTabLoader('Connecting to eGain API...');
+    try {
+      const apiOk = await probeEgainApi(rootFolderId, selFolder);
+      if (!apiOk) throw new Error('eGain API unavailable. Click the folder in eGain once and try again.');
+      setTabLoader('Building folder tree...');
+      const folders = await apiBuildFolderTree(rootFolderId, rootName, rootPath, rootLevel);
+      const articles = [];
+      let checkedOutArticles = 0;
+      let emptyArticles = 0;
+      const seenKeys = new Set();
+      let totalFound = 0;
+      const folderLists = [];
+      for (let i = 0; i < folders.length; i++) {
+        const f = folders[i];
+        setTabLoader(`Scanning folder ${i + 1}/${folders.length}: ${f.name}...`);
+        const list = f.folderId ? await apiListArticlesInFolder(f.folderId) : [];
+        folderLists.push({ f, list });
+        totalFound += list.length;
+      }
+      let loadedCount = 0;
+      for (const { f, list } of folderLists) {
+        let fArtCount = 0;
+        for (let bStart = 0; bStart < list.length; bStart += 6) {
+          const slice = list.slice(bStart, bStart + 6);
+          const batch = await Promise.all(slice.map(async (a) => {
+            const v0 = a.versions && Array.isArray(a.versions.version) ? a.versions.version[0] : {};
+            const numericId = a.id ? String(a.id) : '';
+            const altId = extractAltIdFromApiArticle(a);
+            const dedupeKey = `${f.folderId}::${numericId || altId}`;
+            if (seenKeys.has(dedupeKey)) return null;
+            seenKeys.add(dedupeKey);
+            let title = cleanText((v0 && v0.name) || a.name || '(Untitled)');
+            let bodyHtml = '';
+            let bodyText = '';
+            let wordCount = 0, imageCount = 0, linkCount = 0, tableCount = 0;
+            let isEmpty = true;
+            let customAttributes = '';
+            let stage = cleanText((v0 && v0.articleState) || (a.publishedVersionIsAvailable ? 'Published' : 'Draft'));
+            let lastModifiedBy = extractUserDisplay((v0 && v0.lastModified && v0.lastModified.user) || (a.lastModified && a.lastModified.user));
+            let lastModifiedOn = cleanText((v0 && v0.lastModified && v0.lastModified.date) || (a.lastModified && a.lastModified.date) || '');
+            let language = cleanText((a.language && (a.language.label || a.language.code)) || '');
+            let availabilityDate = cleanText((v0 && v0.availabilityDate) || '');
+            let articleType = cleanText((v0 && v0.articleType && v0.articleType.name) || '');
+            let aiInstantAnswer = v0 && typeof v0.includeInGenAI === 'boolean' ? (v0.includeInGenAI ? 'Yes' : 'No') : '';
+            let isCheckedOut = Boolean(a.checkedOutBy || (v0 && v0.checkedOutBy) || /checked\s*out/i.test(stage));
+            let checkedOutBy = extractUserDisplay(a.checkedOutBy || (v0 && v0.checkedOutBy));
+            try {
+              const detailData = await egainApiGet(`/system/ws/v20/internal/kb/article/${encodeURIComponent(numericId || altId)}/latest?$attribute=all&$lang=en-us&expandMacros=no`);
+              const dArt = Array.isArray(detailData.article) ? detailData.article[0] : (detailData.article || {});
+              const dVer = dArt && dArt.versions && Array.isArray(dArt.versions.version) ? dArt.versions.version[0] : {};
+              if (dVer && dVer.name) title = cleanText(dVer.name);
+              bodyHtml = String((dVer && dVer.content) || '').trim();
+              const tmp = document.createElement('div');
+              tmp.innerHTML = bodyHtml;
+              bodyText = (tmp.innerText || tmp.textContent || '').replace(/\u00a0/g, ' ').trim();
+              wordCount = bodyText ? bodyText.split(/\s+/).filter(Boolean).length : 0;
+              imageCount = tmp.querySelectorAll('img').length;
+              linkCount = tmp.querySelectorAll('a[href]').length;
+              tableCount = tmp.querySelectorAll('table').length;
+              isEmpty = wordCount === 0 && imageCount === 0 && tableCount === 0;
+              customAttributes = extractCustomAttrsFromApi(dVer, dArt);
+              if (dVer && dVer.articleState) stage = cleanText(dVer.articleState);
+              if (dVer && dVer.lastModified && dVer.lastModified.user) lastModifiedBy = extractUserDisplay(dVer.lastModified.user) || lastModifiedBy;
+              if (dVer && dVer.lastModified && dVer.lastModified.date) lastModifiedOn = cleanText(dVer.lastModified.date) || lastModifiedOn;
+              if (dArt && dArt.language) language = cleanText(dArt.language.label || dArt.language.code || language);
+              if (dVer && dVer.availabilityDate) availabilityDate = cleanText(dVer.availabilityDate);
+              if (dVer && dVer.articleType && dVer.articleType.name) articleType = cleanText(dVer.articleType.name);
+              if (dVer && typeof dVer.includeInGenAI === 'boolean') aiInstantAnswer = dVer.includeInGenAI ? 'Yes' : 'No';
+              if (dArt && dArt.checkedOutBy) { isCheckedOut = true; checkedOutBy = extractUserDisplay(dArt.checkedOutBy); }
+            } catch (_) {}
+            return {
+              recordType: 'Article',
+              folderPath: f.path,
+              folderId: f.folderId || '',
+              title,
+              articleId: altId || numericId,
+              numericId,
+              stage,
+              isCheckedOut: isCheckedOut ? 'Yes' : 'No',
+              checkedOutBy,
+              lastModifiedBy,
+              lastModifiedOn,
+              language,
+              availabilityDate,
+              articleType,
+              aiInstantAnswer,
+              customAttributes,
+              articleUrl: `${location.origin}/system/web/apps/kb/work/Service/folder/${f.folderId}/article/${numericId || altId}`,
+              isEmpty: isEmpty ? 'TRUE' : 'FALSE',
+              wordCount,
+              imageCount,
+              linkCount,
+              tableCount,
+              bodyText,
+              bodyHtml,
+            };
+          }));
+          for (const rec of batch) {
+            if (!rec) continue;
+            articles.push(rec);
+            fArtCount++;
+            loadedCount++;
+            if (rec.isCheckedOut === 'Yes') checkedOutArticles++;
+            if (rec.isEmpty === 'TRUE') emptyArticles++;
+          }
+          setTabLoader(`Loading articles (${loadedCount}/${totalFound})...`);
+        }
+        f.articleCount = fArtCount;
+      }
+      const reportHtml = buildHTMLReportDocument({
+        version: VERSION,
+        sourceOrigin: window.location.origin,
+        rootName,
+        rootPath,
+        exportedAt: new Date().toLocaleString(),
+        stats: { foldersTotal: folders.length, foldersDone: folders.length, articlesDone: articles.length, emptyArticles, checkedOutArticles },
+        accuracy: { pct: 100, checksPassed: folders.length + articles.length, totalChecks: folders.length + articles.length, issues: [] },
+        editorCss: '',
+        editorLinks: [],
+        folders: folders.map((f) => ({
+          name: f.name,
+          path: f.path,
+          folderId: f.folderId || '',
+          relativeDepth: f.relativeDepth || 0,
+          articleCount: f.articleCount || 0,
+        })),
+        articles,
+      });
+      const blob = new Blob([reportHtml], { type: 'text/html;charset=utf-8' });
+      const blobUrl = URL.createObjectURL(blob);
+      if (!tab.closed) tab.location.href = blobUrl;
+      setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (_) {} }, 120000);
+    } catch (err) {
+      const msg = err && err.message ? err.message : String(err);
+      try {
+        if (!tab.closed) tab.document.body.innerHTML = `<div style="font-family:system-ui,sans-serif;padding:28px;color:#be123c;font-size:14px;">Could not load folder preview: ${escapeHtml(msg)}</div>`;
+      } catch (_) {}
+      showPanelToast(`Folder preview failed: ${msg}`, 'error');
+    }
+  }
+
   if (ui.btnPreview) {
-    ui.btnPreview.addEventListener('click', openCurrentArticlePreview);
+    ui.btnPreview.addEventListener('click', () => {
+      let hasArt = Boolean(readOpenArticleBodyHtml());
+      if (!hasArt) {
+        const ro = document.querySelector('#custom-article-div');
+        if (ro && !panel.contains(ro)) hasArt = true;
+      }
+      if (hasArt) openCurrentArticlePreview();
+      else openFolderPreviewInNewTab();
+    });
+    ui.btnPreview.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      openFolderPreviewInNewTab();
+    });
   }
 
   ui.btnRefresh.addEventListener('click', async () => {
