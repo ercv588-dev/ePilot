@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.0.10';
+  const VERSION = '8.0.11';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6423,6 +6423,10 @@ renderList();
   let lastMediaBadgeTick = 0;
   const syncTimer = setInterval(() => {
     updateHeaderProgress();
+    if (mediaState && mediaState.auth && Date.now() - lastMediaBadgeTick >= 1000) {
+      lastMediaBadgeTick = Date.now();
+      if (typeof updateMediaConnUI === 'function') updateMediaConnUI();
+    }
     if (state.running) {
       if (!state.paused && Date.now() - lastErrorBannerDismissAt >= 1200) {
         try { dismissEgainErrorBanners(); } catch (_) {}
@@ -6450,7 +6454,7 @@ renderList();
       }
       if (typeof syncPublishModeNotes === 'function') syncPublishModeNotes();
     }
-    if (Date.now() - lastMediaBadgeTick >= 30000) {
+    if (Date.now() - lastMediaBadgeTick >= 15000) {
       lastMediaBadgeTick = Date.now();
       if (typeof updateMediaConnUI === 'function') updateMediaConnUI();
     }
@@ -8866,10 +8870,17 @@ renderList();
     }
   }
 
+  function getMediaDeadlineMs(auth) {
+    if (!auth || !auth.token) return 0;
+    const expMs = getMediaTokenExpMs(auth.token);
+    if (expMs > 0) return expMs - 60000;
+    if (!auth.connectedAt) auth.connectedAt = Date.now();
+    return auth.connectedAt + 3600000;
+  }
   function hasValidMediaAuth() {
     if (!mediaState.auth || !mediaState.auth.token) return false;
-    const expMs = getMediaTokenExpMs(mediaState.auth.token);
-    if (expMs && Date.now() >= expMs - 60000) {
+    const deadlineMs = getMediaDeadlineMs(mediaState.auth);
+    if (deadlineMs && Date.now() >= deadlineMs) {
       mediaState.auth = null;
       try { sessionStorage.removeItem(MEDIA_AUTH_STORAGE_KEY); } catch (_) {}
       return false;
@@ -8928,10 +8939,16 @@ renderList();
     const hasMap = Boolean(mediaState.map && mediaState.map.files && Object.keys(mediaState.map.files).length > 0);
     const hintEl = panel.querySelector('#egs-med-conn-hint');
     if (connected) {
-      const expMs = getMediaTokenExpMs(mediaState.auth.token);
-      const minsLeft = expMs ? Math.max(1, Math.round((expMs - Date.now()) / 60000)) : 0;
-      ui.medConnBadge.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;">${SVG.okCircle}<span>Media Server Connected</span></span>`;
-      ui.medConnBadge.title = minsLeft > 0 ? `Session expires in ~${minsLeft}m` : 'Media Server connected';
+      const deadlineMs = getMediaDeadlineMs(mediaState.auth);
+      const remSec = deadlineMs ? Math.max(0, Math.floor((deadlineMs - Date.now()) / 1000)) : 0;
+      const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
+      const ss = String(remSec % 60).padStart(2, '0');
+      const low = remSec > 0 && remSec < 600;
+      const pillStyle = low
+        ? 'background:#fef3c7;color:#b45309;border:1px solid #fcd34d;'
+        : 'background:#dcfce7;color:#047857;border:1px solid #86efac;';
+      ui.medConnBadge.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;">${SVG.okCircle}<span>Media Server Connected</span><span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;font-variant-numeric:tabular-nums;${pillStyle}">${mm}:${ss}</span></span>`;
+      ui.medConnBadge.title = `Session countdown: ${mm}:${ss} remaining (resets on tab close or 401/403)`;
       ui.medConnBadge.style.color = '#047857';
       ui.medConnActions.style.display = 'flex';
       if (hintEl) hintEl.style.display = 'none';
