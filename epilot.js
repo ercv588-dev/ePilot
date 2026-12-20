@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.2.4';
+  const VERSION = '8.2.5';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6693,19 +6693,36 @@ window.addEventListener('message', (e) => {
     setStatus('Stopping after current step...');
   });
   let pendingAutoPreviewUrl = '';
-  async function openProtectedMediaUrl(url) {
-    if (!url) return;
+  async function openProtectedMediaUrl(url, preOpenedTab = null) {
+    if (!url) { if (preOpenedTab && !preOpenedTab.closed) preOpenedTab.close(); return; }
+    const showInTab = (targetUrl) => {
+      if (preOpenedTab && !preOpenedTab.closed) {
+        preOpenedTab.location.href = targetUrl;
+      } else {
+        window.open(targetUrl, '_blank');
+      }
+    };
+    const showTabError = (msg) => {
+      if (preOpenedTab && !preOpenedTab.closed) {
+        try {
+          preOpenedTab.document.body.innerHTML = `<div style="font-family:system-ui,sans-serif;padding:28px;color:#be123c;font-size:14px;">${escapeHtml(msg)}</div>`;
+        } catch (_) {}
+      }
+      showPanelToast(msg, 'error');
+    };
     if (!hasValidMediaAuth()) {
       pendingAutoPreviewUrl = url;
       const msUrl = getMediaServerLandingUrl('#epilot-autoconnect');
       if (msUrl) {
-        window.open(msUrl, '_blank');
+        showInTab(msUrl);
         showPanelToast('Opening Media Server — click ePilot there to auto-open your file!', 'ok');
+      } else if (preOpenedTab && !preOpenedTab.closed) {
+        preOpenedTab.close();
       }
       return;
     }
     const tok = mediaState.auth && mediaState.auth.token;
-    if (!tok) return;
+    if (!tok) { if (preOpenedTab && !preOpenedTab.closed) preOpenedTab.close(); return; }
     try {
       const r = await fetch(url, { headers: { Authorization: `Bearer ${tok}` } });
       if (r.status === 401 || r.status === 403) {
@@ -6714,7 +6731,7 @@ window.addEventListener('message', (e) => {
         updateMediaConnUI();
         pendingAutoPreviewUrl = url;
         const msUrl = getMediaServerLandingUrl('#epilot-autoconnect');
-        if (msUrl) window.open(msUrl, '_blank');
+        if (msUrl) showInTab(msUrl);
         return;
       }
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -6722,7 +6739,7 @@ window.addEventListener('message', (e) => {
       if (ct.includes('application/json')) {
         const d = await r.json();
         const u = (d && (d.url || d.signedUrl || d.downloadUrl || d.presignedUrl || (d.data && (d.data.url || d.data.signedUrl)))) || '';
-        if (u) { window.open(u, '_blank'); return; }
+        if (u) { showInTab(u); return; }
         throw new Error('No file URL in response');
       }
       const b = await r.blob();
@@ -6730,10 +6747,10 @@ window.addEventListener('message', (e) => {
       const mime = mMatch ? decodeURIComponent(mMatch[1]) : (ct || 'application/pdf');
       const typed = b.type ? b : new Blob([b], { type: mime });
       const blobUrl = URL.createObjectURL(typed);
-      window.open(blobUrl, '_blank');
+      showInTab(blobUrl);
       setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (_) {} }, 120000);
     } catch (err) {
-      showPanelToast(`Could not open Media Server file (${err && err.message ? err.message : err})`, 'error');
+      showTabError(`Could not open Media Server file (${err && err.message ? err.message : err})`);
     }
   }
   window.__epilotOpenProtectedMedia = openProtectedMediaUrl;
@@ -6925,13 +6942,16 @@ ${detailsHtml}
     if(/\\/media-server\\/v1\\/asset\\//i.test(href)){
       a.addEventListener('click',function(e){
         e.preventDefault();
+        var newTab=window.open('','_blank');
+        if(newTab){try{newTab.document.write('<div style="font-family:system-ui,sans-serif;padding:28px;color:#334155;font-size:14px;">Opening Media Server file...</div>');}catch(_){}}
         if(window.opener&&!window.opener.closed&&typeof window.opener.__epilotOpenProtectedMedia==='function'){
-          window.opener.__epilotOpenProtectedMedia(a.href);
+          window.opener.__epilotOpenProtectedMedia(a.href,newTab);
           return;
         }
         var liveTok=mediaTok;
         try{var sa=JSON.parse(sessionStorage.getItem('epilot_media_auth_v1')||'null');if(sa&&sa.token)liveTok=sa.token;}catch(_){}
         if(!liveTok){
+          if(newTab&&!newTab.closed)newTab.close();
           alert('Connect Media Server in ePilot (Media Linker tab) to open this protected file.');
           return;
         }
@@ -6944,7 +6964,7 @@ ${detailsHtml}
             if(ct.indexOf('application/json')>=0){
               return r.json().then(function(d){
                 var u=(d&&(d.url||d.signedUrl||d.downloadUrl||d.presignedUrl||(d.data&&(d.data.url||d.data.signedUrl))))||'';
-                if(u){window.open(u,'_blank');return;}
+                if(u){if(newTab&&!newTab.closed)newTab.location.href=u;else window.open(u,'_blank');return;}
                 throw new Error('No file URL in response');
               });
             }
@@ -6953,11 +6973,12 @@ ${detailsHtml}
               var mime=mMatch?decodeURIComponent(mMatch[1]):(ct||'application/pdf');
               var typed=b.type?b:new Blob([b],{type:mime});
               var u=URL.createObjectURL(typed);
-              window.open(u,'_blank');
+              if(newTab&&!newTab.closed)newTab.location.href=u;else window.open(u,'_blank');
               setTimeout(function(){try{URL.revokeObjectURL(u);}catch(_){}},120000);
             });
           })
           .catch(function(err){
+            if(newTab&&!newTab.closed)newTab.close();
             alert('Could not open protected Media Server file ('+(err&&err.message?err.message:err)+').');
           })
           .finally(function(){a.style.opacity='1';a.textContent=origTxt;});
