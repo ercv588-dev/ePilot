@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.8.0';
+  const VERSION = '7.8.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3510,7 +3510,7 @@ renderList();
           </div>
           <button id="egs-tr-toggle-all" class="egs-tr-pill" title="Collapse or expand all folders">Collapse All</button>
         </div>
-        <div id="egs-tree-list" style="max-height:330px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:10px;padding:6px;background:#ffffff;font-size:11.5px;display:flex;flex-direction:column;gap:2px;box-shadow:0 1px 2px rgba(15,23,42,0.04) inset;">
+        <div id="egs-tree-list" style="max-height:330px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:10px;padding:6px;background:#ffffff;font-size:11.5px;display:flex;flex-direction:column;gap:0;box-shadow:0 1px 2px rgba(15,23,42,0.04) inset;">
           <div style="color:#64748b;padding:18px 12px;text-align:center;">Start an import, scan, action, or update to watch live folder &amp; article progress.</div>
         </div>
       </div>
@@ -5747,7 +5747,12 @@ renderList();
       const hasFolderErr = f.status === 'error' || arts.some((a) => a.status === 'error');
       if (treeFilterMode === 'errors' && !hasFolderErr) return '';
 
-      const indent = Math.min(f.relativeDepth || 0, 6) * 12;
+      const depth = Math.min(f.relativeDepth || 0, 6);
+      const indent = depth * 14;
+      let guidesHtml = '';
+      for (let d = 0; d < depth; d++) {
+        guidesHtml += `<span style="position:absolute;top:0;bottom:0;left:${11 + d * 14}px;width:1px;background:#e2e8f0;pointer-events:none;"></span>`;
+      }
       const isActive = f.status === 'scanning';
       const icon = isActive ? TR_SVG.spin : f.status === 'done' ? TR_SVG.done : f.status === 'error' ? TR_SVG.err : TR_SVG.pend;
       const bg = isActive ? '#eff6ff' : 'transparent';
@@ -5779,7 +5784,8 @@ renderList();
 
       let subHtml = '';
       if (showArts) {
-        subHtml = `<div style="margin-top:3px;margin-left:15px;padding-left:9px;border-left:1.5px solid #e2e8f0;display:flex;flex-direction:column;gap:1.5px;">` +
+        subHtml = `<div style="position:relative;margin-top:1px;padding-left:14px;display:flex;flex-direction:column;gap:0;">` +
+          `<span style="position:absolute;top:0;bottom:0;left:6px;width:1px;background:#e2e8f0;pointer-events:none;"></span>` +
           visibleArts.map((a) => {
             const aActive = a.status === 'active';
             const aIcon = aActive ? TR_SVG.spin : a.status === 'done' ? TR_SVG.done : a.status === 'skipped' ? TR_SVG.skip : a.status === 'error' ? TR_SVG.err : TR_SVG.pend;
@@ -5792,7 +5798,7 @@ renderList();
         subHtml = `<div style="font-size:11px;color:#1d4ed8;margin-top:2px;padding-left:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">&#8627; ${escapeHtml(f.currentArticle)}</div>`;
       }
       const toggleHint = arts.length > 0 ? 'cursor:pointer;' : '';
-      return `<div id="egs-tr-${i}" data-tr-idx="${i}" class="egs-tr-row${isActive ? ' is-active' : ''}" style="padding:4px 6px 4px ${4 + indent}px;border-radius:7px;background:${bg};border-left:${border};color:${color};${toggleHint}">` +
+      return `<div id="egs-tr-${i}" data-tr-idx="${i}" class="egs-tr-row${isActive ? ' is-active' : ''}" style="position:relative;padding:3.5px 6px 3.5px ${6 + indent}px;border-radius:6px;background:${bg};border-left:${border};color:${color};${toggleHint}">${guidesHtml}` +
         `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">` +
           `<div style="display:flex;align-items:center;gap:5px;min-width:0;font-weight:${isActive ? '700' : '600'};">${chev}${icon}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(f.name)}</span></div>` +
           badge +
