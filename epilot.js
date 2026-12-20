@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.2.6';
+  const VERSION = '8.2.7';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6693,8 +6693,10 @@ window.addEventListener('message', (e) => {
     setStatus('Stopping after current step...');
   });
   let pendingAutoPreviewUrl = '';
-  async function openProtectedMediaUrl(url, preOpenedTab = null) {
+  let pendingAutoPreviewArtId = '';
+  async function openProtectedMediaUrl(url, preOpenedTab = null, articleId = '') {
     if (!url) { if (preOpenedTab && !preOpenedTab.closed) preOpenedTab.close(); return; }
+    const effArtId = articleId || parseArticleIdFromUrl() || '';
     const showInTab = (targetUrl) => {
       if (preOpenedTab && !preOpenedTab.closed) {
         preOpenedTab.location.href = targetUrl;
@@ -6712,6 +6714,7 @@ window.addEventListener('message', (e) => {
     };
     if (!hasValidMediaAuth()) {
       pendingAutoPreviewUrl = url;
+      pendingAutoPreviewArtId = effArtId;
       const msUrl = getMediaServerLandingUrl('#epilot-autoconnect');
       if (msUrl) {
         showInTab(msUrl);
@@ -6731,12 +6734,16 @@ window.addEventListener('message', (e) => {
       if (deptId && !/[?&]departmentId=/i.test(fetchUrl)) {
         fetchUrl += (fetchUrl.includes('?') ? '&' : '?') + 'departmentId=' + encodeURIComponent(deptId);
       }
+      if (effArtId && !/[?&]articleId=/i.test(fetchUrl)) {
+        fetchUrl += (fetchUrl.includes('?') ? '&' : '?') + 'articleId=' + encodeURIComponent(effArtId);
+      }
       let r = await fetch(fetchUrl, { headers: { Authorization: `Bearer ${tok}`, Accept: '*/*' } });
       if (r.status === 401 || r.status === 403) {
         mediaState.auth = null;
         try { sessionStorage.removeItem(MEDIA_AUTH_STORAGE_KEY); } catch (_) {}
         updateMediaConnUI();
         pendingAutoPreviewUrl = url;
+        pendingAutoPreviewArtId = effArtId;
         const msUrl = getMediaServerLandingUrl('#epilot-autoconnect');
         if (msUrl) showInTab(msUrl);
         return;
@@ -6961,6 +6968,7 @@ ${detailsHtml}
     im.addEventListener('click',function(){openLb(im.alt||'Figure',im.outerHTML);});
   });
   var mediaTok=${JSON.stringify(mediaTok).replace(/</g, '\\u003c')};
+  var previewArtId=${JSON.stringify(parseArticleIdFromUrl() || artId || '').replace(/</g, '\\u003c')};
   document.querySelectorAll('.pv-card a[href]').forEach(function(a){
     var href=a.getAttribute('href')||'';
     if(!href||href.startsWith('#')||href.startsWith('javascript:'))return;
@@ -6972,7 +6980,7 @@ ${detailsHtml}
         var newTab=window.open('','_blank');
         if(newTab){try{newTab.document.write('<div style="font-family:system-ui,sans-serif;padding:28px;color:#334155;font-size:14px;">Opening Media Server file...</div>');}catch(_){}}
         if(window.opener&&!window.opener.closed&&typeof window.opener.__epilotOpenProtectedMedia==='function'){
-          window.opener.__epilotOpenProtectedMedia(a.href,newTab);
+          window.opener.__epilotOpenProtectedMedia(a.href,newTab,previewArtId);
           return;
         }
         var liveTok=mediaTok;
@@ -10173,8 +10181,10 @@ ${detailsHtml}
   const handleAutoConnectSuccess = () => {
     if (pendingAutoPreviewUrl) {
       const targetUrl = pendingAutoPreviewUrl;
+      const targetArtId = pendingAutoPreviewArtId;
       pendingAutoPreviewUrl = '';
-      setTimeout(() => openProtectedMediaUrl(targetUrl), 250);
+      pendingAutoPreviewArtId = '';
+      setTimeout(() => openProtectedMediaUrl(targetUrl, null, targetArtId), 250);
       return;
     }
     if (pendingAutoImportAfterConnect && !state.running && importState.items.length > 0) {
