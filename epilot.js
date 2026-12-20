@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.8.2';
+  const VERSION = '7.8.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3387,9 +3387,12 @@ renderList();
       @keyframes egs-pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:0.45;transform:scale(0.85);}}
       @keyframes egs-spin{to{transform:rotate(360deg);}}
       #${PANEL_ID} .egs-tr-spin{animation:egs-spin 0.85s linear infinite;flex-shrink:0;}
-      #${PANEL_ID} .egs-tr-row{transition:background 0.12s ease;}
-      #${PANEL_ID} .egs-tr-row:hover{background:#f1f5f9 !important;}
-      #${PANEL_ID} .egs-tr-row.is-active:hover{background:#eff6ff !important;}
+      #${PANEL_ID} .egs-tr-head{transition:background 0.12s ease;border-radius:6px;}
+      #${PANEL_ID} .egs-tr-head:hover{background:#f1f5f9 !important;}
+      #${PANEL_ID} .egs-tr-head.is-active:hover{background:#dbeafe !important;}
+      #${PANEL_ID} .egs-tr-art{transition:background 0.12s ease;border-radius:5px;}
+      #${PANEL_ID} .egs-tr-art:hover{background:#f1f5f9 !important;}
+      #${PANEL_ID} .egs-tr-art.is-active:hover{background:#dbeafe !important;}
       #${PANEL_ID} .egs-tr-pill{border:1px solid #cbd5e1;background:#ffffff;color:#475569;border-radius:999px;padding:2px 9px;font-size:10.5px;font-weight:600;cursor:pointer;line-height:1.4;}
       #${PANEL_ID} .egs-tr-pill.is-on{background:#2563eb;border-color:#2563eb;color:#ffffff;}
       #${PANEL_ID} .egs-tr-pill:hover:not(.is-on){background:#f1f5f9;color:#0f172a;filter:none;}
@@ -3510,8 +3513,15 @@ renderList();
           </div>
           <button id="egs-tr-toggle-all" class="egs-tr-pill" title="Collapse or expand all folders">Collapse All</button>
         </div>
-        <div id="egs-tree-list" style="max-height:330px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:10px;padding:6px;background:#ffffff;font-size:11.5px;display:flex;flex-direction:column;gap:0;box-shadow:0 1px 2px rgba(15,23,42,0.04) inset;">
+        <div id="egs-tree-list" style="max-height:315px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:10px;padding:6px;background:#ffffff;font-size:11.5px;display:flex;flex-direction:column;gap:0;box-shadow:0 1px 2px rgba(15,23,42,0.04) inset;">
           <div style="color:#64748b;padding:18px 12px;text-align:center;">Start an import, scan, action, or update to watch live folder &amp; article progress.</div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;font-size:10px;color:#64748b;padding:2px 4px;">
+          <span style="display:inline-flex;align-items:center;gap:3px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#dcfce7"/><path d="M8 12.5l2.5 2.5L16 9.5" stroke="#059669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Done</span>
+          <span style="display:inline-flex;align-items:center;gap:3px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></svg>Active</span>
+          <span style="display:inline-flex;align-items:center;gap:3px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#f1f5f9"/><path d="M9 8.5l4.5 3.5L9 15.5V8.5zM15.5 8.5v7" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Skipped</span>
+          <span style="display:inline-flex;align-items:center;gap:3px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#ffe4e6"/><path d="M12 8v5M12 16h.01" stroke="#dc2626" stroke-width="2.5" stroke-linecap="round"/></svg>Error</span>
+          <span style="display:inline-flex;align-items:center;gap:3px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="7" stroke="#cbd5e1" stroke-width="2"/></svg>Pending</span>
         </div>
       </div>
 
@@ -5744,27 +5754,30 @@ renderList();
       return;
     }
 
+    const hasSiblingAfter = (rowIdx, targetDepth) => {
+      for (let j = rowIdx + 1; j < state.folders.length; j++) {
+        const nd = Math.min(state.folders[j].relativeDepth || 0, 6);
+        if (nd < targetDepth) return false;
+        if (nd === targetDepth) return true;
+      }
+      return false;
+    };
+
     const rendered = state.folders.map((f, i) => {
       const arts = f.treeArticles || [];
       const hasFolderErr = f.status === 'error' || arts.some((a) => a.status === 'error');
       if (treeFilterMode === 'errors' && !hasFolderErr) return '';
 
       const depth = Math.min(f.relativeDepth || 0, 6);
-      const indent = depth * 15;
-      // Check whether this folder is the last sibling at its depth (for clean └─ L-corner vs ├─ T-branch)
-      let isLastFolder = true;
-      for (let j = i + 1; j < state.folders.length; j++) {
-        const nd = Math.min(state.folders[j].relativeDepth || 0, 6);
-        if (nd < depth) break;
-        if (nd === depth) { isLastFolder = false; break; }
-      }
+      const indent = depth * 16;
+      const isLastFolder = !hasSiblingAfter(i, depth);
       let guidesHtml = '';
       for (let d = 0; d < depth; d++) {
-        const x = 9 + d * 15;
+        const x = 10 + d * 16;
         if (d === depth - 1) {
-          guidesHtml += `<span style="position:absolute;top:0;height:${isLastFolder ? '13px' : '100%'};left:${x}px;width:1px;background:#cbd5e1;pointer-events:none;"></span>`;
-          guidesHtml += `<span style="position:absolute;top:12.5px;left:${x}px;width:10px;height:1px;background:#cbd5e1;pointer-events:none;"></span>`;
-        } else {
+          guidesHtml += `<span style="position:absolute;top:0;height:${isLastFolder ? '14px' : '100%'};left:${x}px;width:1px;background:#cbd5e1;pointer-events:none;"></span>`;
+          guidesHtml += `<span style="position:absolute;top:13.5px;left:${x}px;width:10px;height:1px;background:#cbd5e1;pointer-events:none;"></span>`;
+        } else if (hasSiblingAfter(i, d + 1)) {
           guidesHtml += `<span style="position:absolute;top:0;bottom:0;left:${x}px;width:1px;background:#e2e8f0;pointer-events:none;"></span>`;
         }
       }
@@ -5799,27 +5812,27 @@ renderList();
 
       let subHtml = '';
       if (showArts) {
-        subHtml = `<div style="position:relative;margin-top:1px;padding-left:15px;display:flex;flex-direction:column;gap:0;">` +
+        subHtml = `<div style="position:relative;padding-left:28px;display:flex;flex-direction:column;gap:0;">` +
           visibleArts.map((a, aIdx) => {
             const aActive = a.status === 'active';
             const isLastArt = aIdx === visibleArts.length - 1;
             const aIcon = aActive ? TR_SVG.spin : a.status === 'done' ? TR_SVG.done : a.status === 'skipped' ? TR_SVG.skip : a.status === 'error' ? TR_SVG.err : TR_SVG.pend;
             const aColor = aActive ? '#1d4ed8' : a.status === 'error' ? '#be123c' : a.status === 'done' ? '#334155' : '#64748b';
             const aBg = aActive ? '#dbeafe' : a.status === 'error' ? '#fff1f2' : 'transparent';
-            return `<div ${aActive ? 'id="egs-tr-art-active"' : ''} style="position:relative;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;padding:2.5px 6px 2.5px 8px;border-radius:5px;background:${aBg};color:${aColor};font-weight:${aActive || a.status === 'error' ? '600' : '400'};min-width:0;">` +
-              `<span style="position:absolute;top:0;height:${isLastArt ? '12px' : '100%'};left:-9px;width:1px;background:#cbd5e1;pointer-events:none;"></span>` +
-              `<span style="position:absolute;top:11.5px;left:-9px;width:9px;height:1px;background:#cbd5e1;pointer-events:none;"></span>` +
+            return `<div ${aActive ? 'id="egs-tr-art-active"' : ''} class="egs-tr-art${aActive ? ' is-active' : ''}" title="${escapeHtml(a.title)}" style="position:relative;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;padding:2.5px 6px;background:${aBg};color:${aColor};font-weight:${aActive || a.status === 'error' ? '600' : '400'};min-width:0;">` +
+              `<span style="position:absolute;top:0;height:${isLastArt ? '12px' : '100%'};left:-10px;width:1px;background:#cbd5e1;pointer-events:none;"></span>` +
+              `<span style="position:absolute;top:11.5px;left:-10px;width:10px;height:1px;background:#cbd5e1;pointer-events:none;"></span>` +
               `<span style="display:flex;align-items:center;gap:5px;min-width:0;">${TR_SVG.doc}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.title)}</span></span>` +
               aIcon +
               `</div>`;
           }).join('') +
           `</div>`;
       } else if (isActive && f.currentArticle) {
-        subHtml = `<div style="font-size:11px;color:#1d4ed8;margin-top:2px;padding-left:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">&#8627; ${escapeHtml(f.currentArticle)}</div>`;
+        subHtml = `<div style="font-size:11px;color:#1d4ed8;margin-top:1px;padding-left:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">&#8627; ${escapeHtml(f.currentArticle)}</div>`;
       }
       const toggleHint = arts.length > 0 ? 'cursor:pointer;' : '';
-      return `<div id="egs-tr-${i}" data-tr-idx="${i}" class="egs-tr-row${isActive ? ' is-active' : ''}" style="position:relative;padding:3.5px 6px 3.5px ${6 + indent}px;border-radius:6px;background:${bg};border-left:${border};color:${color};${toggleHint}">${guidesHtml}` +
-        `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">` +
+      return `<div id="egs-tr-${i}" style="position:relative;padding:0 0 0 ${indent}px;">${guidesHtml}` +
+        `<div data-tr-idx="${i}" class="egs-tr-head${isActive ? ' is-active' : ''}" title="${escapeHtml(f.name)}" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3.5px 6px;background:${bg};border-left:${border};color:${color};${toggleHint}">` +
           `<div style="display:flex;align-items:center;gap:5px;min-width:0;font-weight:${isActive ? '700' : '600'};">${chev}${TR_SVG.folder}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(f.name)}</span></div>` +
           `<div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">${badge}${icon}</div>` +
         `</div>${subHtml}</div>`;
