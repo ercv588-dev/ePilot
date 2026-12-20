@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.0.8';
+  const VERSION = '8.0.9';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6363,11 +6363,70 @@ renderList();
 
   // Keep selected folder breadcrumb & live elapsed timer synced (+ active-run keep-alive while a job is running)
   let lastSelTxt = '';
+  // Globally dismiss transient red eGain "Error Occurred" top banners by clicking their "×" button
+  let lastErrorBannerDismissAt = 0;
+  function dismissEgainErrorBanners() {
+    const candidates = Array.from(document.querySelectorAll('[role="alert"], .alert, .toast, [class*="error" i], [class*="alert" i], [class*="banner" i], div')).filter((el) => {
+      if (!isElVisible(el) || panel.contains(el)) return false;
+      const r = el.getBoundingClientRect();
+      if (r.height < 22 || r.height > 220 || r.width < 200 || r.top > 260) return false;
+      const txt = el.textContent || '';
+      return /Error Occurred/i.test(txt) && txt.length < 900;
+    });
+    if (!candidates.length) return '';
+    // Pick the innermost matching banner container
+    candidates.sort((a, b) => a.querySelectorAll('*').length - b.querySelectorAll('*').length);
+    const banner = candidates[0];
+    const br = banner.getBoundingClientRect();
+    const msgTxt = cleanText(banner.textContent || '').replace(/^Error Occurred\s*/i, '').slice(0, 160);
+
+    const clickTarget = (el) => {
+      if (!el) return false;
+      const host = el.closest ? (el.closest('button, [role="button"], a') || el) : el;
+      try {
+        host.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+        host.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
+        host.click();
+        return true;
+      } catch (_) {
+        try { host.click(); return true; } catch (__) { return false; }
+      }
+    };
+
+    const controls = Array.from(banner.querySelectorAll('button, [role="button"], a, span, i, svg')).filter((b) => isElVisible(b) && !panel.contains(b));
+    // Strategy 1: explicit close/dismiss label, title, testid, or class
+    let xBtn = controls.find((b) => {
+      const meta = `${b.getAttribute('aria-label') || ''} ${b.getAttribute('title') || ''} ${b.getAttribute('data-testid') || ''} ${typeof b.className === 'string' ? b.className : ''}`;
+      return /\b(close|dismiss|cancel|clear)\b|icon-close|close-btn|closeIcon/i.test(meta);
+    });
+    // Strategy 2: literal × / x / ✕ character
+    if (!xBtn) {
+      xBtn = controls.find((b) => /^[×x✕✖]$/i.test(cleanText(b.textContent || '')));
+    }
+    // Strategy 3: small icon/button pinned to the right edge of the banner (top-right "×")
+    if (!xBtn) {
+      const rightIcons = controls.filter((b) => {
+        const r = b.getBoundingClientRect();
+        return r.width > 4 && r.width <= 48 && r.height > 4 && r.height <= 48 && r.right >= br.right - 72;
+      });
+      rightIcons.sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right);
+      xBtn = rightIcons[0] || null;
+    }
+    if (xBtn && clickTarget(xBtn)) {
+      lastErrorBannerDismissAt = Date.now();
+      return msgTxt || 'eGain error banner dismissed';
+    }
+    return '';
+  }
+
   let lastActiveKeepAliveAt = 0;
   let lastMediaBadgeTick = 0;
   const syncTimer = setInterval(() => {
     updateHeaderProgress();
     if (state.running) {
+      if (!state.paused && Date.now() - lastErrorBannerDismissAt >= 1200) {
+        try { dismissEgainErrorBanners(); } catch (_) {}
+      }
       if (Date.now() - lastActiveKeepAliveAt >= 45000) {
         lastActiveKeepAliveAt = Date.now();
         try {
@@ -7204,11 +7263,7 @@ renderList();
 
       if (toolbarClose) {
         // Dismiss any red eGain "Error Occurred" top banner so it never obscures toolbars
-        const errBanner = Array.from(document.querySelectorAll('[role="alert"], .alert, .toast, div')).find((el) => isElVisible(el) && !panel.contains(el) && /Error Occurred/i.test(el.textContent || '') && el.getBoundingClientRect().height < 140);
-        if (errBanner) {
-          const xBtn = Array.from(errBanner.querySelectorAll('button, [role="button"], span, svg')).find((b) => isElVisible(b) && (/^[×x✕]$/i.test(cleanText(b.textContent)) || /close|dismiss/i.test((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || ''))));
-          if (xBtn) { try { xBtn.click(); } catch (_) {} }
-        }
+        try { dismissEgainErrorBanners(); } catch (_) {}
         fireClick(toolbarClose);
         await waitFor(() => {
           tryDismissLeaveOrDiscardDialog();
