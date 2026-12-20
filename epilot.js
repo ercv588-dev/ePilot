@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.0.4';
+  const VERSION = '8.0.5';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -5951,6 +5951,17 @@ renderList();
     folder: '<svg width="13" height="13" viewBox="0 0 24 24" fill="#fef3c7" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
     doc: '<svg width="12" height="12" viewBox="0 0 24 24" fill="#f8fafc" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
   };
+  const TR_FOLDER_PALETTE = [
+    { fill: '#dbeafe', stroke: '#2563eb' }, // Level 0: Root (Blue)
+    { fill: '#fef3c7', stroke: '#d97706' }, // Level 1: Main Sections (Amber)
+    { fill: '#ccfbf1', stroke: '#0d9488' }, // Level 2: Subsections (Teal)
+    { fill: '#ede9fe', stroke: '#7c3aed' }, // Level 3: Sub-subsections (Violet)
+    { fill: '#e2e8f0', stroke: '#475569' }, // Level 4+: Deep folders (Slate)
+  ];
+  const treeFolderSvg = (depth) => {
+    const p = TR_FOLDER_PALETTE[Math.min(Math.max(0, depth || 0), TR_FOLDER_PALETTE.length - 1)];
+    return `<svg width="13" height="13" viewBox="0 0 24 24" fill="${p.fill}" stroke="${p.stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`;
+  };
 
   if (ui.treeFilterAll) {
     ui.treeFilterAll.addEventListener('click', () => {
@@ -6200,7 +6211,7 @@ renderList();
       const toggleHint = hasKids ? 'cursor:pointer;' : '';
       return `<div id="egs-tr-${i}" style="position:relative;padding:0 0 0 ${indent}px;">${guidesHtml}` +
         `<div data-tr-idx="${i}" class="egs-tr-head${isActive ? ' is-active' : ''}" title="${escapeHtml(f.name)}" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3.5px 6px;background:${bg};border-left:${border};color:${color};${toggleHint}">` +
-          `<div style="display:flex;align-items:center;gap:5px;min-width:0;font-weight:${isActive ? '700' : '600'};">${chev}${TR_SVG.folder}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(f.name)}</span></div>` +
+          `<div style="display:flex;align-items:center;gap:5px;min-width:0;font-weight:${isActive ? '700' : '600'};">${chev}${treeFolderSvg(depth)}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(f.name)}</span></div>` +
           `<div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">${badge}${icon}</div>` +
         `</div>${subHtml}</div>`;
     }).join('');
