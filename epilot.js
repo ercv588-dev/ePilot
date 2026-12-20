@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.4.1';
+  const VERSION = '8.4.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3417,10 +3417,12 @@ window.addEventListener('message', (e) => {
 
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const blobUrl = URL.createObjectURL(blob);
-    window.open(blobUrl, '_blank');
+    const win = window.open(blobUrl, '_blank');
+    if (!win) {
+      const filename = `${sanitizeFilename(state.rootName)}_${timestampSlug()}_report.html`;
+      triggerDownload(html, filename, 'text/html;charset=utf-8;');
+    }
     setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (_) {} }, 120000);
-    const filename = `${sanitizeFilename(state.rootName)}_${timestampSlug()}_report.html`;
-    triggerDownload(html, filename, 'text/html;charset=utf-8;');
   }
 
   async function copyMarkdownSummary() {
@@ -7099,7 +7101,7 @@ ${detailsHtml}
   }
 
   ui.btnXlsx.addEventListener('click', () => { exportExcel(); flashButtonFeedback(ui.btnXlsx, 'Saved!'); });
-  ui.btnHtml.addEventListener('click', () => { exportHTMLReport(); flashButtonFeedback(ui.btnHtml, 'Saved!'); });
+  ui.btnHtml.addEventListener('click', () => { exportHTMLReport(); flashButtonFeedback(ui.btnHtml, 'Opened!'); });
   ui.btnJson.addEventListener('click', () => { exportJSON(); flashButtonFeedback(ui.btnJson, 'Saved!'); });
   ui.btnMd.addEventListener('click', () => { copyMarkdownSummary(); flashButtonFeedback(ui.btnMd, 'Copied!'); });
   ui.tabTrigger.addEventListener('click', () => setTabMenuOpen(!tabMenuOpen));
