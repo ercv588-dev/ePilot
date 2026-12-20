@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.5.1';
+  const VERSION = '8.5.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6882,10 +6882,10 @@ ${baseTag}
   .overview .intro::first-letter{font-size:23px;font-weight:800;color:#111827;line-height:1;}
   .section{border-top:2px dotted #333333;padding-top:14px;margin-top:24px;}
   .section:first-child{border-top:none;padding-top:0;margin-top:0;}
-  h1{font-size:18px;font-weight:800;text-transform:uppercase;letter-spacing:0.02em;color:#1f2937;margin:0 0 14px;}
-  h2{font-size:15.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.02em;color:#222222;margin:0 0 14px;}
-  h3{font-size:13.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.02em;color:#222222;margin:22px 0 10px;}
-  h4{font-size:13px;font-weight:700;color:#1f2937;margin:16px 0 8px;}
+  .pv-card h1{font-size:18px;font-weight:800;text-transform:uppercase;letter-spacing:0.02em;color:#1f2937;margin:0 0 14px;}
+  .pv-card h2{font-size:15.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.02em;color:#222222;margin:0 0 14px;}
+  .pv-card h3{font-size:13.5px;font-weight:800;text-transform:uppercase;letter-spacing:0.02em;color:#222222;margin:22px 0 10px;}
+  .pv-card h4{font-size:13px;font-weight:700;color:#1f2937;margin:16px 0 8px;}
   .subsection{margin-top:18px;}
   p{margin:0 0 12px;}
   ol,ul{margin:8px 0 14px;padding-left:26px;}
@@ -6959,13 +6959,50 @@ ${baseTag}
 <div id="pv-lb" class="pv-lb"><div class="pv-lb-card"><div class="pv-lb-top"><span id="pv-lb-t"></span><button type="button" class="pv-lb-x" aria-label="Close">&times;</button></div><div class="pv-lb-body" id="pv-lb-b"></div></div></div>
 <${'script'}>
 (function(){
-  var rawText=${JSON.stringify(plainText || '(empty)').replace(/</g, '\\u003c')};
+  var rawTextFallback=${JSON.stringify(plainText || '(empty)').replace(/</g, '\\u003c')};
   var rawHtml=${JSON.stringify(bodyHtml || '').replace(/</g, '\\u003c')};
   var pvTxtEl=document.getElementById('pv-view-text');
   var pvHtmlEl=document.getElementById('pv-view-html');
   var pvRendEl=document.getElementById('pv-view-rendered');
+  var formatHtml=function(html){
+    if(!html||!String(html).trim())return '(empty)';
+    var voidTags={area:1,base:1,br:1,col:1,embed:1,hr:1,img:1,input:1,link:1,meta:1,param:1,source:1,track:1,wbr:1};
+    var inlineTags={a:1,abbr:1,b:1,bdi:1,bdo:1,cite:1,code:1,em:1,i:1,kbd:1,mark:1,q:1,s:1,small:1,span:1,strong:1,sub:1,sup:1,u:1,var:1};
+    var tokens=String(html).replace(/\\r\\n?/g,'\\n').replace(/>\\s+</g,'><').match(/(?:<[^>]+>|[^<]+)/g)||[];
+    var indent=0,out=[],pad=function(n){return '  '.repeat(Math.max(0,n));};
+    for(var i=0;i<tokens.length;i++){
+      var tk=tokens[i];
+      if(tk.indexOf('<'+'!--')===0){out.push(pad(indent)+tk);}
+      else if(tk.indexOf('<'+'/')===0){
+        var m=tk.match(/^<\\/([a-zA-Z0-9-]+)/);var tag=m?m[1].toLowerCase():'';
+        if(inlineTags[tag]&&out.length){out[out.length-1]+=tk;}
+        else{indent=Math.max(0,indent-1);out.push(pad(indent)+tk);}
+      }else if(tk.charAt(0)==='<'){
+        var m2=tk.match(/^<([a-zA-Z0-9-]+)/);var tag2=m2?m2[1].toLowerCase():'';
+        var selfClose=/\\/>$/.test(tk)||!!voidTags[tag2];
+        var next=tokens[i+1]||'',next2=tokens[i+2]||'';
+        if(!selfClose&&next.charAt(0)!=='<'&&next2.toLowerCase()==='<'+'/'+tag2+'>'&&next.trim().length<=90){
+          if(inlineTags[tag2]&&out.length)out[out.length-1]+=tk+next.trim()+next2;
+          else out.push(pad(indent)+tk+next.trim()+next2);
+          i+=2;continue;
+        }
+        if(inlineTags[tag2]&&out.length){out[out.length-1]+=tk;}
+        else{out.push(pad(indent)+tk);if(!selfClose)indent++;}
+      }else{
+        var txt=tk.replace(/\\s+/g,' ').trim();if(!txt)continue;
+        if(out.length&&/<(a|b|em|i|span|strong|sub|sup|u|code|small)\\b[^>]*>$/i.test(out[out.length-1]))out[out.length-1]+=txt;
+        else out.push(pad(indent)+txt);
+      }
+    }
+    return out.join('\\n');
+  };
+  var getLivePlainText=function(){
+    var t=pvRendEl?(pvRendEl.innerText||''):'';
+    return t.replace(/\\r\\n/g,'\\n').replace(/\\n{3,}/g,'\\n\\n').trim()||rawTextFallback;
+  };
+  var rawText=getLivePlainText();
   if(pvTxtEl)pvTxtEl.textContent=rawText;
-  if(pvHtmlEl)pvHtmlEl.textContent=rawHtml;
+  if(pvHtmlEl)pvHtmlEl.textContent=formatHtml(rawHtml);
   document.querySelectorAll('.pv-vtab').forEach(function(b){
     b.addEventListener('click',function(){
       var v=b.getAttribute('data-v');
