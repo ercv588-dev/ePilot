@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.5.5';
+  const VERSION = '8.5.6';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2790,9 +2790,11 @@
   .btn { background: var(--elev); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 3.5px 9px; font-size: 11px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
   .btn:hover { filter: brightness(0.97); }
   .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
-  .workspace { display: grid; grid-template-columns: 320px minmax(0, 1fr); height: calc(100vh - 36px); }
-  .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; border-right: 1px solid var(--border); background: var(--surface); }
-  .pane:last-child { border-right: none; background: var(--bg); }
+  .workspace { --tree-w: 320px; display: grid; grid-template-columns: var(--tree-w) 5px minmax(0, 1fr); height: calc(100vh - 36px); }
+  .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; background: var(--surface); }
+  .pane:last-child { background: var(--bg); }
+  .splitter { width: 5px; cursor: col-resize; background: linear-gradient(to right, var(--surface) 0, var(--surface) 2px, var(--border) 2px, var(--border) 3px, var(--bg) 3px); transition: background 0.12s; user-select: none; touch-action: none; }
+  .splitter:hover, .splitter.dragging { background: linear-gradient(to right, transparent 1px, #3b82f6 1px, #3b82f6 4px, transparent 4px); }
   .pane-head { padding: 9px 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; background: var(--surface); }
   .pane-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
   .pane-scroll { flex: 1; overflow-y: auto; min-height: 0; padding: 6px; }
@@ -2849,8 +2851,8 @@
   .rep-lb-x:hover { background: #f1f5f9; color: #0f172a; }
   .rep-lb-body { padding: 16px; overflow: auto; text-align: center; background: #ffffff; }
   .rep-lb-body img { max-width: 100%; max-height: 74vh; height: auto; border-radius: 6px; box-shadow: 0 2px 10px rgba(15,23,42,0.08); }
-  @media (max-width: 900px) { .workspace { grid-template-columns: 260px minmax(0, 1fr); } }
-  @media (max-width: 720px) { html, body { overflow: auto; } .workspace { grid-template-columns: 1fr; height: auto; } .pane { border-right: none; border-bottom: 1px solid var(--border); max-height: 45vh; } }
+  @media (max-width: 900px) { .workspace { --tree-w: 260px; } }
+  @media (max-width: 720px) { html, body { overflow: auto; } .workspace { grid-template-columns: 1fr; height: auto; } .splitter { display: none; } .pane { border-bottom: 1px solid var(--border); max-height: 45vh; } }
 </style>
 </head>
 <body>
@@ -2884,6 +2886,7 @@
     </div>
     <div class="pane-scroll" id="tree"></div>
   </div>
+  <div id="pane-splitter" class="splitter" title="Drag to resize · Double-click to reset"></div>
   <div class="pane" id="reader-pane">
     <div class="empty-state">Select an article from the tree to preview its content and properties.</div>
   </div>
@@ -2925,6 +2928,49 @@ function artKeyOf(a) { return (a.articleId || '') + '::' + (a.folderPath || '') 
 
 document.getElementById('r-name').textContent = REPORT.rootName;
 document.getElementById('r-title').title = REPORT.rootPath || REPORT.rootName || '';
+
+(function initSplitter() {
+  const ws = document.querySelector('.workspace');
+  const sp = document.getElementById('pane-splitter');
+  if (!ws || !sp) return;
+  const KEY = 'epilot_report_tree_w';
+  const clamp = (n) => Math.max(200, Math.min(Math.min(620, window.innerWidth - 360), Math.round(n)));
+  try {
+    const saved = parseInt(localStorage.getItem(KEY) || '', 10);
+    if (saved >= 200 && saved <= 620) ws.style.setProperty('--tree-w', clamp(saved) + 'px');
+  } catch (_) {}
+  let dragging = false;
+  sp.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    dragging = true;
+    sp.classList.add('dragging');
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    const pf = document.getElementById('paper-frame');
+    if (pf) pf.style.pointerEvents = 'none';
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!dragging) return;
+    ws.style.setProperty('--tree-w', clamp(e.clientX) + 'px');
+  });
+  window.addEventListener('mouseup', () => {
+    if (!dragging) return;
+    dragging = false;
+    sp.classList.remove('dragging');
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+    const pf = document.getElementById('paper-frame');
+    if (pf) pf.style.pointerEvents = '';
+    try {
+      const cur = parseInt(getComputedStyle(ws).getPropertyValue('--tree-w'), 10);
+      if (cur >= 200) localStorage.setItem(KEY, String(cur));
+    } catch (_) {}
+  });
+  sp.addEventListener('dblclick', () => {
+    ws.style.setProperty('--tree-w', '320px');
+    try { localStorage.setItem(KEY, '320'); } catch (_) {}
+  });
+})();
 
 function renderTopRight() {
   document.getElementById('r-top-right').textContent = REPORT.exportedAt ? 'Exported ' + REPORT.exportedAt : '';
