@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.3.0';
+  const VERSION = '8.3.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3600,7 +3600,13 @@ window.addEventListener('message', (e) => {
         <span id="egs-elapsed" style="display:none;font-size:11px;font-weight:600;color:#dbeafe;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
       </div>
       <div style="display:flex;gap:4px;align-items:center;">
-        <button id="egs-preview" class="egs-icon-btn" title="Click: Preview Article (or Folder if none open) · Right-click: Preview Whole Folder">${SVG.eye}</button>
+        <div style="position:relative;display:inline-flex;">
+          <button id="egs-preview" class="egs-icon-btn" title="Preview selected article or folder in a new tab">${SVG.eye}</button>
+          <div id="egs-pv-menu" style="display:none;position:absolute;top:calc(100% + 6px);right:0;min-width:175px;max-width:240px;background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 12px 30px rgba(15,23,42,0.18);padding:4px;z-index:999;">
+            <button id="egs-pv-m-folder" type="button" style="width:100%;border:none;background:transparent;border-radius:7px;padding:7px 9px;font-size:12px;font-weight:600;color:#0f172a;cursor:pointer;display:flex;align-items:center;gap:7px;text-align:left;">${SVG.folderSm}<span id="egs-pv-m-folder-lbl" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Preview Folder</span></button>
+            <button id="egs-pv-m-art" type="button" style="width:100%;border:none;background:transparent;border-radius:7px;padding:7px 9px;font-size:12px;font-weight:600;color:#334155;cursor:pointer;display:none;align-items:center;gap:7px;text-align:left;">${SVG.file}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Preview Article</span></button>
+          </div>
+        </div>
         <button id="egs-refresh" class="egs-icon-btn" title="Check &amp; pull latest ePilot update">${SVG.refresh}</button>
         <button id="egs-min" class="egs-icon-btn" title="Minimize">${SVG.min}</button>
         <button id="egs-close" class="egs-icon-btn" title="Close">${SVG.close}</button>
@@ -3979,6 +3985,10 @@ window.addEventListener('message', (e) => {
     btnPause: panel.querySelector('#egs-pause'),
     btnStop: panel.querySelector('#egs-stop'),
     btnPreview: panel.querySelector('#egs-preview'),
+    pvMenu: panel.querySelector('#egs-pv-menu'),
+    pvMenuFolder: panel.querySelector('#egs-pv-m-folder'),
+    pvMenuFolderLbl: panel.querySelector('#egs-pv-m-folder-lbl'),
+    pvMenuArt: panel.querySelector('#egs-pv-m-art'),
     btnRefresh: panel.querySelector('#egs-refresh'),
     btnMin: panel.querySelector('#egs-min'),
     btnClose: panel.querySelector('#egs-close'),
@@ -7238,19 +7248,62 @@ ${detailsHtml}
     }
   }
 
+  let lastEgainClickKind = 'article';
+  const onDocTrackEgainClick = (e) => {
+    const t = e.target;
+    if (!t || panel.contains(t)) return;
+    if (t.closest && t.closest('td.listViewForTreeContainer, .listViewForTree, [data-testid*="folder-tree" i]')) {
+      lastEgainClickKind = 'folder';
+    } else if (t.closest && t.closest('[data-testid*="article-list" i], .article-list-item, .article-name-component_input-span, iframe.cke_wysiwyg_frame, .cke_contents, #custom-article-div')) {
+      lastEgainClickKind = 'article';
+    }
+  };
+  document.addEventListener('mousedown', onDocTrackEgainClick, true);
+  const closePvMenu = () => { if (ui.pvMenu) ui.pvMenu.style.display = 'none'; };
+  const onDocClickClosePvMenu = (e) => {
+    if (!ui.pvMenu || ui.pvMenu.style.display === 'none') return;
+    if (!ui.pvMenu.contains(e.target) && ui.btnPreview && !ui.btnPreview.contains(e.target)) closePvMenu();
+  };
+  document.addEventListener('mousedown', onDocClickClosePvMenu);
+
+  if (ui.pvMenuFolder) {
+    ui.pvMenuFolder.addEventListener('mouseenter', () => { ui.pvMenuFolder.style.background = '#eff6ff'; ui.pvMenuFolder.style.color = '#1d4ed8'; });
+    ui.pvMenuFolder.addEventListener('mouseleave', () => { ui.pvMenuFolder.style.background = 'transparent'; ui.pvMenuFolder.style.color = '#0f172a'; });
+    ui.pvMenuFolder.addEventListener('click', () => { closePvMenu(); openFolderPreviewInNewTab(); });
+  }
+  if (ui.pvMenuArt) {
+    ui.pvMenuArt.addEventListener('mouseenter', () => { ui.pvMenuArt.style.background = '#eff6ff'; ui.pvMenuArt.style.color = '#1d4ed8'; });
+    ui.pvMenuArt.addEventListener('mouseleave', () => { ui.pvMenuArt.style.background = 'transparent'; ui.pvMenuArt.style.color = '#334155'; });
+    ui.pvMenuArt.addEventListener('click', () => { closePvMenu(); openCurrentArticlePreview(); });
+  }
+
   if (ui.btnPreview) {
     ui.btnPreview.addEventListener('click', () => {
+      if (ui.pvMenu && ui.pvMenu.style.display !== 'none') {
+        closePvMenu();
+        return;
+      }
       let hasArt = Boolean(readOpenArticleBodyHtml());
       if (!hasArt) {
         const ro = document.querySelector('#custom-article-div');
         if (ro && !panel.contains(ro)) hasArt = true;
       }
-      if (hasArt) openCurrentArticlePreview();
-      else openFolderPreviewInNewTab();
-    });
-    ui.btnPreview.addEventListener('contextmenu', (e) => {
-      e.preventDefault();
-      openFolderPreviewInNewTab();
+      // If user selected an article, open that 1 article right away!
+      if (hasArt && lastEgainClickKind === 'article') {
+        openCurrentArticlePreview();
+        return;
+      }
+      // Otherwise (user clicked a folder, or no article is open), show the tiny "Preview Folder" menu!
+      if (ui.pvMenu) {
+        const selF = getSelectedFolderRow();
+        const fName = selF ? (getFolderInfo(selF).name || '') : '';
+        if (ui.pvMenuFolderLbl) ui.pvMenuFolderLbl.textContent = fName ? `Preview Folder` : 'Preview Folder';
+        if (ui.pvMenuFolder) ui.pvMenuFolder.title = fName ? `Open HTML Report for "${fName}"` : 'Open HTML Report for selected folder';
+        if (ui.pvMenuArt) ui.pvMenuArt.style.display = hasArt ? 'flex' : 'none';
+        ui.pvMenu.style.display = 'block';
+      } else {
+        openFolderPreviewInNewTab();
+      }
     });
   }
 
