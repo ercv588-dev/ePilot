@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.8.3';
+  const VERSION = '7.8.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -5781,11 +5781,15 @@ renderList();
           guidesHtml += `<span style="position:absolute;top:0;bottom:0;left:${x}px;width:1px;background:#e2e8f0;pointer-events:none;"></span>`;
         }
       }
+      const visibleArts = treeFilterMode === 'errors' ? arts.filter((a) => a.status === 'error') : arts;
+      const showArts = visibleArts.length > 0 && f._expanded !== false;
       const isActive = f.status === 'scanning';
-      const icon = isActive ? TR_SVG.spin : f.status === 'done' ? TR_SVG.done : f.status === 'error' ? TR_SVG.err : TR_SVG.pend;
-      const bg = isActive ? '#eff6ff' : 'transparent';
-      const border = isActive ? '2.5px solid #2563eb' : hasFolderErr ? '2.5px solid #f43f5e' : '2.5px solid transparent';
-      const color = isActive ? '#1d4ed8' : hasFolderErr ? '#be123c' : f.status === 'done' ? '#0f172a' : '#475569';
+      const hasActiveArt = showArts && visibleArts.some((a) => a.status === 'active');
+      const folderSpotlight = isActive && !hasActiveArt;
+      const icon = folderSpotlight ? TR_SVG.spin : isActive ? '' : f.status === 'done' ? TR_SVG.done : f.status === 'error' ? TR_SVG.err : TR_SVG.pend;
+      const bg = folderSpotlight ? '#eff6ff' : 'transparent';
+      const border = folderSpotlight ? '2.5px solid #2563eb' : hasFolderErr ? '2.5px solid #f43f5e' : '2.5px solid transparent';
+      const color = folderSpotlight ? '#1d4ed8' : hasFolderErr ? '#be123c' : (isActive || f.status === 'done') ? '#0f172a' : '#475569';
       const doneInFolder = arts.length ? arts.filter((a) => a.status === 'done' || a.status === 'skipped').length : (f.articleCount || 0);
       const totalInFolder = Math.max(arts.length, f.articleTotal || 0);
       const badgeText = isActive && totalInFolder > 0
@@ -5806,8 +5810,6 @@ renderList();
         ? `<span style="font-size:10px;${pillStyle}padding:1px 7px;border-radius:999px;font-weight:700;flex-shrink:0;font-variant-numeric:tabular-nums;">${badgeText}</span>`
         : '';
 
-      const visibleArts = treeFilterMode === 'errors' ? arts.filter((a) => a.status === 'error') : arts;
-      const showArts = visibleArts.length > 0 && f._expanded !== false;
       const chev = arts.length > 0 ? (showArts ? TR_SVG.chevDown : TR_SVG.chevRight) : '<span style="width:10px;flex-shrink:0;"></span>';
 
       let subHtml = '';
