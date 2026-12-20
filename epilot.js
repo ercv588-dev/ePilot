@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.1.3';
+  const VERSION = '8.1.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2817,8 +2817,8 @@
   .btn { background: var(--elev); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; font-size: 11.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
   .btn:hover { filter: brightness(1.1); }
   .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
-  .workspace { display: grid; grid-template-columns: 270px 320px 1fr; height: calc(100vh - 54px); }
-  .pane { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); background: var(--surface); }
+  .workspace { display: grid; grid-template-columns: 240px 280px minmax(0, 1fr); height: calc(100vh - 54px); }
+  .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; border-right: 1px solid var(--border); background: var(--surface); }
   .pane:last-child { border-right: none; background: var(--bg); }
   .pane-head { padding: 10px 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; background: var(--surface); }
   .pane-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
@@ -2864,8 +2864,8 @@
   .vtab.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,0.14); }
   .props-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; padding: 10px 16px; background: var(--elev); border-bottom: 1px solid var(--border); font-size: 11.5px; flex-shrink: 0; }
   .props-grid b { color: var(--muted); font-weight: 600; display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 2px; }
-  .reader-body { flex: 1; overflow-y: auto; padding: 14px 20px; min-height: 0; background: #eef0f4; }
-  .paper { max-width: 840px; margin: 0 auto; background: var(--paper); color: var(--paper-tx); border-radius: 10px; border: 1px solid #e2e8f0; box-shadow: 0 8px 28px rgba(15,23,42,0.09); overflow: hidden; }
+  .reader-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 16px 22px; min-height: 0; min-width: 0; background: #eef0f4; }
+  .paper { width: 100%; max-width: 860px; margin: 0 auto; background: var(--paper); color: var(--paper-tx); border-radius: 10px; border: 1px solid #e2e8f0; box-shadow: 0 8px 28px rgba(15,23,42,0.09); overflow: hidden; }
   .paper-frame { width: 100%; min-height: 460px; border: none; display: block; background: #ffffff; }
   pre.raw { background: var(--inset); color: var(--text); border: 1px solid var(--border); padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-size: 12px; line-height: 1.55; white-space: pre; tab-size: 2; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; margin: 0; }
   pre.raw.wrap { white-space: pre-wrap; word-break: break-word; }
@@ -3141,7 +3141,7 @@ function buildArticleSrcdoc(bodyHtml) {
   const baseTag = REPORT.sourceOrigin ? '<base href="' + esc(REPORT.sourceOrigin) + '/" target="_blank" />' : '';
   const tkoCss = [
     '*,*::before,*::after{box-sizing:border-box;}',
-    'body{margin:0;padding:34px 42px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:14.5px;line-height:1.65;color:#111827;background:#ffffff;-webkit-font-smoothing:antialiased;}',
+    'body{margin:0;padding:28px 34px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;font-size:14.5px;line-height:1.65;color:#111827;background:#ffffff;-webkit-font-smoothing:antialiased;}',
     '#custom-article-div{max-width:100%;}',
     '.overview{margin-bottom:22px;}',
     '.overview .intro{font-size:15px;line-height:1.65;color:#111827;}',
