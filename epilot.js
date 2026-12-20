@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.1.0';
+  const VERSION = '8.1.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3084,13 +3084,13 @@ function formatHtml(raw) {
   if (!s) return '(empty)';
   const voidTags = new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
   const inlineTags = new Set(['a','abbr','b','bdi','bdo','cite','code','em','i','kbd','mark','q','s','small','span','strong','sub','sup','time','u','var']);
-  const tokens = s.replace(/>\\s+</g, '><').match(/<!--[\\s\\S]*?-->|<\\/?[a-zA-Z][^>]*>|[^<]+/g) || [];
+  const tokens = s.replace(/>\\s+</g, '><').match(/<\\!--[\\s\\S]*?-->|<\\/?[a-zA-Z][^>]*>|[^<]+/g) || [];
   let indent = 0;
   const out = [];
   const pad = (n) => '  '.repeat(Math.max(0, n));
   for (let i = 0; i < tokens.length; i++) {
     const tk = tokens[i];
-    if (tk.startsWith('<!--')) {
+    if (tk.startsWith('<' + '!--')) {
       out.push(pad(indent) + tk);
     } else if (tk.startsWith('</')) {
       const m = tk.match(/^<\\/([a-zA-Z0-9-]+)/);
@@ -3216,7 +3216,7 @@ function buildArticleSrcdoc(bodyHtml) {
     '  });',
     '})();'
   ].join('');
-  return '<!DOCTYPE html><html><head><meta charset="UTF-8">' + baseTag + '<style>' + tkoCss + '</style></head><body class="cke_editable cke_contents_ltr">' + (bodyHtml || '<em style="color:#64748b;">(Empty article body)</em>') + '<script>' + tkoJs + '<\\\\/script></body></html>';
+  return '<!DOCTYPE html><html><head><meta charset="UTF-8">' + baseTag + '<style>' + tkoCss + '</style></head><body class="cke_editable cke_contents_ltr">' + (bodyHtml || '<em style="color:#64748b;">(Empty article body)</em>') + '<' + 'script>' + tkoJs + '<' + '/script></body></html>';
 }
 
 function renderReader(a) {
