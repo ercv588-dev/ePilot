@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.0.9';
+  const VERSION = '8.0.10';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -8930,14 +8930,16 @@ renderList();
     if (connected) {
       const expMs = getMediaTokenExpMs(mediaState.auth.token);
       const minsLeft = expMs ? Math.max(1, Math.round((expMs - Date.now()) / 60000)) : 0;
-      ui.medConnBadge.textContent = minsLeft > 0 ? `✅ Media Server Connected (~${minsLeft}m left)` : '✅ Media Server Connected';
+      ui.medConnBadge.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;">${SVG.okCircle}<span>Media Server Connected</span></span>`;
+      ui.medConnBadge.title = minsLeft > 0 ? `Session expires in ~${minsLeft}m` : 'Media Server connected';
       ui.medConnBadge.style.color = '#047857';
       ui.medConnActions.style.display = 'flex';
       if (hintEl) hintEl.style.display = 'none';
       if (ui.medPaste) ui.medPaste.style.display = 'none';
       if (ui.medPasteBox) ui.medPasteBox.style.display = 'none';
     } else if (hasMap) {
-      ui.medConnBadge.textContent = '✅ Media Map Loaded (session idle)';
+      ui.medConnBadge.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;">${SVG.okCircle}<span>Media Map Loaded (session idle)</span></span>`;
+      ui.medConnBadge.title = '';
       ui.medConnBadge.style.color = '#0369a1';
       ui.medConnActions.style.display = 'flex';
       if (hintEl) hintEl.style.display = 'none';
@@ -8990,8 +8992,8 @@ renderList();
     const s = parsed.stats || {};
     const total = Object.keys(parsed.files || {}).length;
     ui.medInfo.style.display = 'block';
-    ui.medInfo.innerHTML = `<div style="font-weight:700;">&#9989; Media Server: ${escapeHtml(parsed.folderName || 'Loaded')}</div>` +
-      `<div style="font-size:11px;margin-top:2px;opacity:0.92;">${total} file(s) ready — ${s.images || 0} images · ${s.pdfs || 0} PDFs · ${s.dwgs || 0} DWGs${s.other ? ` · ${s.other} other` : ''}</div>`;
+    ui.medInfo.innerHTML = `<div style="display:flex;align-items:flex-start;gap:6px;"><span style="display:inline-flex;margin-top:1px;flex-shrink:0;">${SVG.okCircle}</span><div style="min-width:0;"><div style="font-weight:700;">Media Server: ${escapeHtml(parsed.folderName || 'Loaded')}</div>` +
+      `<div style="font-size:11px;margin-top:2px;opacity:0.92;">${total} file(s) ready — ${s.images || 0} images · ${s.pdfs || 0} PDFs · ${s.dwgs || 0} DWGs${s.other ? ` · ${s.other} other` : ''}</div></div></div>`;
     if (ui.impAutoMediaLbl) {
       ui.impAutoMediaLbl.innerHTML = `Auto-link media (<b style="color:#047857;">${escapeHtml(parsed.folderName || 'Loaded')}</b> · ${total} files)`;
     }
