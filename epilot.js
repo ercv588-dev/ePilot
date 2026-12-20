@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.8.6';
+  const VERSION = '7.8.7';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -5684,7 +5684,25 @@ renderList();
   let treeHovered = false;
   const syncTreeJumpBtn = () => {
     if (!ui.treeJump) return;
-    ui.treeJump.style.display = (state.running && treeUserScrolled) ? 'inline-flex' : 'none';
+    if (!state.running || ui.paneTree.style.display === 'none') {
+      ui.treeJump.style.display = 'none';
+      return;
+    }
+    const target = ui.treeList.querySelector('#egs-tr-art-active') || ui.treeList.querySelector('.egs-tr-head.is-active');
+    if (!target) {
+      ui.treeJump.style.display = 'none';
+      return;
+    }
+    const lr = ui.treeList.getBoundingClientRect();
+    const tr = target.getBoundingClientRect();
+    const above = tr.bottom < lr.top + 4;
+    const below = tr.top > lr.bottom - 4;
+    if (above || below) {
+      ui.treeJump.textContent = above ? '↑ Active' : '↓ Active';
+      ui.treeJump.style.display = 'inline-flex';
+    } else {
+      ui.treeJump.style.display = 'none';
+    }
   };
   ui.treeList.addEventListener('mouseenter', () => { treeHovered = true; });
   ui.treeList.addEventListener('mouseleave', () => { treeHovered = false; });
