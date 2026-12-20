@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.2.5';
+  const VERSION = '8.2.6';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6722,9 +6722,16 @@ window.addEventListener('message', (e) => {
       return;
     }
     const tok = mediaState.auth && mediaState.auth.token;
+    const deptId = (mediaState.auth && mediaState.auth.deptId) || '';
+    const tenantId = (mediaState.auth && mediaState.auth.tenantId) || '';
+    const serviceHost = (mediaState.auth && mediaState.auth.serviceHost) || '';
     if (!tok) { if (preOpenedTab && !preOpenedTab.closed) preOpenedTab.close(); return; }
     try {
-      const r = await fetch(url, { headers: { Authorization: `Bearer ${tok}` } });
+      let fetchUrl = url;
+      if (deptId && !/[?&]departmentId=/i.test(fetchUrl)) {
+        fetchUrl += (fetchUrl.includes('?') ? '&' : '?') + 'departmentId=' + encodeURIComponent(deptId);
+      }
+      let r = await fetch(fetchUrl, { headers: { Authorization: `Bearer ${tok}`, Accept: '*/*' } });
       if (r.status === 401 || r.status === 403) {
         mediaState.auth = null;
         try { sessionStorage.removeItem(MEDIA_AUTH_STORAGE_KEY); } catch (_) {}
@@ -6734,11 +6741,31 @@ window.addEventListener('message', (e) => {
         if (msUrl) showInTab(msUrl);
         return;
       }
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      // Fallback: if /v1/asset/<id> still returned 4xx, look up asset metadata via /v1/assets?assetId=<id>&departmentId=<deptId>
+      if (!r.ok && deptId) {
+        const idM = url.match(/\/media-server\/v1\/asset\/([^/?#]+)/i);
+        if (idM && idM[1]) {
+          const host = serviceHost || (new URL(url)).origin;
+          const metaResp = await fetch(`${host}/media-server/v1/assets?departmentId=${encodeURIComponent(deptId)}&assetId=${encodeURIComponent(idM[1])}`, {
+            headers: { Authorization: `Bearer ${tok}`, Accept: 'application/json' },
+          });
+          if (metaResp.ok) {
+            const md = await metaResp.json();
+            const item = Array.isArray(md) ? md[0] : (md && (md.asset || (md.assets && md.assets[0]) || (md.items && md.items[0]) || md.data || md));
+            const directUrl = item && (item.url || item.signedUrl || item.downloadUrl || item.presignedUrl || (item.location && tenantId ? `${host}/media-server/public/inline/${tenantId}/${item.location}` : ''));
+            if (directUrl) { showInTab(directUrl); return; }
+          }
+        }
+      }
+      if (!r.ok) {
+        let errDetail = '';
+        try { errDetail = (await r.text()).slice(0, 180); } catch (_) {}
+        throw new Error(`HTTP ${r.status}${errDetail ? ' — ' + errDetail : ''}`);
+      }
       const ct = (r.headers.get('content-type') || '').toLowerCase();
       if (ct.includes('application/json')) {
         const d = await r.json();
-        const u = (d && (d.url || d.signedUrl || d.downloadUrl || d.presignedUrl || (d.data && (d.data.url || d.data.signedUrl)))) || '';
+        const u = (d && (d.url || d.signedUrl || d.downloadUrl || d.presignedUrl || (d.data && (d.data.url || d.data.signedUrl)) || (d.location && tenantId ? `${serviceHost || (new URL(url)).origin}/media-server/public/inline/${tenantId}/${d.location}` : ''))) || '';
         if (u) { showInTab(u); return; }
         throw new Error('No file URL in response');
       }
