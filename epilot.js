@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.8.10';
+  const VERSION = '7.9.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3384,6 +3384,12 @@ renderList();
       #${PANEL_ID} ::-webkit-scrollbar-track{background:#f1f5f9;border-radius:999px;}
       #${PANEL_ID} ::-webkit-scrollbar-thumb{background:#94a3b8;border-radius:999px;}
       #${PANEL_ID} ::-webkit-scrollbar-thumb:hover{background:#64748b;}
+      #${PANEL_ID} .egs-resize-w{position:absolute;top:0;bottom:0;left:0;width:6px;cursor:ew-resize;z-index:50;transition:background 0.15s;}
+      #${PANEL_ID} .egs-resize-w:hover,#${PANEL_ID} .egs-resize-w.is-resizing{background:rgba(37,99,235,0.28);}
+      #${PANEL_ID} .egs-err-copy{cursor:pointer;border-radius:4px;padding:1px 3px;margin:-1px -3px;}
+      #${PANEL_ID} .egs-err-copy:hover{background:#ffe4e6;text-decoration:underline;}
+      #${PANEL_ID} .egs-chip-btn{border:1px solid rgba(15,23,42,0.16);background:rgba(255,255,255,0.75);color:inherit;border-radius:6px;padding:2px 7px;font-size:10px;font-weight:700;cursor:pointer;flex-shrink:0;}
+      #${PANEL_ID} .egs-chip-btn:hover{background:#ffffff;filter:none;}
       @keyframes egs-pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:0.45;transform:scale(0.85);}}
       @keyframes egs-spin{to{transform:rotate(360deg);}}
       #${PANEL_ID} .egs-tr-spin{animation:egs-spin 0.85s linear infinite;flex-shrink:0;}
@@ -3398,6 +3404,7 @@ renderList();
       #${PANEL_ID} .egs-tr-pill:hover:not(.is-on){background:#f1f5f9;color:#0f172a;filter:none;}
       #${PANEL_ID} #egs-live-dot{display:none;width:8px;height:8px;border-radius:999px;background:#4ade80;box-shadow:0 0 8px #4ade80;animation:egs-pulse 1.3s ease-in-out infinite;}
     </style>
+    <div id="egs-resize-w" class="egs-resize-w" title="Drag to resize panel width"></div>
     <div id="egs-header" style="background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 100%);color:#ffffff;padding:10px 12px 10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none;flex-shrink:0;">
       <div style="font-weight:700;font-size:14px;display:flex;align-items:center;gap:7px;letter-spacing:-0.015em;min-width:0;">
         ${SVG.compass}
@@ -3619,18 +3626,18 @@ renderList();
       <div id="egs-pane-import" style="display:flex;flex-direction:column;gap:7px;">
         <input type="file" id="egs-imp-dir" webkitdirectory directory multiple style="display:none;" />
         <input type="file" id="egs-imp-zip" accept=".zip" style="display:none;" />
-        <div style="display:flex;gap:5px;">
+        <div id="egs-imp-pick-row" style="display:flex;gap:5px;">
           <button id="egs-imp-pick" class="egs-btn egs-btn-soft" style="flex:1;">${SVG.file}<span>Choose Articles Folder (.htm)</span></button>
           <button id="egs-imp-zip-pick" class="egs-btn egs-btn-soft" style="padding:7px 9px;font-size:11.5px;" title="Import from a .zip archive (bypasses Windows 260-char MAX_PATH limit)">📦 .zip</button>
         </div>
-        <div id="egs-imp-info" style="display:none;border-radius:9px;padding:7px 10px;font-size:11.5px;line-height:1.35;border:1px solid #34d399;background:#ecfdf5;color:#047857;"></div>
+        <div id="egs-imp-info" style="display:none;border-radius:9px;padding:6px 9px;font-size:11px;line-height:1.35;border:1px solid #34d399;background:#ecfdf5;color:#047857;"></div>
 
         <input type="file" id="egs-imp-med-dir" webkitdirectory directory multiple style="display:none;" />
-        <div style="display:flex;gap:5px;">
+        <div id="egs-imp-med-row" style="display:flex;gap:5px;">
           <button id="egs-imp-med-pick" class="egs-btn egs-btn-soft" style="flex:1;padding:6px 8px;font-size:11.5px;">📁 + Local Media Folder (optional)</button>
           <button id="egs-imp-med-clear" class="egs-btn egs-btn-danger" style="display:none;padding:6px 8px;font-size:11px;" title="Remove local media folder">×</button>
         </div>
-        <div id="egs-imp-med-info" style="display:none;border-radius:9px;padding:6px 10px;font-size:11px;line-height:1.35;border:1px solid #38bdf8;background:#f0f9ff;color:#0369a1;"></div>
+        <div id="egs-imp-med-info" style="display:none;border-radius:9px;padding:6px 9px;font-size:11px;line-height:1.35;border:1px solid #38bdf8;background:#f0f9ff;color:#0369a1;"></div>
 
         <div id="egs-imp-tpl-box" class="egs-card" style="font-size:11px;color:#334155;line-height:1.35;padding:6px 10px;">
           <div id="egs-imp-tpl-text"><span style="font-size:9.5px;text-transform:uppercase;letter-spacing:0.05em;color:#475569;font-weight:700;margin-right:6px;">Attributes</span><b style="color:#2563eb;">fLoadTKOTheme</b> · opens on Article #1 right away, then runs hands-free</div>
@@ -4044,9 +4051,90 @@ renderList();
   }
 
   const PANEL_POS_STORAGE_KEY = 'epilot_panel_pos_v1';
+  const PANEL_WIDTH_STORAGE_KEY = 'epilot_panel_width_v1';
   const origDocTitle = window.__epilotOrigTitle || (window.__epilotOrigTitle = document.title || 'eGain Knowledge');
   let prevRunningForTitle = false;
   let titleDoneShown = false;
+
+  function playDoneChime() {
+    try {
+      if (localStorage.getItem('epilot_mute_v1') === '1') return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const now = ctx.currentTime;
+      const playTone = (freq, start, dur) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(0.06, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + dur + 0.02);
+      };
+      playTone(880, now, 0.16);
+      playTone(1174.66, now + 0.11, 0.24);
+      setTimeout(() => { try { ctx.close(); } catch (_) {} }, 600);
+    } catch (_) {}
+  }
+
+  // Restore saved panel width & enable smooth left-edge drag-to-resize (380px - 560px)
+  try {
+    const savedW = parseInt(localStorage.getItem(PANEL_WIDTH_STORAGE_KEY) || '', 10);
+    if (savedW >= 380 && savedW <= 560) panel.style.width = `${savedW}px`;
+  } catch (_) {}
+  const resizeWHandle = panel.querySelector('#egs-resize-w');
+  if (resizeWHandle) {
+    let resizing = null;
+    resizeWHandle.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const r = panel.getBoundingClientRect();
+      resizing = { startX: e.clientX, startW: r.width, startLeft: r.left, hasLeft: Boolean(panel.style.left && panel.style.left !== 'auto') };
+      resizeWHandle.classList.add('is-resizing');
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!resizing) return;
+      const dx = resizing.startX - e.clientX;
+      const nextW = Math.max(380, Math.min(560, Math.min(window.innerWidth - 32, Math.round(resizing.startW + dx))));
+      const appliedDx = nextW - resizing.startW;
+      panel.style.width = `${nextW}px`;
+      if (resizing.hasLeft) {
+        const nextLeft = Math.max(8, Math.round(resizing.startLeft - appliedDx));
+        panel.style.left = `${nextLeft}px`;
+      }
+    });
+    window.addEventListener('mouseup', () => {
+      if (!resizing) return;
+      resizeWHandle.classList.remove('is-resizing');
+      try { localStorage.setItem(PANEL_WIDTH_STORAGE_KEY, String(Math.round(panel.getBoundingClientRect().width))); } catch (_) {}
+      resizing = null;
+    });
+  }
+
+  // Click-to-copy on any error/warning log row + Esc closes Tool Selector dropdown
+  for (const logEl of [ui.impLog, ui.actLog, ui.upLog, ui.medLog, ui.revLog]) {
+    if (!logEl) continue;
+    logEl.addEventListener('click', async (e) => {
+      const row = e.target.closest('div');
+      if (!row || row === logEl || !logEl.contains(row)) return;
+      const txt = cleanText(row.textContent);
+      if (!txt || (!txt.includes('⚠️') && !txt.includes('❌') && !/error|failed/i.test(txt))) return;
+      try {
+        await navigator.clipboard.writeText(txt);
+        showPanelToast('📋 Copied error to clipboard!', 'ok');
+      } catch (_) {}
+    });
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && ui.tabSelectMenu && ui.tabSelectMenu.style.display !== 'none') {
+      ui.tabSelectMenu.style.display = 'none';
+    }
+  });
 
   function updateHeaderProgress() {
     if (ui.liveDot) {
@@ -4067,6 +4155,7 @@ renderList();
       if (ui.elapsed) ui.elapsed.style.display = 'none';
       if (prevRunningForTitle) {
         prevRunningForTitle = false;
+        playDoneChime();
         if (document.hidden) {
           titleDoneShown = true;
           document.title = '✅ Done · ePilot';
@@ -8302,6 +8391,8 @@ renderList();
       e.target.value = '';
     });
   }
+  const impPickRow = panel.querySelector('#egs-imp-pick-row');
+  const impMedRow = panel.querySelector('#egs-imp-med-row');
   ui.impMedPick.addEventListener('click', () => ui.impMedDir.click());
   ui.impMedClear.addEventListener('click', () => {
     importState.mediaRootName = '';
@@ -8309,6 +8400,7 @@ renderList();
     importState.mediaFolderOrder = [];
     ui.impMedInfo.style.display = 'none';
     ui.impMedClear.style.display = 'none';
+    if (impMedRow) impMedRow.style.display = 'flex';
   });
   ui.impMedDir.addEventListener('change', (e) => {
     const junk = new Set(['.ds_store', 'thumbs.db', 'desktop.ini']);
@@ -8343,8 +8435,11 @@ renderList();
     importState.mediaFolderOrder = Array.from(folderSet).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b, undefined, { numeric: true }));
     const mb = (totalBytes / (1024 * 1024)).toFixed(1);
     ui.impMedInfo.style.display = 'block';
-    ui.impMedInfo.innerHTML = `<div style="font-weight:700;">☁️ Media to upload &amp; auto-link: ${escapeHtml(importState.mediaRootName)}</div><div style="opacity:0.9;">${importState.mediaFolderOrder.length} folder(s) · ${items.length} file(s) · ${mb} MB</div>`;
-    ui.impMedClear.style.display = 'inline-flex';
+    ui.impMedInfo.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><div style="min-width:0;"><div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">☁️ ${escapeHtml(importState.mediaRootName)}</div><div style="opacity:0.9;">${importState.mediaFolderOrder.length} folder(s) · ${items.length} file(s) · ${mb} MB</div></div><button id="egs-imp-med-chip-x" class="egs-chip-btn" title="Remove local media folder">×</button></div>`;
+    const medChipX = ui.impMedInfo.querySelector('#egs-imp-med-chip-x');
+    if (medChipX) medChipX.addEventListener('click', () => ui.impMedClear.click());
+    if (impMedRow) impMedRow.style.display = 'none';
+    ui.impMedClear.style.display = 'none';
     if (ui.impAutoMedia) ui.impAutoMedia.checked = true;
     if (ui.impAutoMediaLbl) {
       ui.impAutoMediaLbl.innerHTML = `Auto-link media (<b style="color:#0369a1;">${escapeHtml(importState.mediaRootName)}</b> · upload &amp; link)`;
