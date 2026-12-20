@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.8.9';
+  const VERSION = '7.8.10';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -5757,8 +5757,14 @@ renderList();
   if (ui.treeToggleAll) {
     ui.treeToggleAll.addEventListener('click', () => {
       treeAllCollapsed = !treeAllCollapsed;
-      for (const f of state.folders) {
-        if (f.treeArticles && f.treeArticles.length) f._expanded = !treeAllCollapsed;
+      for (let i = 0; i < state.folders.length; i++) {
+        const f = state.folders[i];
+        const hasSub = i + 1 < state.folders.length && (state.folders[i + 1].relativeDepth || 0) > (f.relativeDepth || 0);
+        const hasArts = Boolean(f.treeArticles && f.treeArticles.length);
+        if (hasSub || hasArts) {
+          // Keep root folder (index 0) open on Collapse All so top-level sections remain visible
+          f._expanded = (treeAllCollapsed && i === 0 && hasSub) ? true : !treeAllCollapsed;
+        }
       }
       ui.treeToggleAll.textContent = treeAllCollapsed ? 'Expand' : 'Collapse';
       renderLiveTree(false);
@@ -5808,8 +5814,29 @@ renderList();
       return;
     }
 
+    // Determine which folders have subfolders and which are hidden by a collapsed ancestor
+    const folderHasSub = state.folders.map((f, i) => i + 1 < state.folders.length && (state.folders[i + 1].relativeDepth || 0) > (f.relativeDepth || 0));
+    const hiddenByAncestor = new Array(state.folders.length).fill(false);
+    if (treeFilterMode !== 'errors') {
+      let collapsedDepth = null;
+      for (let i = 0; i < state.folders.length; i++) {
+        const d = state.folders[i].relativeDepth || 0;
+        if (collapsedDepth !== null) {
+          if (d > collapsedDepth) {
+            hiddenByAncestor[i] = true;
+            continue;
+          }
+          collapsedDepth = null;
+        }
+        if (folderHasSub[i] && state.folders[i]._expanded === false) {
+          collapsedDepth = d;
+        }
+      }
+    }
+
     const hasSiblingAfter = (rowIdx, targetDepth) => {
       for (let j = rowIdx + 1; j < state.folders.length; j++) {
+        if (hiddenByAncestor[j]) continue;
         const nd = Math.min(state.folders[j].relativeDepth || 0, 6);
         if (nd < targetDepth) return false;
         if (nd === targetDepth) return true;
@@ -5818,6 +5845,7 @@ renderList();
     };
 
     const rendered = state.folders.map((f, i) => {
+      if (hiddenByAncestor[i]) return '';
       const arts = f.treeArticles || [];
       const hasFolderErr = f.status === 'error' || arts.some((a) => a.status === 'error');
       if (treeFilterMode === 'errors' && !hasFolderErr) return '';
@@ -5864,7 +5892,9 @@ renderList();
         ? `<span style="font-size:10px;${pillStyle}padding:1px 7px;border-radius:999px;font-weight:700;flex-shrink:0;font-variant-numeric:tabular-nums;">${badgeText}</span>`
         : '';
 
-      const chev = arts.length > 0 ? (showArts ? TR_SVG.chevDown : TR_SVG.chevRight) : '<span style="width:10px;flex-shrink:0;"></span>';
+      const hasKids = arts.length > 0 || folderHasSub[i];
+      const isExpanded = f._expanded !== false;
+      const chev = hasKids ? (isExpanded ? TR_SVG.chevDown : TR_SVG.chevRight) : '<span style="width:10px;flex-shrink:0;"></span>';
 
       let subHtml = '';
       if (showArts) {
@@ -5886,7 +5916,7 @@ renderList();
       } else if (isActive && f.currentArticle) {
         subHtml = `<div style="font-size:11px;color:#1d4ed8;margin-top:1px;padding-left:28px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">&#8627; ${escapeHtml(f.currentArticle)}</div>`;
       }
-      const toggleHint = arts.length > 0 ? 'cursor:pointer;' : '';
+      const toggleHint = hasKids ? 'cursor:pointer;' : '';
       return `<div id="egs-tr-${i}" style="position:relative;padding:0 0 0 ${indent}px;">${guidesHtml}` +
         `<div data-tr-idx="${i}" class="egs-tr-head${isActive ? ' is-active' : ''}" title="${escapeHtml(f.name)}" style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:3.5px 6px;background:${bg};border-left:${border};color:${color};${toggleHint}">` +
           `<div style="display:flex;align-items:center;gap:5px;min-width:0;font-weight:${isActive ? '700' : '600'};">${chev}${TR_SVG.folder}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(f.name)}</span></div>` +
@@ -5900,7 +5930,8 @@ renderList();
       el.addEventListener('click', () => {
         const idx = Number(el.getAttribute('data-tr-idx'));
         const f = state.folders[idx];
-        if (f && f.treeArticles && f.treeArticles.length) {
+        const hasKids = f && ((f.treeArticles && f.treeArticles.length > 0) || folderHasSub[idx]);
+        if (hasKids) {
           f._expanded = f._expanded === false ? true : false;
           renderLiveTree(false);
         }
