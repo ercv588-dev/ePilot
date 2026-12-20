@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.5.2';
+  const VERSION = '8.5.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6805,9 +6805,21 @@ window.addEventListener('message', (e) => {
     const artTitle = cleanText(titleEl ? (titleEl.getAttribute('title') || titleEl.value || titleEl.textContent) : '') || 'Article Preview';
     const selFolder = getSelectedFolderRow();
     const folderPath = selFolder ? (computeFolderPath(selFolder) || getFolderInfo(selFolder).name || '') : '';
-    const selArtRow = document.querySelector('tr.selected, tr[aria-selected="true"], .article-list-item.selected, [data-testid*="article-list" i] .selected');
+    const numericId = parseArticleIdFromUrl() || '';
+    const artRows = getArticleRows();
+    let selArtRow = artRows.find((tr) => tr.matches('.selected, .active, .selected-row, [aria-selected="true"]') || tr.querySelector('.selected, .active, [aria-selected="true"]'))
+      || document.querySelector('tr.selected, tr[aria-selected="true"], .article-list-item.selected, [data-testid*="article-list" i] .selected');
+    if (!selArtRow && artRows.length) {
+      const lowTitle = artTitle.toLowerCase();
+      selArtRow = artRows.find((tr) => {
+        const m = parseArticleRowMetadata(tr);
+        return (m.title && m.title.toLowerCase() === lowTitle) || (numericId && (tr.innerHTML || '').includes(numericId));
+      }) || null;
+    }
     const rowMeta = selArtRow ? parseArticleRowMetadata(selArtRow) : {};
-    const artId = rowMeta.articleId || parseArticleIdFromUrl() || '';
+    const propAltIdEl = document.querySelector('#summary-article-id, [data-testid="label-article-properties-additional-details-article-id-value"], [data-testid*="article-alternate-id" i]');
+    const propAltId = cleanText(propAltIdEl ? propAltIdEl.textContent : '');
+    const artId = rowMeta.articleId || propAltId || numericId || '';
     const stageEl = document.querySelector('[data-testid="button-article-stage"] #article-workflow-stage .article_stage');
     const stage = cleanText((stageEl && (stageEl.getAttribute('title') || stageEl.textContent)) || rowMeta.stage || '');
     const modByEl = document.querySelector('#summary-last-modified-by, [data-testid="label-article-properties-additional-details-last-modified-by-value"]');
@@ -6831,6 +6843,7 @@ window.addEventListener('message', (e) => {
     const modLine = (modOn || modBy) ? `Modified: ${modOn || '-'} by ${modBy || '-'}` : '';
     const detailsHtml = `<div id="pv-details" class="pv-details" style="display:none;">` +
       `<div><b>Article ID</b><span>${escapeHtml(artId || '-')}</span></div>` +
+      (numericId && numericId !== artId ? `<div><b>System ID</b><span>${escapeHtml(numericId)}</span></div>` : '') +
       `<div><b>Stage</b><span>${escapeHtml(stage || '-')}</span></div>` +
       `<div><b>Modified By</b><span>${escapeHtml(modBy || '-')}</span></div>` +
       `<div><b>Modified On</b><span>${escapeHtml(modOn || '-')}</span></div>` +
