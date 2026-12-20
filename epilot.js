@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.2.3';
+  const VERSION = '8.2.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6692,6 +6692,52 @@ window.addEventListener('message', (e) => {
     setRunPaused(false);
     setStatus('Stopping after current step...');
   });
+  let pendingAutoPreviewUrl = '';
+  async function openProtectedMediaUrl(url) {
+    if (!url) return;
+    if (!hasValidMediaAuth()) {
+      pendingAutoPreviewUrl = url;
+      const msUrl = getMediaServerLandingUrl('#epilot-autoconnect');
+      if (msUrl) {
+        window.open(msUrl, '_blank');
+        showPanelToast('Opening Media Server — click ePilot there to auto-open your file!', 'ok');
+      }
+      return;
+    }
+    const tok = mediaState.auth && mediaState.auth.token;
+    if (!tok) return;
+    try {
+      const r = await fetch(url, { headers: { Authorization: `Bearer ${tok}` } });
+      if (r.status === 401 || r.status === 403) {
+        mediaState.auth = null;
+        try { sessionStorage.removeItem(MEDIA_AUTH_STORAGE_KEY); } catch (_) {}
+        updateMediaConnUI();
+        pendingAutoPreviewUrl = url;
+        const msUrl = getMediaServerLandingUrl('#epilot-autoconnect');
+        if (msUrl) window.open(msUrl, '_blank');
+        return;
+      }
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const ct = (r.headers.get('content-type') || '').toLowerCase();
+      if (ct.includes('application/json')) {
+        const d = await r.json();
+        const u = (d && (d.url || d.signedUrl || d.downloadUrl || d.presignedUrl || (d.data && (d.data.url || d.data.signedUrl)))) || '';
+        if (u) { window.open(u, '_blank'); return; }
+        throw new Error('No file URL in response');
+      }
+      const b = await r.blob();
+      const mMatch = url.match(/[?&]mimeType=([^&]+)/i);
+      const mime = mMatch ? decodeURIComponent(mMatch[1]) : (ct || 'application/pdf');
+      const typed = b.type ? b : new Blob([b], { type: mime });
+      const blobUrl = URL.createObjectURL(typed);
+      window.open(blobUrl, '_blank');
+      setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (_) {} }, 120000);
+    } catch (err) {
+      showPanelToast(`Could not open Media Server file (${err && err.message ? err.message : err})`, 'error');
+    }
+  }
+  window.__epilotOpenProtectedMedia = openProtectedMediaUrl;
+
   function openCurrentArticlePreview() {
     let bodyHtml = readOpenArticleBodyHtml();
     if (!bodyHtml) {
@@ -6879,13 +6925,19 @@ ${detailsHtml}
     if(/\\/media-server\\/v1\\/asset\\//i.test(href)){
       a.addEventListener('click',function(e){
         e.preventDefault();
-        if(!mediaTok){
-          alert('This protected Media Server file requires an active Media Server session.\\n\\nConnect Media Server in ePilot (Media Linker tab), then click the Preview button again.');
+        if(window.opener&&!window.opener.closed&&typeof window.opener.__epilotOpenProtectedMedia==='function'){
+          window.opener.__epilotOpenProtectedMedia(a.href);
+          return;
+        }
+        var liveTok=mediaTok;
+        try{var sa=JSON.parse(sessionStorage.getItem('epilot_media_auth_v1')||'null');if(sa&&sa.token)liveTok=sa.token;}catch(_){}
+        if(!liveTok){
+          alert('Connect Media Server in ePilot (Media Linker tab) to open this protected file.');
           return;
         }
         var origTxt=a.textContent;
         a.style.opacity='0.6';
-        fetch(a.href,{headers:{'Authorization':'Bearer '+mediaTok}})
+        fetch(a.href,{headers:{'Authorization':'Bearer '+liveTok}})
           .then(function(r){
             if(!r.ok)throw new Error('HTTP '+r.status);
             var ct=(r.headers.get('content-type')||'').toLowerCase();
@@ -6906,7 +6958,7 @@ ${detailsHtml}
             });
           })
           .catch(function(err){
-            alert('Could not open protected Media Server file ('+(err&&err.message?err.message:err)+').\\nTry reconnecting Media Server in ePilot and reopening Preview.');
+            alert('Could not open protected Media Server file ('+(err&&err.message?err.message:err)+').');
           })
           .finally(function(){a.style.opacity='1';a.textContent=origTxt;});
       });
@@ -10071,6 +10123,12 @@ ${detailsHtml}
     if (msUrl) window.open(msUrl, '_blank');
   });
   const handleAutoConnectSuccess = () => {
+    if (pendingAutoPreviewUrl) {
+      const targetUrl = pendingAutoPreviewUrl;
+      pendingAutoPreviewUrl = '';
+      setTimeout(() => openProtectedMediaUrl(targetUrl), 250);
+      return;
+    }
     if (pendingAutoImportAfterConnect && !state.running && importState.items.length > 0) {
       pendingAutoImportAfterConnect = false;
       setTimeout(() => runImportFolder(false), 300);
@@ -10089,7 +10147,7 @@ ${detailsHtml}
   });
   window.addEventListener('focus', async () => {
     if (mediaState.auth && mediaState.auth.token) return;
-    if (currentTab !== 'media' && !pendingAutoLinkAfterConnect && !pendingAutoImportAfterConnect) return;
+    if (currentTab !== 'media' && !pendingAutoLinkAfterConnect && !pendingAutoImportAfterConnect && !pendingAutoPreviewUrl) return;
     try {
       const txt = await navigator.clipboard.readText();
       if (txt && txt.includes('__epilotMediaAuth') && loadMediaKeyOrMapFromText(txt)) {
