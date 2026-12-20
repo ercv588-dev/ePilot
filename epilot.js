@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.3.4';
+  const VERSION = '8.3.5';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -7122,8 +7122,9 @@ ${detailsHtml}
     };
     setTabLoader('Connecting to eGain API...');
     try {
+      if (!state.running) state.stopRequested = false;
       const apiOk = await probeEgainApi(rootFolderId, selFolder);
-      if (!apiOk) throw new Error('eGain API unavailable. Click the folder in eGain once and try again.');
+      if (!apiOk) throw new Error(`eGain API unavailable (${lastApiProbeErr || 'no auth header'}). Click the folder in eGain once and try again.`);
       setTabLoader('Building folder tree...');
       const folders = await apiBuildFolderTree(rootFolderId, rootName, rootPath, rootLevel);
       const articles = [];
