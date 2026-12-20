@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.7.1';
+  const VERSION = '7.7.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6733,7 +6733,7 @@ renderList();
         gpParts.pop();
         const gpPath = gpParts.join(' > ');
         const gpName = gpParts[gpParts.length - 1];
-        // Ensure grandparent (e.g. A_ERC) is visible first even if Refresh collapsed Zzz Archive
+        // Ensure grandparent folder is visible first even if Refresh collapsed parent tree
         await ensureAncestorChainExpanded(gpPath);
         const gpRow = findLiveFolderRow({ name: gpName, path: gpPath, level: -1, folderId: '' });
         if (gpRow) {
