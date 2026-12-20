@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.1.1';
+  const VERSION = '8.1.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2785,7 +2785,7 @@
         articleCount: f.articleCount || 0,
       })),
       articles: state.articles.filter((a) => a.recordType === 'Article'),
-    }).replace(/<\/script/gi, '<\\/script');
+    }).replace(/</g, '\\u003c');
 
     const html = `<!DOCTYPE html>
 <html lang="en">
