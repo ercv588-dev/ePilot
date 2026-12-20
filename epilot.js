@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.8.4';
+  const VERSION = '7.8.5';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -5787,8 +5787,8 @@ renderList();
       const hasActiveArt = showArts && visibleArts.some((a) => a.status === 'active');
       const folderSpotlight = isActive && !hasActiveArt;
       const icon = folderSpotlight ? TR_SVG.spin : isActive ? '' : f.status === 'done' ? TR_SVG.done : f.status === 'error' ? TR_SVG.err : TR_SVG.pend;
-      const bg = folderSpotlight ? '#eff6ff' : 'transparent';
-      const border = folderSpotlight ? '2.5px solid #2563eb' : hasFolderErr ? '2.5px solid #f43f5e' : '2.5px solid transparent';
+      const bg = folderSpotlight ? '#dbeafe' : hasFolderErr ? '#fff1f2' : 'transparent';
+      const border = 'none';
       const color = folderSpotlight ? '#1d4ed8' : hasFolderErr ? '#be123c' : (isActive || f.status === 'done') ? '#0f172a' : '#475569';
       const doneInFolder = arts.length ? arts.filter((a) => a.status === 'done' || a.status === 'skipped').length : (f.articleCount || 0);
       const totalInFolder = Math.max(arts.length, f.articleTotal || 0);
