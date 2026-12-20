@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.3.5';
+  const VERSION = '8.3.6';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1632,16 +1632,18 @@
         await waitFor(() => hasCapturedAuthHeader(), 1400, 60);
       }
       if (!hasCapturedAuthHeader()) {
-        const refreshBtn = Array.from(document.querySelectorAll('button, [role="button"]')).find((b) => {
-          if (!isElVisible(b) || panel.contains(b)) return false;
-          const r = b.getBoundingClientRect();
-          if (r.left > 420 || r.top > 240) return false;
-          const m = `${b.getAttribute('title') || ''} ${b.getAttribute('aria-label') || ''} ${b.getAttribute('data-testid') || ''}`;
-          return /refresh/i.test(m);
-        });
-        if (refreshBtn) {
-          refreshBtn.click();
-          await waitFor(() => hasCapturedAuthHeader(), 2500, 60);
+        // Clicking an already-selected folder doesn't fire an XHR in eGain; tap another visible folder briefly & return to capture the live X-egain-session header!
+        const allRows = getFolderRows();
+        const otherTr = allRows.find((r) => r !== liveTr && isElVisible(r));
+        if (otherTr) {
+          const otherClick = otherTr.querySelector('.listViewForTree .common-ellipses') || otherTr;
+          otherClick.click();
+          await waitFor(() => hasCapturedAuthHeader(), 2200, 60);
+          if (liveTr && document.contains(liveTr)) {
+            const backClick = liveTr.querySelector('.listViewForTree .common-ellipses') || liveTr;
+            backClick.click();
+            await sleep(250);
+          }
         }
       }
       await sleep(150);
@@ -7122,6 +7124,34 @@ ${detailsHtml}
     };
     setTabLoader('Connecting to eGain API...');
     try {
+      // Instant 0ms fast-path if this exact folder was already scanned in Scan & Review!
+      const cachedArts = (state.articles || []).filter((a) => a.recordType === 'Article');
+      if (cachedArts.length > 0 && (state.rootPath === rootPath || (rootFolderId && state.folders[0] && state.folders[0].folderId === rootFolderId))) {
+        const cachedHtml = buildHTMLReportDocument({
+          version: VERSION,
+          sourceOrigin: window.location.origin,
+          rootName: state.rootName || rootName,
+          rootPath: state.rootPath || rootPath,
+          exportedAt: new Date().toLocaleString(),
+          stats: state.stats,
+          accuracy: computeScanAccuracy(),
+          editorCss: state.editorCss || '',
+          editorLinks: state.editorLinks || [],
+          folders: state.folders.map((f) => ({
+            name: f.name,
+            path: f.path,
+            folderId: f.folderId || '',
+            relativeDepth: f.relativeDepth || 0,
+            articleCount: f.articleCount || 0,
+          })),
+          articles: cachedArts,
+        });
+        const cBlob = new Blob([cachedHtml], { type: 'text/html;charset=utf-8' });
+        const cUrl = URL.createObjectURL(cBlob);
+        if (!tab.closed) tab.location.href = cUrl;
+        setTimeout(() => { try { URL.revokeObjectURL(cUrl); } catch (_) {} }, 120000);
+        return;
+      }
       if (!state.running) state.stopRequested = false;
       const apiOk = await probeEgainApi(rootFolderId, selFolder);
       if (!apiOk) throw new Error(`eGain API unavailable (${lastApiProbeErr || 'no auth header'}). Click the folder in eGain once and try again.`);
