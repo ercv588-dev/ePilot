@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.5.0';
+  const VERSION = '8.5.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6823,15 +6823,20 @@ window.addEventListener('message', (e) => {
       if (k && v) customAttrs.push({ k, v });
     }
     const tmpDoc = new DOMParser().parseFromString(bodyHtml, 'text/html');
+    const plainText = (tmpDoc.body ? tmpDoc.body.innerText || tmpDoc.body.textContent || '' : '').replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
     const plainWords = (cleanText(tmpDoc.body ? tmpDoc.body.textContent : '') || '').split(/\s+/).filter(Boolean).length;
     const imgCount = tmpDoc.querySelectorAll('img').length;
+    const linkCount = tmpDoc.querySelectorAll('a[href]').length;
     const tblCount = tmpDoc.querySelectorAll('table').length;
-    const hasDetails = Boolean(modBy || modOn || customAttrs.length);
-    const detailsHtml = hasDetails ? `<div id="pv-details" class="pv-details" style="display:none;">` +
-      (modBy ? `<div><b>Modified By</b><span>${escapeHtml(modBy)}</span></div>` : '') +
-      (modOn ? `<div><b>Modified On</b><span>${escapeHtml(modOn)}</span></div>` : '') +
+    const modLine = (modOn || modBy) ? `Modified: ${modOn || '-'} by ${modBy || '-'}` : '';
+    const detailsHtml = `<div id="pv-details" class="pv-details" style="display:none;">` +
+      `<div><b>Article ID</b><span>${escapeHtml(artId || '-')}</span></div>` +
+      `<div><b>Stage</b><span>${escapeHtml(stage || '-')}</span></div>` +
+      `<div><b>Modified By</b><span>${escapeHtml(modBy || '-')}</span></div>` +
+      `<div><b>Modified On</b><span>${escapeHtml(modOn || '-')}</span></div>` +
+      `<div><b>Media</b><span>${imgCount} imgs · ${linkCount} links · ${tblCount} tables</span></div>` +
       customAttrs.map((a) => `<div><b>${escapeHtml(a.k)}</b><span>${escapeHtml(a.v)}</span></div>`).join('') +
-      `</div>` : '';
+      `</div>`;
     const mediaTok = (hasValidMediaAuth() && mediaState.auth && mediaState.auth.token) ? mediaState.auth.token : '';
     const baseTag = `<base href="${escapeHtml(window.location.origin)}/" target="_blank" />`;
     const previewHtml = `<!DOCTYPE html>
@@ -6844,24 +6849,33 @@ ${baseTag}
 <style>
   *,*::before,*::after{box-sizing:border-box;}
   html,body{margin:0;padding:0;min-height:100%;background:#eef0f4;color:#111827;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased;}
-  .pv-bar{position:sticky;top:0;z-index:20;background:#ffffff;border-bottom:1px solid #cbd5e1;padding:8px 20px;display:flex;align-items:center;justify-content:space-between;gap:14px;}
-  .pv-meta{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px;}
-  .pv-bc{font-size:11px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  .pv-title-row{display:flex;align-items:center;gap:7px;min-width:0;flex-wrap:wrap;}
-  .pv-title-txt{font-size:14.5px;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
-  .pv-pill{font-size:10.5px;font-weight:700;padding:1.5px 7px;border-radius:999px;white-space:nowrap;flex-shrink:0;}
-  .pv-pill-id{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;}
-  .pv-pill-stage{background:#dcfce7;color:#047857;border:1px solid #86efac;}
-  .pv-stats{font-size:11px;color:#64748b;white-space:nowrap;flex-shrink:0;}
-  .pv-acts{display:flex;align-items:center;gap:6px;flex-shrink:0;}
-  .pv-btn{background:#f8fafc;color:#0f172a;border:1px solid #cbd5e1;border-radius:7px;padding:5px 10px;font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap;}
+  .pv-sticky{position:sticky;top:0;z-index:20;background:#ffffff;box-shadow:0 1px 3px rgba(15,23,42,0.05);}
+  .pv-head{padding:8px 20px;background:#ffffff;border-bottom:1px solid #e2e8f0;}
+  .pv-bc-row{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:10.5px;color:#64748b;margin-bottom:3px;}
+  .pv-bc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+  .pv-mod{flex-shrink:0;white-space:nowrap;}
+  .pv-top{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0;}
+  .pv-title-txt{margin:0;font-size:15px;font-weight:700;line-height:1.25;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+  .pv-badges{display:flex;gap:5px;align-items:center;flex-shrink:0;}
+  .pv-pill{font-size:10px;font-weight:600;padding:1.5px 6.5px;border-radius:999px;white-space:nowrap;flex-shrink:0;}
+  .pv-pill-id{background:#dbeafe;color:#1d4ed8;}
+  .pv-pill-stage{background:#dcfce7;color:#15803d;}
+  .pv-stats{font-size:10.5px;color:#64748b;white-space:nowrap;flex-shrink:0;}
+  .pv-bar{padding:6px 20px;background:#ffffff;border-bottom:1px solid #cbd5e1;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+  .pv-vtabs{display:flex;gap:3px;background:#f1f5f9;padding:2.5px;border-radius:7px;}
+  .pv-vtab{border:none;background:transparent;color:#64748b;padding:4px 10px;border-radius:5px;font-size:11px;font-weight:600;cursor:pointer;transition:background 0.12s,color 0.12s;}
+  .pv-vtab.active{background:#ffffff;color:#0f172a;box-shadow:0 1px 2px rgba(0,0,0,0.14);}
+  .pv-acts{display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
+  .pv-btn{background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;border-radius:7px;padding:4px 9px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;}
   .pv-btn:hover{background:#f1f5f9;}
-  .pv-pdf{background:#b91c1c;color:#ffffff;border:none;border-radius:7px;padding:6px 12px;font-size:11.5px;font-weight:700;cursor:pointer;flex-shrink:0;white-space:nowrap;}
-  .pv-pdf:hover{background:#991b1b;}
-  .pv-details{background:#f8fafc;border-bottom:1px solid #cbd5e1;padding:10px 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px 14px;font-size:11.5px;color:#0f172a;}
-  .pv-details b{display:block;font-size:9.5px;text-transform:uppercase;letter-spacing:0.04em;color:#64748b;margin-bottom:2px;}
-  .pv-wrap{padding:20px 20px 44px;}
+  .pv-pdf{background:#b91c1c;color:#ffffff;border:1px solid #b91c1c;border-radius:7px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;white-space:nowrap;}
+  .pv-pdf:hover{background:#991b1b;border-color:#991b1b;}
+  .pv-details{background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:10px 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 14px;font-size:11.5px;color:#0f172a;}
+  .pv-details b{display:block;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.03em;color:#64748b;margin-bottom:2px;}
+  .pv-wrap{padding:18px 22px 44px;}
   .pv-card{max-width:960px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 8px 28px rgba(15,23,42,0.09);padding:32px 40px;font-size:14.5px;line-height:1.65;overflow:hidden;}
+  .pv-raw{max-width:960px;margin:0 auto;background:#ffffff;color:#0f172a;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 4px 16px rgba(15,23,42,0.06);padding:16px 20px;overflow-x:auto;font-size:12px;line-height:1.55;white-space:pre;tab-size:2;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;display:none;}
+  .pv-raw.wrap{white-space:pre-wrap;word-break:break-word;}
   #custom-article-div{max-width:100%;}
   .overview{margin-bottom:22px;}
   .overview .intro{font-size:15px;line-height:1.65;color:#111827;}
@@ -6906,30 +6920,81 @@ ${baseTag}
   .pv-lb-x{border:1px solid #cbd5e1;background:#ffffff;color:#334155;border-radius:7px;width:28px;height:28px;cursor:pointer;font-size:16px;line-height:1;}
   .pv-lb-body{padding:16px;overflow:auto;text-align:center;background:#ffffff;}
   .pv-lb-body img{max-width:100%;max-height:74vh;height:auto;border-radius:6px;}
-  @media print{.pv-bar,.pv-details,.pv-lb{display:none !important;}.pv-wrap{padding:0;}.pv-card{border:none;box-shadow:none;padding:12px 16px;max-width:none;}.ref-target{display:block;margin:10px 0;}}
+  @media print{.pv-sticky,.pv-lb,.pv-raw{display:none !important;}.pv-wrap{padding:0;}.pv-card{display:block !important;border:none;box-shadow:none;padding:12px 16px;max-width:none;}.ref-target{display:block;margin:10px 0;}}
 </style>
 </head>
 <body>
-<div class="pv-bar">
-  <div class="pv-meta">
-    ${folderPath ? `<div class="pv-bc" title="${escapeHtml(folderPath)}">${escapeHtml(folderPath.replace(/\s*>\s*/g, ' › '))}</div>` : ''}
-    <div class="pv-title-row">
-      <span class="pv-title-txt" title="${escapeHtml(artTitle)}">${escapeHtml(artTitle)}</span>
-      ${artId ? `<span class="pv-pill pv-pill-id">${escapeHtml(artId)}</span>` : ''}
-      ${stage ? `<span class="pv-pill pv-pill-stage">${escapeHtml(stage)}</span>` : ''}
-      <span class="pv-stats">${plainWords}w · ${imgCount} img · ${tblCount} tbl</span>
+<div class="pv-sticky">
+  <div class="pv-head">
+    ${(folderPath || modLine) ? `<div class="pv-bc-row"><div class="pv-bc" title="${escapeHtml(folderPath)}">${escapeHtml(folderPath)}</div>${modLine ? `<span class="pv-mod">${escapeHtml(modLine)}</span>` : ''}</div>` : ''}
+    <div class="pv-top">
+      <h2 class="pv-title-txt" title="${escapeHtml(artTitle)}">${escapeHtml(artTitle)}</h2>
+      <div class="pv-badges">
+        ${artId ? `<span class="pv-pill pv-pill-id">${escapeHtml(artId)}</span>` : ''}
+        ${stage ? `<span class="pv-pill pv-pill-stage">${escapeHtml(stage)}</span>` : ''}
+        <span class="pv-stats">${plainWords}w · ${imgCount} img · ${tblCount} tbl</span>
+      </div>
     </div>
   </div>
-  <div class="pv-acts">
-    ${hasDetails ? `<button type="button" class="pv-btn" onclick="var d=document.getElementById('pv-details');var o=d.style.display==='none';d.style.display=o?'grid':'none';this.textContent=o?'Hide Details':'Details';">Details</button>` : ''}
-    <button type="button" class="pv-pdf" onclick="window.print()">Download PDF</button>
+  ${detailsHtml}
+  <div class="pv-bar">
+    <div class="pv-vtabs">
+      <button type="button" class="pv-vtab active" data-v="rendered">Rendered</button>
+      <button type="button" class="pv-vtab" data-v="text">Plain Text</button>
+      <button type="button" class="pv-vtab" data-v="html">Raw HTML</button>
+    </div>
+    <div class="pv-acts">
+      <button type="button" class="pv-btn" id="pv-btn-props">Properties</button>
+      <button type="button" class="pv-btn" id="pv-btn-copy-txt">Copy Text</button>
+      <button type="button" class="pv-btn" id="pv-btn-copy-html">Copy HTML</button>
+      <button type="button" class="pv-pdf" id="pv-btn-pdf">Download PDF</button>
+    </div>
   </div>
 </div>
-${detailsHtml}
-<div class="pv-wrap"><div class="pv-card">${bodyHtml}</div></div>
+<div class="pv-wrap">
+  <div class="pv-card" id="pv-view-rendered">${bodyHtml}</div>
+  <pre class="pv-raw wrap" id="pv-view-text"></pre>
+  <pre class="pv-raw" id="pv-view-html"></pre>
+</div>
 <div id="pv-lb" class="pv-lb"><div class="pv-lb-card"><div class="pv-lb-top"><span id="pv-lb-t"></span><button type="button" class="pv-lb-x" aria-label="Close">&times;</button></div><div class="pv-lb-body" id="pv-lb-b"></div></div></div>
 <${'script'}>
 (function(){
+  var rawText=${JSON.stringify(plainText || '(empty)').replace(/</g, '\\u003c')};
+  var rawHtml=${JSON.stringify(bodyHtml || '').replace(/</g, '\\u003c')};
+  var pvTxtEl=document.getElementById('pv-view-text');
+  var pvHtmlEl=document.getElementById('pv-view-html');
+  var pvRendEl=document.getElementById('pv-view-rendered');
+  if(pvTxtEl)pvTxtEl.textContent=rawText;
+  if(pvHtmlEl)pvHtmlEl.textContent=rawHtml;
+  document.querySelectorAll('.pv-vtab').forEach(function(b){
+    b.addEventListener('click',function(){
+      var v=b.getAttribute('data-v');
+      document.querySelectorAll('.pv-vtab').forEach(function(x){x.classList.toggle('active',x===b);});
+      if(pvRendEl)pvRendEl.style.display=v==='rendered'?'block':'none';
+      if(pvTxtEl)pvTxtEl.style.display=v==='text'?'block':'none';
+      if(pvHtmlEl)pvHtmlEl.style.display=v==='html'?'block':'none';
+    });
+  });
+  var propsBtn=document.getElementById('pv-btn-props');
+  if(propsBtn)propsBtn.addEventListener('click',function(){
+    var d=document.getElementById('pv-details');
+    if(!d)return;
+    var o=d.style.display==='none';
+    d.style.display=o?'grid':'none';
+    propsBtn.textContent=o?'Hide Props':'Properties';
+  });
+  var copyWithFlash=function(str,btn){
+    var orig=btn.textContent;
+    var ok=function(){btn.textContent='\u2713 Copied';setTimeout(function(){btn.textContent=orig;},1300);};
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(str||'').then(ok,function(){});}
+    else{var ta=document.createElement('textarea');ta.value=str||'';document.body.appendChild(ta);ta.select();try{document.execCommand('copy');ok();}catch(e){}ta.remove();}
+  };
+  var cTxt=document.getElementById('pv-btn-copy-txt');
+  if(cTxt)cTxt.addEventListener('click',function(){copyWithFlash(rawText,cTxt);});
+  var cHtml=document.getElementById('pv-btn-copy-html');
+  if(cHtml)cHtml.addEventListener('click',function(){copyWithFlash(rawHtml,cHtml);});
+  var pdfBtn=document.getElementById('pv-btn-pdf');
+  if(pdfBtn)pdfBtn.addEventListener('click',function(){window.print();});
   document.querySelectorAll('.note,.caution,.warning,.danger,.important').forEach(function(el){
     if(el.classList.contains('tko-box'))return;
     var cls=el.classList.contains('warning')?'warning':el.classList.contains('danger')?'danger':el.classList.contains('caution')?'caution':el.classList.contains('important')?'important':'note';
