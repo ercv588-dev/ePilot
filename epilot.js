@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.7.2';
+  const VERSION = '7.8.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3385,6 +3385,14 @@ renderList();
       #${PANEL_ID} ::-webkit-scrollbar-thumb{background:#94a3b8;border-radius:999px;}
       #${PANEL_ID} ::-webkit-scrollbar-thumb:hover{background:#64748b;}
       @keyframes egs-pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:0.45;transform:scale(0.85);}}
+      @keyframes egs-spin{to{transform:rotate(360deg);}}
+      #${PANEL_ID} .egs-tr-spin{animation:egs-spin 0.85s linear infinite;flex-shrink:0;}
+      #${PANEL_ID} .egs-tr-row{transition:background 0.12s ease;}
+      #${PANEL_ID} .egs-tr-row:hover{background:#f1f5f9 !important;}
+      #${PANEL_ID} .egs-tr-row.is-active:hover{background:#eff6ff !important;}
+      #${PANEL_ID} .egs-tr-pill{border:1px solid #cbd5e1;background:#ffffff;color:#475569;border-radius:999px;padding:2px 9px;font-size:10.5px;font-weight:600;cursor:pointer;line-height:1.4;}
+      #${PANEL_ID} .egs-tr-pill.is-on{background:#2563eb;border-color:#2563eb;color:#ffffff;}
+      #${PANEL_ID} .egs-tr-pill:hover:not(.is-on){background:#f1f5f9;color:#0f172a;filter:none;}
       #${PANEL_ID} #egs-live-dot{display:none;width:8px;height:8px;border-radius:999px;background:#4ade80;box-shadow:0 0 8px #4ade80;animation:egs-pulse 1.3s ease-in-out infinite;}
     </style>
     <div id="egs-header" style="background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 100%);color:#ffffff;padding:10px 12px 10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none;flex-shrink:0;">
@@ -3491,12 +3499,19 @@ renderList();
       </div>
 
       <div id="egs-pane-tree" style="display:none;flex-direction:column;gap:6px;">
-        <div id="egs-tree-summary" style="font-size:11px;color:#475569;display:flex;justify-content:space-between;padding:0 2px;">
-          <span>Folder Progress</span>
-          <span id="egs-tree-count" style="color:#1e293b;font-weight:600;">0/0</span>
+        <div id="egs-tree-summary" style="font-size:11px;color:#475569;display:flex;justify-content:space-between;align-items:center;padding:0 2px;">
+          <span style="font-weight:700;color:#334155;">Live Progress</span>
+          <span id="egs-tree-count" style="color:#0f172a;font-weight:700;font-variant-numeric:tabular-nums;">0/0</span>
         </div>
-        <div id="egs-tree-list" style="max-height:340px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:10px;padding:6px;background:#f8fafc;font-size:11.5px;display:flex;flex-direction:column;gap:2px;">
-          <div style="color:#64748b;padding:14px;text-align:center;">Start a scan, action, or update to watch live folder progress.</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:5px;">
+          <div style="display:flex;gap:4px;align-items:center;">
+            <button id="egs-tr-f-all" class="egs-tr-pill is-on">All</button>
+            <button id="egs-tr-f-err" class="egs-tr-pill">Errors</button>
+          </div>
+          <button id="egs-tr-toggle-all" class="egs-tr-pill" title="Collapse or expand all folders">Collapse All</button>
+        </div>
+        <div id="egs-tree-list" style="max-height:330px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:10px;padding:6px;background:#ffffff;font-size:11.5px;display:flex;flex-direction:column;gap:2px;box-shadow:0 1px 2px rgba(15,23,42,0.04) inset;">
+          <div style="color:#64748b;padding:18px 12px;text-align:center;">Start an import, scan, action, or update to watch live folder &amp; article progress.</div>
         </div>
       </div>
 
@@ -3789,6 +3804,9 @@ renderList();
     revExportZip: panel.querySelector('#egs-rev-export-zip'),
     treeList: panel.querySelector('#egs-tree-list'),
     treeCount: panel.querySelector('#egs-tree-count'),
+    treeFilterAll: panel.querySelector('#egs-tr-f-all'),
+    treeFilterErr: panel.querySelector('#egs-tr-f-err'),
+    treeToggleAll: panel.querySelector('#egs-tr-toggle-all'),
     actSubfolders: panel.querySelector('#egs-act-subfolders'),
     actCheckIn: panel.querySelector('#egs-act-checkin'),
     actPublish: panel.querySelector('#egs-act-publish'),
@@ -5659,15 +5677,57 @@ renderList();
     if (!treeProgrammaticScroll) treeUserScrolled = true;
   }, { passive: true });
 
+  let treeFilterMode = 'all';
+  let treeAllCollapsed = false;
+  const TR_SVG = {
+    spin: '<svg class="egs-tr-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></svg>',
+    done: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#dcfce7"/><path d="M8 12.5l2.5 2.5L16 9.5" stroke="#059669" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    skip: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#f1f5f9"/><path d="M9 8.5l4.5 3.5L9 15.5V8.5zM15.5 8.5v7" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    err: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#ffe4e6"/><path d="M12 8v5M12 16h.01" stroke="#dc2626" stroke-width="2.4" stroke-linecap="round"/></svg>',
+    pend: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="7" stroke="#cbd5e1" stroke-width="2"/></svg>',
+    chevDown: '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="6 9 12 15 18 9"/></svg>',
+    chevRight: '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="9 6 15 12 9 18"/></svg>',
+  };
+
+  if (ui.treeFilterAll) {
+    ui.treeFilterAll.addEventListener('click', () => {
+      treeFilterMode = 'all';
+      ui.treeFilterAll.classList.add('is-on');
+      ui.treeFilterErr.classList.remove('is-on');
+      renderLiveTree(false);
+    });
+  }
+  if (ui.treeFilterErr) {
+    ui.treeFilterErr.addEventListener('click', () => {
+      treeFilterMode = 'errors';
+      ui.treeFilterErr.classList.add('is-on');
+      ui.treeFilterAll.classList.remove('is-on');
+      renderLiveTree(false);
+    });
+  }
+  if (ui.treeToggleAll) {
+    ui.treeToggleAll.addEventListener('click', () => {
+      treeAllCollapsed = !treeAllCollapsed;
+      for (const f of state.folders) {
+        if (f.treeArticles && f.treeArticles.length) f._expanded = !treeAllCollapsed;
+      }
+      ui.treeToggleAll.textContent = treeAllCollapsed ? 'Expand All' : 'Collapse All';
+      renderLiveTree(false);
+    });
+  }
+
   function renderLiveTree(autoScroll = false) {
     const prevScrollTop = ui.treeList.scrollTop;
     if (!state.running && state.folders.length === 0) treeUserScrolled = false;
     let doneArtCount = 0;
     let totalArtCount = 0;
+    let errCount = 0;
     for (const f of state.folders) {
+      if (f.status === 'error') errCount++;
       if (f.treeArticles && f.treeArticles.length) {
         totalArtCount += f.treeArticles.length;
         doneArtCount += f.treeArticles.filter((a) => a.status === 'done' || a.status === 'skipped' || a.status === 'error').length;
+        errCount += f.treeArticles.filter((a) => a.status === 'error').length;
       } else {
         doneArtCount += f.articleCount || 0;
         totalArtCount += f.articleTotal || f.articleCount || 0;
@@ -5676,18 +5736,23 @@ renderList();
     const artDisplay = totalArtCount > doneArtCount ? `${doneArtCount}/${totalArtCount}` : String(Math.max(doneArtCount, state.stats.articlesDone || 0));
     ui.treeCount.textContent = `${state.stats.foldersDone}/${state.stats.foldersTotal} folders · ${artDisplay} articles`;
     ui.tabTree.textContent = state.stats.foldersTotal > 0 ? `Tree ${state.stats.foldersDone}/${state.stats.foldersTotal}` : 'Tree';
+    if (ui.treeFilterErr) ui.treeFilterErr.textContent = errCount > 0 ? `Errors (${errCount})` : 'Errors';
     if (!state.folders.length) {
-      ui.treeList.innerHTML = '<div style="color:#64748b;padding:14px;text-align:center;">Start a scan, action, update, or import to watch live folder &amp; article progress.</div>';
+      ui.treeList.innerHTML = '<div style="color:#64748b;padding:18px 12px;text-align:center;">Start an import, scan, action, or update to watch live folder &amp; article progress.</div>';
       return;
     }
-    ui.treeList.innerHTML = state.folders.map((f, i) => {
+
+    const rendered = state.folders.map((f, i) => {
+      const arts = f.treeArticles || [];
+      const hasFolderErr = f.status === 'error' || arts.some((a) => a.status === 'error');
+      if (treeFilterMode === 'errors' && !hasFolderErr) return '';
+
       const indent = Math.min(f.relativeDepth || 0, 6) * 12;
       const isActive = f.status === 'scanning';
-      const icon = isActive ? '&#128309;' : f.status === 'done' ? '&#9989;' : f.status === 'error' ? '&#9888;&#65039;' : '&#11036;';
+      const icon = isActive ? TR_SVG.spin : f.status === 'done' ? TR_SVG.done : f.status === 'error' ? TR_SVG.err : TR_SVG.pend;
       const bg = isActive ? '#eff6ff' : 'transparent';
-      const border = isActive ? '3px solid #2563eb' : '3px solid transparent';
-      const color = isActive ? '#1d4ed8' : f.status === 'done' ? '#0f172a' : f.status === 'error' ? '#be123c' : '#475569';
-      const arts = f.treeArticles || [];
+      const border = isActive ? '2.5px solid #2563eb' : hasFolderErr ? '2.5px solid #f43f5e' : '2.5px solid transparent';
+      const color = isActive ? '#1d4ed8' : hasFolderErr ? '#be123c' : f.status === 'done' ? '#0f172a' : '#475569';
       const doneInFolder = arts.length ? arts.filter((a) => a.status === 'done' || a.status === 'skipped').length : (f.articleCount || 0);
       const totalInFolder = Math.max(arts.length, f.articleTotal || 0);
       const badgeText = isActive && totalInFolder > 0
@@ -5697,34 +5762,44 @@ renderList();
         : totalInFolder > 0
         ? `0/${totalInFolder}`
         : '';
-      const badge = f.status === 'done' || isActive || totalInFolder > 0
-        ? (badgeText
-          ? `<span style="font-size:10px;background:#dbeafe;color:#1d4ed8;padding:1px 7px;border-radius:999px;font-weight:700;flex-shrink:0;">${badgeText}</span>`
-          : (f.status === 'done' ? '<span style="font-size:10px;color:#64748b;flex-shrink:0;">empty</span>' : ''))
+      const pillStyle = hasFolderErr
+        ? 'background:#ffe4e6;color:#be123c;'
+        : isActive
+        ? 'background:#dbeafe;color:#1d4ed8;'
+        : (totalInFolder > 0 && doneInFolder >= totalInFolder)
+        ? 'background:#dcfce7;color:#047857;'
+        : 'background:#f1f5f9;color:#475569;';
+      const badge = badgeText
+        ? `<span style="font-size:10px;${pillStyle}padding:1px 7px;border-radius:999px;font-weight:700;flex-shrink:0;font-variant-numeric:tabular-nums;">${badgeText}</span>`
         : '';
 
-      const showArts = arts.length > 0 && f._expanded !== false;
+      const visibleArts = treeFilterMode === 'errors' ? arts.filter((a) => a.status === 'error') : arts;
+      const showArts = visibleArts.length > 0 && f._expanded !== false;
+      const chev = arts.length > 0 ? (showArts ? TR_SVG.chevDown : TR_SVG.chevRight) : '<span style="width:10px;flex-shrink:0;"></span>';
+
       let subHtml = '';
       if (showArts) {
-        subHtml = `<div style="margin-top:4px;margin-left:10px;padding-left:9px;border-left:1.5px solid #cbd5e1;display:flex;flex-direction:column;gap:2px;">` +
-          arts.map((a) => {
+        subHtml = `<div style="margin-top:3px;margin-left:15px;padding-left:9px;border-left:1.5px solid #e2e8f0;display:flex;flex-direction:column;gap:1.5px;">` +
+          visibleArts.map((a) => {
             const aActive = a.status === 'active';
-            const aIcon = aActive ? '&#128309;' : a.status === 'done' ? '&#9989;' : a.status === 'skipped' ? '&#9197;&#65039;' : a.status === 'error' ? '&#9888;&#65039;' : '&#11036;';
-            const aColor = aActive ? '#1d4ed8' : a.status === 'done' ? '#1e293b' : a.status === 'error' ? '#be123c' : '#475569';
-            const aBg = aActive ? '#dbeafe' : 'transparent';
-            return `<div ${aActive ? 'id="egs-tr-art-active"' : ''} style="font-size:11px;padding:2px 6px;border-radius:5px;background:${aBg};color:${aColor};font-weight:${aActive ? '700' : '400'};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${aIcon} ${escapeHtml(a.title)}</div>`;
+            const aIcon = aActive ? TR_SVG.spin : a.status === 'done' ? TR_SVG.done : a.status === 'skipped' ? TR_SVG.skip : a.status === 'error' ? TR_SVG.err : TR_SVG.pend;
+            const aColor = aActive ? '#1d4ed8' : a.status === 'error' ? '#be123c' : a.status === 'done' ? '#1e293b' : '#64748b';
+            const aBg = aActive ? '#dbeafe' : a.status === 'error' ? '#fff1f2' : 'transparent';
+            return `<div ${aActive ? 'id="egs-tr-art-active"' : ''} style="display:flex;align-items:center;gap:6px;font-size:11px;padding:2.5px 6px;border-radius:5px;background:${aBg};color:${aColor};font-weight:${aActive || a.status === 'error' ? '600' : '400'};min-width:0;">${aIcon}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(a.title)}</span></div>`;
           }).join('') +
           `</div>`;
       } else if (isActive && f.currentArticle) {
-        subHtml = `<div style="font-size:11px;color:#1d4ed8;margin-top:2px;padding-left:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">&#8627; ${escapeHtml(f.currentArticle)}</div>`;
+        subHtml = `<div style="font-size:11px;color:#1d4ed8;margin-top:2px;padding-left:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">&#8627; ${escapeHtml(f.currentArticle)}</div>`;
       }
       const toggleHint = arts.length > 0 ? 'cursor:pointer;' : '';
-      return `<div id="egs-tr-${i}" data-tr-idx="${i}" style="padding:4px 6px 4px ${6 + indent}px;border-radius:6px;background:${bg};border-left:${border};color:${color};${toggleHint}">` +
+      return `<div id="egs-tr-${i}" data-tr-idx="${i}" class="egs-tr-row${isActive ? ' is-active' : ''}" style="padding:4px 6px 4px ${4 + indent}px;border-radius:7px;background:${bg};border-left:${border};color:${color};${toggleHint}">` +
         `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">` +
-          `<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:${isActive ? '700' : '600'};">${icon} ${escapeHtml(f.name)}</div>` +
+          `<div style="display:flex;align-items:center;gap:5px;min-width:0;font-weight:${isActive ? '700' : '600'};">${chev}${icon}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(f.name)}</span></div>` +
           badge +
         `</div>${subHtml}</div>`;
     }).join('');
+
+    ui.treeList.innerHTML = rendered || '<div style="color:#047857;padding:18px 12px;text-align:center;font-weight:600;">No errors found!</div>';
 
     ui.treeList.querySelectorAll('[data-tr-idx]').forEach((el) => {
       el.addEventListener('click', () => {
