@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.4.0';
+  const VERSION = '8.4.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3415,6 +3415,10 @@ window.addEventListener('message', (e) => {
       articles: state.articles.filter((a) => a.recordType === 'Article'),
     });
 
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const blobUrl = URL.createObjectURL(blob);
+    window.open(blobUrl, '_blank');
+    setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (_) {} }, 120000);
     const filename = `${sanitizeFilename(state.rootName)}_${timestampSlug()}_report.html`;
     triggerDownload(html, filename, 'text/html;charset=utf-8;');
   }
