@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.9.0';
+  const VERSION = '7.9.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -8295,13 +8295,19 @@ renderList();
       ui.impInfo.style.borderColor = 'rgba(251,191,36,0.4)';
       ui.impInfo.style.color = '#b45309';
       const warnList = preflightWarnings.slice(0, 4).map((x) => `• ${escapeHtml(x)}`).join('<br/>') + (preflightWarnings.length > 4 ? `<br/>… +${preflightWarnings.length - 4} more` : '');
-      ui.impInfo.innerHTML = `<div style="font-weight:700;">&#9888;&#65039; ${escapeHtml(importState.rootFolderName)} — Preflight OK (${items.length}/${items.length} readable) with ${preflightWarnings.length} warning(s)</div><div style="font-size:10.5px;margin-top:3px;line-height:1.35;">${warnList}</div>`;
+      ui.impInfo.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;"><div style="min-width:0;"><div style="font-weight:700;">&#9888;&#65039; ${escapeHtml(importState.rootFolderName)} — Preflight OK (${items.length}/${items.length}) · ${preflightWarnings.length} warning(s)</div><div style="font-size:10.5px;margin-top:3px;line-height:1.35;">${warnList}</div></div><button id="egs-imp-chip-chg" class="egs-chip-btn" title="Choose a different folder or .zip">Change</button></div>`;
+      if (impPickRow) impPickRow.style.display = 'none';
+      const chgW = ui.impInfo.querySelector('#egs-imp-chip-chg');
+      if (chgW) chgW.addEventListener('click', () => { if (impPickRow) impPickRow.style.display = 'flex'; });
       setImportStatus(`Preflight passed (${importState.folderOrder.length} folders, ${items.length} files). Select your eGain folder and click Import.`, 'warn');
     } else {
       ui.impInfo.style.background = 'rgba(16,185,129,0.14)';
       ui.impInfo.style.borderColor = 'rgba(52,211,153,0.32)';
       ui.impInfo.style.color = '#047857';
-      ui.impInfo.innerHTML = `<div style="font-weight:700;">&#9989; ${escapeHtml(importState.rootFolderName)} — Preflight 100% OK</div><div style="font-size:11px;margin-top:2px;opacity:0.9;">${importState.folderOrder.length} folder(s) &amp; ${items.length}/${items.length} .htm files verified readable &amp; wrapped</div>`;
+      ui.impInfo.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;"><div style="min-width:0;"><div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">&#9989; ${escapeHtml(importState.rootFolderName)} — Preflight 100% OK</div><div style="font-size:10.5px;margin-top:1px;opacity:0.9;">${importState.folderOrder.length} folder(s) · ${items.length}/${items.length} .htm verified</div></div><button id="egs-imp-chip-chg" class="egs-chip-btn" title="Choose a different folder or .zip">Change</button></div>`;
+      if (impPickRow) impPickRow.style.display = 'none';
+      const chgOk = ui.impInfo.querySelector('#egs-imp-chip-chg');
+      if (chgOk) chgOk.addEventListener('click', () => { if (impPickRow) impPickRow.style.display = 'flex'; });
       setImportStatus(`Preflight passed! Select your eGain target folder and click Import.`, 'info');
     }
     updateImportButtons();
