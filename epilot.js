@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.4.2';
+  const VERSION = '8.4.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2893,7 +2893,7 @@
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);">
         <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
-          <input type="checkbox" id="chk-sub" checked style="accent-color:var(--accent);" />
+          <input type="checkbox" id="chk-sub" style="accent-color:var(--accent);" />
           <span>Include subfolders</span>
         </label>
         <span id="art-count">0</span>
