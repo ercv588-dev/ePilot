@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.2.2';
+  const VERSION = '8.2.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6733,6 +6733,7 @@ window.addEventListener('message', (e) => {
       (modOn ? `<div><b>Modified On</b><span>${escapeHtml(modOn)}</span></div>` : '') +
       customAttrs.map((a) => `<div><b>${escapeHtml(a.k)}</b><span>${escapeHtml(a.v)}</span></div>`).join('') +
       `</div>` : '';
+    const mediaTok = (hasValidMediaAuth() && mediaState.auth && mediaState.auth.token) ? mediaState.auth.token : '';
     const baseTag = `<base href="${escapeHtml(window.location.origin)}/" target="_blank" />`;
     const previewHtml = `<!DOCTYPE html>
 <html lang="en">
@@ -6868,6 +6869,48 @@ ${detailsHtml}
     im.style.cursor='zoom-in';
     im.title=im.alt||'Click to enlarge';
     im.addEventListener('click',function(){openLb(im.alt||'Figure',im.outerHTML);});
+  });
+  var mediaTok=${JSON.stringify(mediaTok).replace(/</g, '\\u003c')};
+  document.querySelectorAll('.pv-card a[href]').forEach(function(a){
+    var href=a.getAttribute('href')||'';
+    if(!href||href.startsWith('#')||href.startsWith('javascript:'))return;
+    a.setAttribute('target','_blank');
+    a.setAttribute('rel','noopener');
+    if(/\\/media-server\\/v1\\/asset\\//i.test(href)){
+      a.addEventListener('click',function(e){
+        e.preventDefault();
+        if(!mediaTok){
+          alert('This protected Media Server file requires an active Media Server session.\\n\\nConnect Media Server in ePilot (Media Linker tab), then click the Preview button again.');
+          return;
+        }
+        var origTxt=a.textContent;
+        a.style.opacity='0.6';
+        fetch(a.href,{headers:{'Authorization':'Bearer '+mediaTok}})
+          .then(function(r){
+            if(!r.ok)throw new Error('HTTP '+r.status);
+            var ct=(r.headers.get('content-type')||'').toLowerCase();
+            if(ct.indexOf('application/json')>=0){
+              return r.json().then(function(d){
+                var u=(d&&(d.url||d.signedUrl||d.downloadUrl||d.presignedUrl||(d.data&&(d.data.url||d.data.signedUrl))))||'';
+                if(u){window.open(u,'_blank');return;}
+                throw new Error('No file URL in response');
+              });
+            }
+            return r.blob().then(function(b){
+              var mMatch=a.href.match(/[?&]mimeType=([^&]+)/i);
+              var mime=mMatch?decodeURIComponent(mMatch[1]):(ct||'application/pdf');
+              var typed=b.type?b:new Blob([b],{type:mime});
+              var u=URL.createObjectURL(typed);
+              window.open(u,'_blank');
+              setTimeout(function(){try{URL.revokeObjectURL(u);}catch(_){}},120000);
+            });
+          })
+          .catch(function(err){
+            alert('Could not open protected Media Server file ('+(err&&err.message?err.message:err)+').\\nTry reconnecting Media Server in ePilot and reopening Preview.');
+          })
+          .finally(function(){a.style.opacity='1';a.textContent=origTxt;});
+      });
+    }
   });
 })();
 </${'script'}>
