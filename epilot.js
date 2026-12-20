@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.3.7';
+  const VERSION = '8.3.8';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2392,6 +2392,39 @@
       renderTabRunIndicators();
       updateHeaderProgress();
       updateButtons();
+      if (autoOpenReportAfterScan) {
+        autoOpenReportAfterScan = false;
+        const pTab = window.__epilotPendingPreviewTab;
+        window.__epilotPendingPreviewTab = null;
+        if (state.articles.length > 0) {
+          const repHtml = buildHTMLReportDocument({
+            version: VERSION,
+            sourceOrigin: window.location.origin,
+            rootName: state.rootName,
+            rootPath: state.rootPath,
+            exportedAt: new Date().toLocaleString(),
+            stats: state.stats,
+            accuracy: computeScanAccuracy(),
+            editorCss: state.editorCss || '',
+            editorLinks: state.editorLinks || [],
+            folders: state.folders.map((f) => ({
+              name: f.name,
+              path: f.path,
+              folderId: f.folderId || '',
+              relativeDepth: f.relativeDepth || 0,
+              articleCount: f.articleCount || 0,
+            })),
+            articles: state.articles.filter((a) => a.recordType === 'Article'),
+          });
+          const blob = new Blob([repHtml], { type: 'text/html;charset=utf-8' });
+          const blobUrl = URL.createObjectURL(blob);
+          if (pTab && !pTab.closed) pTab.location.href = blobUrl;
+          else window.open(blobUrl, '_blank');
+          setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (_) {} }, 120000);
+        } else if (pTab && !pTab.closed) {
+          try { pTab.document.body.innerHTML = '<div style="font-family:system-ui,sans-serif;padding:28px;color:#475569;font-size:14px;">No articles found in this folder.</div>'; } catch (_) {}
+        }
+      }
     }
   }
 
@@ -6722,9 +6755,9 @@ window.addEventListener('message', (e) => {
   });
   let pendingAutoPreviewUrl = '';
   let pendingAutoPreviewArtId = '';
+  let autoOpenReportAfterScan = false;
   async function openProtectedMediaUrl(url, preOpenedTab = null, articleId = '') {
     if (!url) { if (preOpenedTab && !preOpenedTab.closed) preOpenedTab.close(); return; }
-    const effArtId = articleId || parseArticleIdFromUrl() || '';
     const showInTab = (targetUrl) => {
       if (preOpenedTab && !preOpenedTab.closed) {
         preOpenedTab.location.href = targetUrl;
@@ -6735,121 +6768,40 @@ window.addEventListener('message', (e) => {
     const showTabError = (msg) => {
       if (preOpenedTab && !preOpenedTab.closed) {
         try {
-          preOpenedTab.document.body.innerHTML = `<div style="font-family:system-ui,sans-serif;padding:28px;color:#be123c;font-size:14px;">${escapeHtml(msg)}</div>`;
+          preOpenedTab.document.body.innerHTML = `<div style="font-family:system-ui,sans-serif;padding:28px;color:#334155;font-size:14px;line-height:1.5;"><b style="color:#be123c;">Protected eGain Portal File</b><p style="margin:8px 0 0;">${escapeHtml(msg)}</p></div>`;
         } catch (_) {}
       }
-      showPanelToast(msg, 'error');
     };
-    if (!hasValidMediaAuth()) {
-      pendingAutoPreviewUrl = url;
-      pendingAutoPreviewArtId = effArtId;
-      const msUrl = getMediaServerLandingUrl('#epilot-autoconnect');
-      if (msUrl) {
-        showInTab(msUrl);
-        showPanelToast('Opening Media Server — click ePilot there to auto-open your file!', 'ok');
-      } else if (preOpenedTab && !preOpenedTab.closed) {
-        preOpenedTab.close();
-      }
-      return;
-    }
-    const tok = mediaState.auth && mediaState.auth.token;
-    const deptId = (mediaState.auth && mediaState.auth.deptId) || '';
-    const tenantId = (mediaState.auth && mediaState.auth.tenantId) || '';
-    const serviceHost = (mediaState.auth && mediaState.auth.serviceHost) || '';
-    if (!tok) { if (preOpenedTab && !preOpenedTab.closed) preOpenedTab.close(); return; }
-    try {
-      const detectPortalId = () => {
-        try {
-          for (const st of [sessionStorage, localStorage]) {
-            for (let i = 0; i < st.length; i++) {
-              const k = st.key(i) || '';
-              const v = st.getItem(k) || '';
-              const m = v.match(/"portalId"\s*:\s*"?(\d{4,})"?/i) || k.match(/portalId=(\d{4,})/i);
-              if (m && m[1]) return m[1];
-            }
-          }
-        } catch (_) {}
-        return '0';
-      };
-      const uObj = new URL(url, window.location.origin);
-      if (deptId) uObj.searchParams.set('departmentId', deptId);
-      if (effArtId) uObj.searchParams.set('articleId', effArtId);
-      if (!uObj.searchParams.get('portalId')) uObj.searchParams.set('portalId', detectPortalId());
-      const fetchUrl = uObj.toString();
-      let r = await fetch(fetchUrl, { headers: { Authorization: `Bearer ${tok}`, Accept: '*/*' } });
-      if (r.status === 401) {
-        // Only treat 401 as expired token if token actually fails a real /v1/assets check too
-        let tokenStillValid = false;
-        try {
-          if (deptId && serviceHost) {
-            const chk = await fetch(`${serviceHost}/media-server/v1/assets?departmentId=${encodeURIComponent(deptId)}&type=folder`, { headers: { Authorization: `Bearer ${tok}`, Accept: 'application/json' } });
-            if (chk.ok) tokenStillValid = true;
-          }
-        } catch (_) {}
-        if (!tokenStillValid) {
-          mediaState.auth = null;
-          try { sessionStorage.removeItem(MEDIA_AUTH_STORAGE_KEY); } catch (_) {}
-          updateMediaConnUI();
-          pendingAutoPreviewUrl = url;
-          pendingAutoPreviewArtId = effArtId;
-          const msUrl = getMediaServerLandingUrl('#epilot-autoconnect');
-          if (msUrl) showInTab(msUrl);
+    // First check if we already have a public URL for this assetId in mediaState.map
+    const idM = url.match(/\/media-server\/v1\/asset\/([^/?#]+)/i);
+    if (idM && idM[1] && mediaState.map && mediaState.map.files) {
+      for (const f of Object.values(mediaState.map.files)) {
+        if (f && f.url && f.url.includes('/media-server/public/') && f.url.includes(idM[1])) {
+          showInTab(f.url);
           return;
         }
       }
-      // Fallback: try Media Server library download & metadata endpoints if /v1/asset/<id> still rejected
-      if (!r.ok && deptId) {
-        const idM = url.match(/\/media-server\/v1\/asset\/([^/?#]+)/i);
-        if (idM && idM[1]) {
-          const aid = encodeURIComponent(idM[1]);
-          const did = encodeURIComponent(deptId);
-          const host = serviceHost || uObj.origin;
-          const altUrls = [
-            `${host}/media-server/v1/download/file/${aid}?departmentId=${did}`,
-            `${host}/media-server/v1/assets/download?departmentId=${did}&assetId=${aid}`,
-            `${host}/media-server/v1/asset/${aid}/content?departmentId=${did}`,
-          ];
-          for (const au of altUrls) {
-            try {
-              const ar = await fetch(au, { headers: { Authorization: `Bearer ${tok}`, Accept: '*/*' } });
-              if (ar.ok) { r = ar; break; }
-            } catch (_) {}
-          }
-          if (!r.ok) {
-            const metaResp = await fetch(`${host}/media-server/v1/assets?departmentId=${did}&assetId=${aid}`, {
-              headers: { Authorization: `Bearer ${tok}`, Accept: 'application/json' },
-            });
-            if (metaResp.ok) {
-              const md = await metaResp.json();
-              const item = Array.isArray(md) ? md[0] : (md && (md.asset || (md.assets && md.assets[0]) || (md.items && md.items[0]) || md.data || md));
-              const directUrl = item && (item.url || item.signedUrl || item.downloadUrl || item.presignedUrl || (item.location && tenantId ? `${host}/media-server/public/inline/${tenantId}/${item.location}` : ''));
-              if (directUrl) { showInTab(directUrl); return; }
-            }
+    }
+    if (hasValidMediaAuth() && idM && idM[1]) {
+      const tok = mediaState.auth.token;
+      const deptId = mediaState.auth.deptId || '';
+      const tenantId = mediaState.auth.tenantId || '';
+      const serviceHost = mediaState.auth.serviceHost || (new URL(url, window.location.origin)).origin;
+      try {
+        if (deptId) {
+          const metaResp = await fetch(`${serviceHost}/media-server/v1/assets?departmentId=${encodeURIComponent(deptId)}&assetId=${encodeURIComponent(idM[1])}`, {
+            headers: { Authorization: `Bearer ${tok}`, Accept: 'application/json' },
+          });
+          if (metaResp.ok) {
+            const md = await metaResp.json();
+            const item = Array.isArray(md) ? md[0] : (md && (md.asset || (md.assets && md.assets[0]) || (md.items && md.items[0]) || md.data || md));
+            const directUrl = item && (item.url || item.signedUrl || item.downloadUrl || item.presignedUrl || (item.location && tenantId ? `${serviceHost}/media-server/public/inline/${tenantId}/${item.location}` : ''));
+            if (directUrl) { showInTab(directUrl); return; }
           }
         }
-      }
-      if (!r.ok) {
-        let errDetail = '';
-        try { errDetail = (await r.text()).slice(0, 180); } catch (_) {}
-        throw new Error(`HTTP ${r.status}${errDetail ? ' — ' + errDetail : ''}`);
-      }
-      const ct = (r.headers.get('content-type') || '').toLowerCase();
-      if (ct.includes('application/json')) {
-        const d = await r.json();
-        const u = (d && (d.url || d.signedUrl || d.downloadUrl || d.presignedUrl || (d.data && (d.data.url || d.data.signedUrl)) || (d.location && tenantId ? `${serviceHost || (new URL(url)).origin}/media-server/public/inline/${tenantId}/${d.location}` : ''))) || '';
-        if (u) { showInTab(u); return; }
-        throw new Error('No file URL in response');
-      }
-      const b = await r.blob();
-      const mMatch = url.match(/[?&]mimeType=([^&]+)/i);
-      const mime = mMatch ? decodeURIComponent(mMatch[1]) : (ct || 'application/pdf');
-      const typed = b.type ? b : new Blob([b], { type: mime });
-      const blobUrl = URL.createObjectURL(typed);
-      showInTab(blobUrl);
-      setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (_) {} }, 120000);
-    } catch (err) {
-      showTabError(`Could not open Media Server file (${err && err.message ? err.message : err})`);
+      } catch (_) {}
     }
+    showTabError('This legacy /media-server/v1/asset/ link requires eGain Portal runtime authentication and cannot be opened directly outside eGain Portal. Public /media-server/public/ links open directly in a new tab.');
   }
   window.__epilotOpenProtectedMedia = openProtectedMediaUrl;
 
@@ -7164,7 +7116,18 @@ ${detailsHtml}
       }
       if (!state.running) state.stopRequested = false;
       const apiOk = await probeEgainApi(rootFolderId, selFolder);
-      if (!apiOk) throw new Error(`eGain API unavailable (${lastApiProbeErr || 'no auth header'}). Click the folder in eGain once and try again.`);
+      if (!apiOk) {
+        // Fallback: run ePilot's built-in DOM scan on this folder and auto-open the 3-pane HTML Report in this tab when finished!
+        if (state.running) {
+          throw new Error('Another ePilot task is currently running. Wait for it to finish, then try Preview Folder again.');
+        }
+        setTabLoader(`Scanning "${rootName}" via eGain UI... Keep the eGain tab open — this preview will load automatically when done!`);
+        autoOpenReportAfterScan = true;
+        window.__epilotPendingPreviewTab = tab;
+        switchTab('overview');
+        runScan(false);
+        return;
+      }
       setTabLoader('Building folder tree...');
       const folders = await apiBuildFolderTree(rootFolderId, rootName, rootPath, rootLevel);
       const articles = [];
