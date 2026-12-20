@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '7.8.5';
+  const VERSION = '7.8.6';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3502,21 +3502,23 @@ renderList();
       </div>
 
       <div id="egs-pane-tree" style="display:none;flex-direction:column;gap:6px;">
-        <div id="egs-tree-summary" style="font-size:11px;color:#475569;display:flex;justify-content:space-between;align-items:center;padding:0 2px;">
-          <span style="font-weight:700;color:#334155;">Live Progress</span>
-          <span id="egs-tree-count" style="color:#0f172a;font-weight:700;font-variant-numeric:tabular-nums;">0/0</span>
-        </div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:5px;">
           <div style="display:flex;gap:4px;align-items:center;">
             <button id="egs-tr-f-all" class="egs-tr-pill is-on">All</button>
             <button id="egs-tr-f-err" class="egs-tr-pill">Errors</button>
           </div>
-          <button id="egs-tr-toggle-all" class="egs-tr-pill" title="Collapse or expand all folders">Collapse All</button>
+          <div style="display:flex;gap:6px;align-items:center;min-width:0;">
+            <span id="egs-tree-count" style="font-size:10.5px;color:#334155;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;">0/0</span>
+            <button id="egs-tr-toggle-all" class="egs-tr-pill" title="Collapse or expand all folders">Collapse</button>
+          </div>
         </div>
-        <div id="egs-tree-list" style="max-height:315px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:10px;padding:6px;background:#ffffff;font-size:11.5px;display:flex;flex-direction:column;gap:0;box-shadow:0 1px 2px rgba(15,23,42,0.04) inset;">
-          <div style="color:#64748b;padding:18px 12px;text-align:center;">Start an import, scan, action, or update to watch live folder &amp; article progress.</div>
+        <div style="position:relative;">
+          <div id="egs-tree-list" style="max-height:345px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:10px;padding:6px;background:#ffffff;font-size:11.5px;display:flex;flex-direction:column;gap:0;box-shadow:0 1px 2px rgba(15,23,42,0.04) inset;">
+            <div style="color:#64748b;padding:18px 12px;text-align:center;">Start an import, scan, action, or update to watch live folder &amp; article progress.</div>
+          </div>
+          <button id="egs-tr-jump" style="display:none;position:absolute;right:12px;bottom:10px;background:#2563eb;color:#ffffff;border:none;border-radius:999px;padding:4px 10px;font-size:10.5px;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(37,99,235,0.35);">↓ Active</button>
         </div>
-        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;font-size:10px;color:#64748b;padding:2px 4px;">
+        <div id="egs-tree-legend" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;font-size:10px;color:#64748b;padding:2px 4px;font-variant-numeric:tabular-nums;">
           <span style="display:inline-flex;align-items:center;gap:3px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#dcfce7"/><path d="M8 12.5l2.5 2.5L16 9.5" stroke="#059669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Done</span>
           <span style="display:inline-flex;align-items:center;gap:3px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></svg>Active</span>
           <span style="display:inline-flex;align-items:center;gap:3px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#f1f5f9"/><path d="M9 8.5l4.5 3.5L9 15.5V8.5zM15.5 8.5v7" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Skipped</span>
@@ -3814,6 +3816,8 @@ renderList();
     revExportZip: panel.querySelector('#egs-rev-export-zip'),
     treeList: panel.querySelector('#egs-tree-list'),
     treeCount: panel.querySelector('#egs-tree-count'),
+    treeLegend: panel.querySelector('#egs-tree-legend'),
+    treeJump: panel.querySelector('#egs-tr-jump'),
     treeFilterAll: panel.querySelector('#egs-tr-f-all'),
     treeFilterErr: panel.querySelector('#egs-tr-f-err'),
     treeToggleAll: panel.querySelector('#egs-tr-toggle-all'),
@@ -5678,14 +5682,26 @@ renderList();
   let treeUserScrolled = false;
   let treeProgrammaticScroll = false;
   let treeHovered = false;
+  const syncTreeJumpBtn = () => {
+    if (!ui.treeJump) return;
+    ui.treeJump.style.display = (state.running && treeUserScrolled) ? 'inline-flex' : 'none';
+  };
   ui.treeList.addEventListener('mouseenter', () => { treeHovered = true; });
   ui.treeList.addEventListener('mouseleave', () => { treeHovered = false; });
-  ui.treeList.addEventListener('wheel', () => { treeUserScrolled = true; }, { passive: true });
-  ui.treeList.addEventListener('touchstart', () => { treeUserScrolled = true; }, { passive: true });
-  ui.treeList.addEventListener('pointerdown', () => { treeUserScrolled = true; }, { passive: true });
+  ui.treeList.addEventListener('wheel', () => { treeUserScrolled = true; syncTreeJumpBtn(); }, { passive: true });
+  ui.treeList.addEventListener('touchstart', () => { treeUserScrolled = true; syncTreeJumpBtn(); }, { passive: true });
+  ui.treeList.addEventListener('pointerdown', () => { treeUserScrolled = true; syncTreeJumpBtn(); }, { passive: true });
   ui.treeList.addEventListener('scroll', () => {
-    if (!treeProgrammaticScroll) treeUserScrolled = true;
+    if (!treeProgrammaticScroll) { treeUserScrolled = true; syncTreeJumpBtn(); }
   }, { passive: true });
+  if (ui.treeJump) {
+    ui.treeJump.addEventListener('click', () => {
+      treeUserScrolled = false;
+      syncTreeJumpBtn();
+      const target = ui.treeList.querySelector('#egs-tr-art-active') || ui.treeList.querySelector('.egs-tr-head.is-active');
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }
 
   let treeFilterMode = 'all';
   let treeAllCollapsed = false;
@@ -5723,7 +5739,7 @@ renderList();
       for (const f of state.folders) {
         if (f.treeArticles && f.treeArticles.length) f._expanded = !treeAllCollapsed;
       }
-      ui.treeToggleAll.textContent = treeAllCollapsed ? 'Expand All' : 'Collapse All';
+      ui.treeToggleAll.textContent = treeAllCollapsed ? 'Expand' : 'Collapse';
       renderLiveTree(false);
     });
   }
@@ -5734,21 +5750,37 @@ renderList();
     let doneArtCount = 0;
     let totalArtCount = 0;
     let errCount = 0;
+    let stDone = 0, stSkip = 0, stActive = 0, stPend = 0, stErr = 0;
     for (const f of state.folders) {
       if (f.status === 'error') errCount++;
       if (f.treeArticles && f.treeArticles.length) {
         totalArtCount += f.treeArticles.length;
-        doneArtCount += f.treeArticles.filter((a) => a.status === 'done' || a.status === 'skipped' || a.status === 'error').length;
-        errCount += f.treeArticles.filter((a) => a.status === 'error').length;
+        for (const a of f.treeArticles) {
+          if (a.status === 'done') { stDone++; doneArtCount++; }
+          else if (a.status === 'skipped') { stSkip++; doneArtCount++; }
+          else if (a.status === 'error') { stErr++; errCount++; doneArtCount++; }
+          else if (a.status === 'active') stActive++;
+          else stPend++;
+        }
       } else {
         doneArtCount += f.articleCount || 0;
         totalArtCount += f.articleTotal || f.articleCount || 0;
       }
     }
     const artDisplay = totalArtCount > doneArtCount ? `${doneArtCount}/${totalArtCount}` : String(Math.max(doneArtCount, state.stats.articlesDone || 0));
-    ui.treeCount.textContent = `${state.stats.foldersDone}/${state.stats.foldersTotal} folders · ${artDisplay} articles`;
+    ui.treeCount.textContent = `${state.stats.foldersDone}/${state.stats.foldersTotal} · ${artDisplay} art`;
     ui.tabTree.textContent = state.stats.foldersTotal > 0 ? `Tree ${state.stats.foldersDone}/${state.stats.foldersTotal}` : 'Tree';
     if (ui.treeFilterErr) ui.treeFilterErr.textContent = errCount > 0 ? `Errors (${errCount})` : 'Errors';
+    syncTreeJumpBtn();
+    if (ui.treeLegend && totalArtCount > 0) {
+      const parts = [];
+      if (stDone > 0) parts.push(`<span style="display:inline-flex;align-items:center;gap:3px;color:#047857;font-weight:600;">${TR_SVG.done}${stDone} Done</span>`);
+      if (stActive > 0) parts.push(`<span style="display:inline-flex;align-items:center;gap:3px;color:#1d4ed8;font-weight:600;">${TR_SVG.spin}${stActive} Active</span>`);
+      if (stSkip > 0) parts.push(`<span style="display:inline-flex;align-items:center;gap:3px;color:#475569;font-weight:600;">${TR_SVG.skip}${stSkip} Skipped</span>`);
+      if (stErr > 0) parts.push(`<span style="display:inline-flex;align-items:center;gap:3px;color:#be123c;font-weight:600;">${TR_SVG.err}${stErr} Error</span>`);
+      if (stPend > 0) parts.push(`<span style="display:inline-flex;align-items:center;gap:3px;color:#64748b;">${TR_SVG.pend}${stPend} Pending</span>`);
+      if (parts.length) ui.treeLegend.innerHTML = parts.join('');
+    }
     if (!state.folders.length) {
       ui.treeList.innerHTML = '<div style="color:#64748b;padding:18px 12px;text-align:center;">Start an import, scan, action, or update to watch live folder &amp; article progress.</div>';
       return;
