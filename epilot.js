@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.6.0';
+  const VERSION = '8.6.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6854,11 +6854,22 @@ window.addEventListener('message', (e) => {
       if (expectedNumericId && liveId && liveId !== expectedNumericId) {
         return { ok: false, reason: 'A different article is currently open in eGain. Switch back to this article first.' };
       }
-      const f = document.querySelector('iframe.cke_wysiwyg_frame');
-      const isWysiwygEditable = Boolean(f && f.contentDocument && f.contentDocument.body && f.contentDocument.body.getAttribute('contenteditable') === 'true');
-      const isSourceMode = Boolean(document.querySelector('textarea.cke_source'));
-      if (!isWysiwygEditable && !isSourceMode) {
-        return { ok: false, reason: 'Click Edit in eGain first, then click Apply to eGain.' };
+      const isEditableNow = () => {
+        const f = document.querySelector('iframe.cke_wysiwyg_frame');
+        if (f && f.contentDocument && f.contentDocument.body && f.contentDocument.body.getAttribute('contenteditable') === 'true') return true;
+        return Boolean(document.querySelector('textarea.cke_source'));
+      };
+      if (!isEditableNow()) {
+        const editBtn = findVisibleButton('Edit');
+        if (!editBtn) {
+          return { ok: false, reason: 'Article is not editable (no Edit button found — it may be locked by another user).' };
+        }
+        editBtn.click();
+        const unlocked = await waitFor(isEditableNow, 12000, 100);
+        if (!unlocked) {
+          return { ok: false, reason: 'Clicked Edit in eGain, but editor did not unlock in time. Try clicking Apply to eGain again.' };
+        }
+        await sleep(300);
       }
       await setEditorBodyHtml(String(newHtml || ''));
       showPanelToast('Applied edited HTML from Preview — click Save in eGain', 'ok');
