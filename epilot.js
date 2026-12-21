@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.5.12';
+  const VERSION = '8.5.13';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3689,7 +3689,7 @@ window.addEventListener('message', (e) => {
       #${PANEL_ID} .egs-ver-btn.is-pulling{background:rgba(245,158,11,0.36);border-color:rgba(253,230,138,0.85);color:#fffbeb;}
     </style>
     <div id="egs-resize-w" class="egs-resize-w" title="Drag to resize panel width"></div>
-    <div id="egs-header" style="background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 100%);color:#ffffff;padding:10px 12px 10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none;flex-shrink:0;">
+    <div id="egs-header" title="Drag to move · Double-click to minimize/restore" style="background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 100%);color:#ffffff;padding:10px 12px 10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none;flex-shrink:0;">
       <div style="font-weight:700;font-size:14px;display:flex;align-items:center;gap:7px;letter-spacing:-0.015em;min-width:0;">
         ${SVG.compass}
         <span>ePilot</span>
@@ -3699,7 +3699,6 @@ window.addEventListener('message', (e) => {
       </div>
       <div style="display:flex;gap:4px;align-items:center;">
         <button id="egs-preview" class="egs-icon-btn" title="Preview open eGain article in a new tab">${SVG.eye}</button>
-        <button id="egs-min" class="egs-icon-btn" title="Minimize">${SVG.min}</button>
         <button id="egs-close" class="egs-icon-btn" title="Close">${SVG.close}</button>
       </div>
     </div>
@@ -4082,7 +4081,6 @@ window.addEventListener('message', (e) => {
     btnStop: panel.querySelector('#egs-stop'),
     btnPreview: panel.querySelector('#egs-preview'),
     btnRefresh: panel.querySelector('#egs-refresh'),
-    btnMin: panel.querySelector('#egs-min'),
     btnClose: panel.querySelector('#egs-close'),
     bar: panel.querySelector('#egs-bar'),
     sFolders: panel.querySelector('#egs-s-folders'),
@@ -6734,7 +6732,9 @@ window.addEventListener('message', (e) => {
   ui.header.addEventListener('dblclick', (e) => {
     if (e.target.closest('button')) return;
     dragOffset = null;
-    ui.btnMin.click();
+    const collapsed = ui.body.style.display === 'none';
+    ui.body.style.display = collapsed ? 'flex' : 'none';
+    updateHeaderProgress();
   });
   const onWinMouseMoveDrag = (e) => {
     if (!dragOffset) return;
@@ -7266,12 +7266,6 @@ ${baseTag}
       showPanelToast('Could not reach GitHub Pages (network/firewall blocked)', 'error');
     };
     document.head.appendChild(sc);
-  });
-  ui.btnMin.addEventListener('click', () => {
-    const collapsed = ui.body.style.display === 'none';
-    ui.body.style.display = collapsed ? 'flex' : 'none';
-    ui.btnMin.innerHTML = collapsed ? SVG.min : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
-    updateHeaderProgress();
   });
   const onDocMouseDownTabMenu = (e) => {
     if (tabMenuOpen && ui.tabWrap && !ui.tabWrap.contains(e.target)) setTabMenuOpen(false);
