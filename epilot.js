@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.5.11';
+  const VERSION = '8.5.12';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3786,9 +3786,14 @@ window.addEventListener('message', (e) => {
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
             <button id="egs-exp-xlsx" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">${SVG.download}<span>Scan (.xlsx)</span></button>
             <button id="egs-rev-export-zip" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">${SVG.download}<span>Review (.zip)</span></button>
-            <button id="egs-exp-json" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">Full JSON</button>
-            <button id="egs-exp-md" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">Copy Markdown</button>
           </div>
+          <details style="font-size:11px;color:#64748b;margin-top:1px;">
+            <summary style="cursor:pointer;user-select:none;font-weight:600;color:#64748b;padding:2px 2px;">More</summary>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:5px;">
+              <button id="egs-exp-json" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">Full JSON</button>
+              <button id="egs-exp-md" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">Copy Markdown</button>
+            </div>
+          </details>
         </div>
       </div>
 
