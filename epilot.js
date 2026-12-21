@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.6.1';
+  const VERSION = '8.6.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6848,7 +6848,7 @@ window.addEventListener('message', (e) => {
   }
   window.__epilotOpenProtectedMedia = openProtectedMediaUrl;
 
-  window.__epilotApplyPreviewHtml = async (expectedNumericId, newHtml) => {
+  window.__epilotApplyPreviewHtml = async (expectedNumericId, newHtml, afterAction = 'checkin') => {
     try {
       const liveId = parseArticleIdFromUrl() || '';
       if (expectedNumericId && liveId && liveId !== expectedNumericId) {
@@ -6867,13 +6867,38 @@ window.addEventListener('message', (e) => {
         editBtn.click();
         const unlocked = await waitFor(isEditableNow, 12000, 100);
         if (!unlocked) {
-          return { ok: false, reason: 'Clicked Edit in eGain, but editor did not unlock in time. Try clicking Apply to eGain again.' };
+          return { ok: false, reason: 'Clicked Edit in eGain, but editor did not unlock in time. Try clicking Apply again.' };
         }
         await sleep(300);
       }
       await setEditorBodyHtml(String(newHtml || ''));
+      if (afterAction === 'save') {
+        await performSave();
+        showPanelToast('Applied & Saved in eGain', 'ok');
+        return { ok: true, msg: '\u2713 Applied & Saved in eGain!' };
+      }
+      if (afterAction === 'checkin') {
+        await performSave();
+        const ci = await performCheckIn();
+        if (ci === 'done') {
+          showPanelToast('Applied, Saved & Checked-In in eGain', 'ok');
+          return { ok: true, msg: '\u2713 Applied, Saved & Checked-In in eGain!' };
+        }
+        showPanelToast('Applied & Saved (Check-In button not available)', 'warn');
+        return { ok: true, msg: '\u2713 Applied & Saved in eGain (Check-In not available).' };
+      }
+      if (afterAction === 'publish') {
+        await performSave();
+        const pub = await performPublish();
+        if (pub === 'done') {
+          showPanelToast('Applied, Saved & Published in eGain', 'ok');
+          return { ok: true, msg: '\u2713 Applied, Saved & Published in eGain!' };
+        }
+        showPanelToast('Applied & Saved (Publish button not available)', 'warn');
+        return { ok: true, msg: '\u2713 Applied & Saved in eGain (Publish not available).' };
+      }
       showPanelToast('Applied edited HTML from Preview — click Save in eGain', 'ok');
-      return { ok: true };
+      return { ok: true, msg: '\u2713 Applied to eGain editor! Switch to eGain to review & Save.' };
     } catch (err) {
       return { ok: false, reason: (err && err.message) ? err.message : 'Failed to apply HTML to eGain.' };
     }
@@ -6970,8 +6995,10 @@ ${baseTag}
   .pv-pdf:hover{background:#991b1b;border-color:#991b1b;}
   .pv-open{background:#2563eb;color:#ffffff;border:1px solid #2563eb;border-radius:6px;padding:3.5px 10px;font-size:11px;font-weight:600;cursor:pointer;flex-shrink:0;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;gap:4px;}
   .pv-open:hover{background:#1d4ed8;border-color:#1d4ed8;}
-  .pv-apply{background:#059669;color:#ffffff;border:1px solid #059669;border-radius:6px;padding:3.5px 10px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;white-space:nowrap;display:none;}
-  .pv-apply:hover{background:#047857;border-color:#047857;}
+  .pv-apply-group{display:none;align-items:center;border-radius:6px;overflow:hidden;border:1px solid #059669;}
+  .pv-apply-sel{background:#ecfdf5;color:#065f46;border:none;border-right:1px solid #a7f3d0;padding:3.5px 6px;font-size:11px;font-weight:600;cursor:pointer;outline:none;}
+  .pv-apply{background:#059669;color:#ffffff;border:none;padding:3.5px 10px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;white-space:nowrap;}
+  .pv-apply:hover{background:#047857;}
   .pv-apply:disabled{opacity:0.6;cursor:wait;}
   .pv-reset{display:none;}
   .pv-msg{display:none;padding:6px 20px;font-size:11.5px;font-weight:600;border-bottom:1px solid #cbd5e1;}
@@ -7063,7 +7090,15 @@ ${baseTag}
     </div>
     <div class="pv-acts">
       <button type="button" class="pv-btn pv-reset" id="pv-btn-reset" title="Revert unsaved HTML edits">Reset</button>
-      <button type="button" class="pv-apply" id="pv-btn-apply" title="Push edited HTML into the open eGain article editor">Apply to eGain</button>
+      <span class="pv-apply-group" id="pv-apply-group">
+        <select class="pv-apply-sel" id="pv-apply-mode" title="Action after applying HTML to eGain">
+          <option value="checkin">Check-In</option>
+          <option value="publish">Publish</option>
+          <option value="save">Save Only</option>
+          <option value="edit">Draft Only</option>
+        </select>
+        <button type="button" class="pv-apply" id="pv-btn-apply" title="Push edited HTML to eGain">Apply to eGain</button>
+      </span>
       <button type="button" class="pv-btn" id="pv-btn-props">Properties</button>
       <button type="button" class="pv-btn" id="pv-btn-copy-html">Copy HTML</button>
       <button type="button" class="pv-pdf" id="pv-btn-pdf">Download PDF</button>
@@ -7147,7 +7182,13 @@ ${baseTag}
     if(pvCodeMeta)pvCodeMeta.textContent=lines+' lines · HTML · UTF-8';
   };
   var resetBtn=document.getElementById('pv-btn-reset');
+  var applyGroup=document.getElementById('pv-apply-group');
+  var applyModeEl=document.getElementById('pv-apply-mode');
   var applyBtn=document.getElementById('pv-btn-apply');
+  if(applyModeEl){
+    try{var sm=localStorage.getItem('epilot_pv_apply_mode');if(sm&&['checkin','publish','save','edit'].indexOf(sm)>=0)applyModeEl.value=sm;}catch(_){}
+    applyModeEl.addEventListener('change',function(){try{localStorage.setItem('epilot_pv_apply_mode',applyModeEl.value);}catch(_){}});
+  }
   var editMsgEl=document.getElementById('pv-edit-msg');
   var editMsgTimer=null;
   var showEditMsg=function(msg,kind){
@@ -7195,7 +7236,7 @@ ${baseTag}
   var isDirty=false;
   var syncDirtyUI=function(){
     if(resetBtn)resetBtn.style.display=isDirty?'inline-block':'none';
-    if(applyBtn)applyBtn.style.display=isDirty?'inline-block':'none';
+    if(applyGroup)applyGroup.style.display=isDirty?'inline-flex':'none';
   };
   if(pvHtmlEl){
     pvHtmlEl.value=origFormatted;
@@ -7343,14 +7384,15 @@ ${baseTag}
     var origLbl=applyBtn.textContent;
     applyBtn.textContent='Applying\u2026';
     try{
-      var res=await window.opener.__epilotApplyPreviewHtml(previewNumericId,currentHtml);
+      var mode=applyModeEl?applyModeEl.value:'checkin';
+      var res=await window.opener.__epilotApplyPreviewHtml(previewNumericId,currentHtml,mode);
       if(res&&res.ok){
         origHtml=currentHtml;
         origFormatted=pvHtmlEl?pvHtmlEl.value:formatHtml(currentHtml);
         isDirty=false;
         rerenderFromCurrentHtml();
         syncDirtyUI();
-        showEditMsg('\u2713 Applied to eGain editor! Switch to eGain and click Save when ready.','ok');
+        showEditMsg(res.msg||'\u2713 Applied to eGain!','ok');
       }else{
         showEditMsg((res&&res.reason)||'Could not apply HTML to eGain.','warn');
       }
