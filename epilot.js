@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.5.13';
+  const VERSION = '8.5.14';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3781,7 +3781,7 @@ window.addEventListener('message', (e) => {
 
         <div id="egs-exports" style="display:none;flex-direction:column;gap:5px;border-top:1px solid #e2e8f0;padding-top:7px;">
           <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.04em;font-weight:700;color:#475569;">Export Results</div>
-          <button id="egs-exp-html" class="egs-btn egs-btn-emerald" style="width:100%;padding:7px 10px;font-size:12px;">${SVG.eye}<span>HTML Report</span></button>
+          <button id="egs-exp-html" class="egs-btn egs-btn-emerald" style="width:100%;padding:7px 10px;font-size:12px;">${SVG.eye}<span>Folder Preview</span></button>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
             <button id="egs-exp-xlsx" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">${SVG.download}<span>Scan (.xlsx)</span></button>
             <button id="egs-rev-export-zip" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">${SVG.download}<span>Review (.zip)</span></button>
