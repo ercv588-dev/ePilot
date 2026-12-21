@@ -328,3 +328,120 @@ fs.writeFileSync(path.join(dir, 'index.html'), installerHtml, 'utf8');
 console.log('Built install-epilot.html, index.html, epilot-bookmarklet.txt, and version.json');
 console.log('Auto-Update Bookmarklet length:', autoLoaderUri.length, 'chars (Chrome Sync safe!)');
 console.log('Offline Bookmarklet length:', offlineBookmarkletUri.length, 'chars');
+
+// ---- Build eView (Standalone AssistiveTouch Article Preview Bookmarklet) ----
+const eviewSrcPath = path.join(dir, 'eview.js');
+if (fs.existsSync(eviewSrcPath)) {
+  const eviewRaw = fs.readFileSync(eviewSrcPath, 'utf8');
+  const evMatch = eviewRaw.match(/const\s+VERSION\s*=\s*['"]([^'"]+)['"]/);
+  const EV_VERSION = evMatch ? evMatch[1] : '1.0.0';
+  const eviewCompact = compactJs(eviewRaw);
+  const EV_LIVE_URL = `${LIVE_HOST}/eview.js`;
+  const evAutoCode = `(()=>{const s=document.createElement('script');s.src='${EV_LIVE_URL}?t='+Date.now();s.onerror=()=>alert('eView could not reach GitHub Pages. Use the Offline Bookmarklet in install-eview.html.');document.head.appendChild(s);})();`;
+  const evAutoUri = 'javascript:' + encodeURIComponent(evAutoCode);
+  const evOfflineUri = 'javascript:' + encodeURIComponent(eviewCompact);
+
+  fs.writeFileSync(path.join(dir, 'eview-bookmarklet.txt'), evAutoUri, 'utf8');
+  fs.writeFileSync(
+    path.join(dir, 'eview-version.json'),
+    JSON.stringify({ version: EV_VERSION, updatedAt: new Date().toISOString() }, null, 2) + '\n',
+    'utf8'
+  );
+
+  const eviewInstallerHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%231e3a8a'/%3E%3Cstop offset='100%25' stop-color='%232563eb'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='16' cy='16' r='15' fill='url(%23g)'/%3E%3Cpath d='M6.5 16s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z' fill='none' stroke='%23fff' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='16' r='2.8' fill='none' stroke='%23fff' stroke-width='2.1'/%3E%3C/svg%3E" />
+<title>Install eView v${EV_VERSION} — Instant Article Preview for eGain</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;}
+  body{margin:0;min-height:100vh;background:linear-gradient(180deg,#f8fafc 0%,#eef2f6 100%);color:#0f172a;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Arial,sans-serif;padding:36px 18px;line-height:1.55;}
+  .wrap{max-width:720px;margin:0 auto;}
+  .hero{background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;padding:28px 30px;box-shadow:0 12px 32px rgba(15,23,42,0.07);margin-bottom:18px;}
+  .brand-row{display:flex;align-items:center;gap:12px;margin-bottom:10px;}
+  .orb-demo{width:42px;height:42px;border-radius:999px;background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 100%);display:flex;align-items:center;justify-content:center;color:#ffffff;box-shadow:0 8px 20px rgba(37,99,235,0.3);flex-shrink:0;}
+  h1{margin:0;font-size:22px;letter-spacing:-0.02em;color:#0f172a;}
+  .ver{font-size:11.5px;font-weight:700;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:2px 9px;border-radius:999px;margin-left:8px;vertical-align:2px;}
+  .lead{margin:6px 0 20px;color:#475569;font-size:14px;}
+  .drag-box{background:#f8fafc;border:1.5px dashed #93c5fd;border-radius:12px;padding:22px 18px;text-align:center;}
+  .drag-hint{font-size:12.5px;color:#475569;margin-bottom:14px;}
+  .bm-btn{display:inline-flex;align-items:center;gap:8px;background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 100%);color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:12px 26px;border-radius:999px;box-shadow:0 10px 24px rgba(37,99,235,0.32);cursor:grab;transition:transform 0.14s ease,box-shadow 0.14s ease;}
+  .bm-btn:hover{transform:translateY(-1px);box-shadow:0 14px 28px rgba(37,99,235,0.4);}
+  .bm-btn:active{cursor:grabbing;transform:translateY(0);}
+  .sub-note{margin-top:12px;font-size:12px;color:#64748b;}
+  .card{background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;padding:20px 24px;box-shadow:0 4px 16px rgba(15,23,42,0.04);margin-bottom:16px;}
+  .card h2{margin:0 0 10px;font-size:15px;color:#0f172a;}
+  ol,ul{margin:0;padding-left:20px;color:#334155;font-size:13.5px;}
+  li{margin:7px 0;}
+  code{background:#f1f5f9;color:#1e293b;padding:1.5px 6px;border-radius:5px;font-size:12px;}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;}
+  .copy-btn{background:#2563eb;color:#ffffff;border:none;border-radius:8px;padding:7px 13px;font-size:12px;font-weight:600;cursor:pointer;}
+  .copy-btn.secondary{background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;}
+  .copy-btn:hover{filter:brightness(0.96);}
+  .toast{font-size:12px;font-weight:600;color:#047857;}
+  details{margin-top:10px;font-size:12.5px;color:#475569;}
+  summary{cursor:pointer;font-weight:600;color:#334155;}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <div class="brand-row">
+        <div class="orb-demo">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+        </div>
+        <div>
+          <h1>eView <span class="ver">v${EV_VERSION}</span></h1>
+        </div>
+      </div>
+      <p class="lead">A lightweight floating preview orb for eGain Knowledge. Open any article in a clean, formatted preview tab with 1 click — read-only, zero installs, and auto-updating.</p>
+      <div class="drag-box">
+        <div class="drag-hint">Drag this button up to your browser's <b>Bookmarks Bar</b> (press <code>Ctrl + Shift + B</code> if hidden):</div>
+        <a class="bm-btn" href="${escapeHtmlAttr(evAutoUri)}" onclick="event.preventDefault();alert('Drag this button onto your Bookmarks Bar instead of clicking it here.');">&#128065;&#65039; eView</a>
+        <div class="sub-note">Auto-updates automatically · Read-only · Works on Chrome &amp; Edge</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>How to Use</h2>
+      <ol>
+        <li><b>Open eGain Knowledge</b> and click any article.</li>
+        <li>Click <b>eView</b> in your Bookmarks Bar to show the floating blue eye orb.</li>
+        <li><b>Click the orb</b> anytime to open the formatted Article Preview in a new tab (includes Rendered, Plain Text, Raw HTML, Properties, Copy HTML, Download PDF, and Open in eGain).</li>
+        <li><b>Drag the orb</b> anywhere on screen to reposition it. Hover over it and click <code>&times;</code> (or click the bookmarklet again) to hide it.</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <h2>Manual Setup &amp; Offline Fallback</h2>
+      <div class="btn-row">
+        <button class="copy-btn" id="ev-copy-auto">Copy Auto-Update Bookmarklet</button>
+        <button class="copy-btn secondary" id="ev-copy-off">Copy Offline Bookmarklet</button>
+        <span class="toast" id="ev-toast"></span>
+      </div>
+      <details>
+        <summary>Offline Drag Button (if GitHub Pages is ever blocked)</summary>
+        <div style="margin-top:10px;">
+          <a class="bm-btn" style="padding:8px 18px;font-size:13px;" href="${escapeHtmlAttr(evOfflineUri)}" onclick="event.preventDefault();alert('Drag this button onto your Bookmarks Bar.');">&#128065;&#65039; eView (Offline)</a>
+        </div>
+      </details>
+    </div>
+  </div>
+  <textarea id="ev-raw-auto" style="display:none;">${escapeHtmlAttr(evAutoUri)}</textarea>
+  <textarea id="ev-raw-off" style="display:none;">${escapeHtmlAttr(evOfflineUri)}</textarea>
+  <script>
+    function showEvToast(m){const t=document.getElementById('ev-toast');t.textContent=m;setTimeout(()=>{if(t.textContent===m)t.textContent='';},2400);}
+    async function copyEv(id,lbl){const v=document.getElementById(id).value;try{await navigator.clipboard.writeText(v);showEvToast('Copied '+lbl+'!');}catch(e){const ta=document.createElement('textarea');ta.value=v;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();showEvToast('Copied '+lbl+'!');}}
+    document.getElementById('ev-copy-auto').addEventListener('click',()=>copyEv('ev-raw-auto','Auto-Update Bookmarklet'));
+    document.getElementById('ev-copy-off').addEventListener('click',()=>copyEv('ev-raw-off','Offline Bookmarklet'));
+  </script>
+</body>
+</html>`;
+
+  fs.writeFileSync(path.join(dir, 'install-eview.html'), eviewInstallerHtml, 'utf8');
+  console.log('Built install-eview.html, eview-bookmarklet.txt, and eview-version.json');
+  console.log('eView Auto-Update Bookmarklet length:', evAutoUri.length, 'chars (Chrome Sync safe!)');
+  console.log('eView Offline Bookmarklet length:', evOfflineUri.length, 'chars');
+}
