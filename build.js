@@ -399,7 +399,7 @@ if (fs.existsSync(eviewSrcPath)) {
       <p class="lead">A lightweight floating preview orb for eGain Knowledge. Open any article in a clean, formatted preview tab with 1 click — read-only, zero installs, and auto-updating.</p>
       <div class="drag-box">
         <div class="drag-hint">Drag this button up to your browser's <b>Bookmarks Bar</b> (press <code>Ctrl + Shift + B</code> if hidden):</div>
-        <a class="bm-btn" href="${escapeHtmlAttr(evAutoUri)}" onclick="event.preventDefault();alert('Drag this button onto your Bookmarks Bar instead of clicking it here.');">&#128065;&#65039; eView</a>
+        <a class="bm-btn" href="${escapeHtmlAttr(evAutoUri)}" onclick="event.preventDefault();alert('Drag this button onto your Bookmarks Bar instead of clicking it here.');">eView</a>
         <div class="sub-note">Auto-updates automatically · Read-only · Works on Chrome &amp; Edge</div>
       </div>
     </div>
@@ -424,7 +424,7 @@ if (fs.existsSync(eviewSrcPath)) {
       <details>
         <summary>Offline Drag Button (if GitHub Pages is ever blocked)</summary>
         <div style="margin-top:10px;">
-          <a class="bm-btn" style="padding:8px 18px;font-size:13px;" href="${escapeHtmlAttr(evOfflineUri)}" onclick="event.preventDefault();alert('Drag this button onto your Bookmarks Bar.');">&#128065;&#65039; eView (Offline)</a>
+          <a class="bm-btn" style="padding:8px 18px;font-size:13px;" href="${escapeHtmlAttr(evOfflineUri)}" onclick="event.preventDefault();alert('Drag this button onto your Bookmarks Bar.');">eView (Offline)</a>
         </div>
       </details>
     </div>
