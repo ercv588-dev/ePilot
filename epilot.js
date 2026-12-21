@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.5.8';
+  const VERSION = '8.5.9';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6902,6 +6902,7 @@ window.addEventListener('message', (e) => {
       `<div><b>Media</b><span>${imgCount} imgs · ${linkCount} links · ${tblCount} tables</span></div>` +
       customAttrs.map((a) => `<div><b>${escapeHtml(a.k)}</b><span>${escapeHtml(a.v)}</span></div>`).join('') +
       `</div>`;
+    const articleUrl = window.location.href || '';
     const mediaTok = (hasValidMediaAuth() && mediaState.auth && mediaState.auth.token) ? mediaState.auth.token : '';
     const baseTag = `<base href="${escapeHtml(window.location.origin)}/" target="_blank" />`;
     const previewHtml = `<!DOCTYPE html>
@@ -6931,6 +6932,8 @@ ${baseTag}
   .pv-btn:hover{background:#f1f5f9;}
   .pv-pdf{background:#b91c1c;color:#ffffff;border:1px solid #b91c1c;border-radius:6px;padding:3.5px 10px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;white-space:nowrap;}
   .pv-pdf:hover{background:#991b1b;border-color:#991b1b;}
+  .pv-open{background:#2563eb;color:#ffffff;border:1px solid #2563eb;border-radius:6px;padding:3.5px 10px;font-size:11px;font-weight:600;cursor:pointer;flex-shrink:0;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;gap:4px;}
+  .pv-open:hover{background:#1d4ed8;border-color:#1d4ed8;}
   .pv-details{background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:10px 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 14px;font-size:11.5px;color:#0f172a;}
   .pv-details b{display:block;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.03em;color:#64748b;margin-bottom:2px;}
   .pv-wrap{padding:18px 22px 44px;}
@@ -7005,6 +7008,7 @@ ${baseTag}
       <button type="button" class="pv-btn" id="pv-btn-props">Properties</button>
       <button type="button" class="pv-btn" id="pv-btn-copy-html">Copy HTML</button>
       <button type="button" class="pv-pdf" id="pv-btn-pdf">Download PDF</button>
+      ${articleUrl ? `<a class="pv-open" href="${escapeHtml(articleUrl)}" target="_blank" rel="noopener">Open in eGain &#8599;</a>` : ''}
     </div>
   </div>
 </div>
