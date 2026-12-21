@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.5.6';
+  const VERSION = '8.5.7';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -164,11 +164,10 @@
         <div style="font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:7px;">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><path d="M21 3L3.5 10.6c-.7.3-.6 1.3.1 1.5l6.8 2.1 2.1 6.8c.2.7 1.2.8 1.5.1L21 3Z" fill="rgba(255,255,255,0.22)" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/><path d="M20.5 3.5L10.4 13.6" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/></svg>
           <span>ePilot</span>
-          <span style="font-size:10px;font-weight:700;background:rgba(255,255,255,0.18);color:#ffffff;border:1px solid rgba(255,255,255,0.32);padding:1.5px 7px;border-radius:999px;">v${VERSION}</span>
+          <button id="egs-ms-refresh" type="button" title="Click to check &amp; pull latest ePilot update" style="display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;background:rgba(255,255,255,0.16);color:#ffffff;border:1px solid rgba(255,255,255,0.34);padding:2px 7px 2px 8px;border-radius:999px;cursor:pointer;line-height:1.35;"><span>v${VERSION}</span><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.88;"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
           <span style="font-size:10px;font-weight:700;background:rgba(16,185,129,0.28);color:#ecfdf5;border:1px solid rgba(167,243,208,0.45);padding:1.5px 7px;border-radius:999px;">Media Server</span>
         </div>
         <div style="display:flex;gap:4px;align-items:center;">
-          <button id="egs-ms-refresh" title="Check for ePilot update" style="width:27px;height:27px;border-radius:8px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);color:#ffffff;cursor:pointer;font-size:14px;line-height:1;">↻</button>
           <button id="egs-ms-close" title="Close" style="width:27px;height:27px;border-radius:8px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);color:#ffffff;cursor:pointer;font-size:16px;line-height:1;">×</button>
         </div>
       </div>
@@ -234,7 +233,7 @@
     const msHdr = msPanel.querySelector('#egs-ms-hdr');
     let mDrag = false, mdx = 0, mdy = 0;
     msHdr.addEventListener('mousedown', (e) => {
-      if (e.target.tagName === 'BUTTON') return;
+      if (e.target.closest('button')) return;
       mDrag = true;
       const r = msPanel.getBoundingClientRect();
       mdx = e.clientX - r.left;
@@ -3682,19 +3681,26 @@ window.addEventListener('message', (e) => {
       #${PANEL_ID} .egs-tr-pill.is-on{background:#2563eb;border-color:#2563eb;color:#ffffff;}
       #${PANEL_ID} .egs-tr-pill:hover:not(.is-on){background:#f1f5f9;color:#0f172a;filter:none;}
       #${PANEL_ID} #egs-live-dot{display:none;width:8px;height:8px;border-radius:999px;background:#4ade80;box-shadow:0 0 8px #4ade80;animation:egs-pulse 1.3s ease-in-out infinite;}
+      #${PANEL_ID} .egs-ver-btn{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;background:rgba(255,255,255,0.16);color:#ffffff;border:1px solid rgba(255,255,255,0.34);padding:2px 8px 2px 9px;border-radius:999px;cursor:pointer;line-height:1.35;transition:background 0.15s ease,border-color 0.15s ease,transform 0.12s ease,box-shadow 0.15s ease;font-variant-numeric:tabular-nums;white-space:nowrap;}
+      #${PANEL_ID} .egs-ver-btn:hover:not(:disabled){background:rgba(255,255,255,0.28);border-color:rgba(255,255,255,0.62);box-shadow:0 2px 8px rgba(15,23,42,0.18);transform:translateY(-0.5px);filter:none;}
+      #${PANEL_ID} .egs-ver-btn:active:not(:disabled){transform:translateY(0.5px);}
+      #${PANEL_ID} .egs-ver-btn .egs-ver-ico{width:10px;height:10px;opacity:0.86;flex-shrink:0;transition:transform 0.25s ease,opacity 0.15s ease;}
+      #${PANEL_ID} .egs-ver-btn:hover:not(:disabled) .egs-ver-ico{opacity:1;transform:rotate(45deg);}
+      #${PANEL_ID} .egs-ver-btn.is-checking .egs-ver-ico{animation:egs-spin 0.75s linear infinite;opacity:1;}
+      #${PANEL_ID} .egs-ver-btn.is-ok{background:rgba(16,185,129,0.34);border-color:rgba(167,243,208,0.8);color:#ecfdf5;}
+      #${PANEL_ID} .egs-ver-btn.is-pulling{background:rgba(245,158,11,0.36);border-color:rgba(253,230,138,0.85);color:#fffbeb;}
     </style>
     <div id="egs-resize-w" class="egs-resize-w" title="Drag to resize panel width"></div>
     <div id="egs-header" style="background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 100%);color:#ffffff;padding:10px 12px 10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none;flex-shrink:0;">
       <div style="font-weight:700;font-size:14px;display:flex;align-items:center;gap:7px;letter-spacing:-0.015em;min-width:0;">
         ${SVG.compass}
         <span>ePilot</span>
-        <span style="font-size:10.5px;font-weight:700;background:rgba(255,255,255,0.18);color:#ffffff;border:1px solid rgba(255,255,255,0.32);padding:1.5px 8px;border-radius:999px;">v${VERSION}</span>
+        <button id="egs-refresh" type="button" class="egs-ver-btn" title="Click to check &amp; pull latest ePilot update"><span id="egs-ver-txt">v${VERSION}</span><svg class="egs-ver-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
         <span id="egs-live-dot" title="Running"></span>
         <span id="egs-elapsed" style="display:none;font-size:11px;font-weight:600;color:#dbeafe;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
       </div>
       <div style="display:flex;gap:4px;align-items:center;">
         <button id="egs-preview" class="egs-icon-btn" title="Preview open eGain article in a new tab">${SVG.eye}</button>
-        <button id="egs-refresh" class="egs-icon-btn" title="Check &amp; pull latest ePilot update">${SVG.refresh}</button>
         <button id="egs-min" class="egs-icon-btn" title="Minimize">${SVG.min}</button>
         <button id="egs-close" class="egs-icon-btn" title="Close">${SVG.close}</button>
       </div>
@@ -7214,19 +7220,32 @@ ${baseTag}
 
   ui.btnRefresh.addEventListener('click', async () => {
     if (state.running && !window.confirm('ePilot is currently running. Stop and check for updates?')) return;
+    const verTxt = ui.btnRefresh.querySelector('#egs-ver-txt');
+    const resetVerBtn = () => {
+      ui.btnRefresh.disabled = false;
+      ui.btnRefresh.classList.remove('is-checking', 'is-ok', 'is-pulling');
+      if (verTxt) verTxt.textContent = `v${VERSION}`;
+    };
     ui.btnRefresh.disabled = true;
-    ui.btnRefresh.style.opacity = '0.4';
+    ui.btnRefresh.classList.remove('is-ok', 'is-pulling');
+    ui.btnRefresh.classList.add('is-checking');
     try {
       const resp = await fetch(`${LIVE_VERSION_URL}?t=${Date.now()}`, { cache: 'no-store' });
       if (resp.ok) {
         const info = await resp.json();
         if (info && info.version === VERSION) {
           ui.btnRefresh.disabled = false;
-          ui.btnRefresh.style.opacity = '1';
-          showPanelToast(`✅ Already on latest (v${VERSION})`, 'ok');
+          ui.btnRefresh.classList.remove('is-checking');
+          ui.btnRefresh.classList.add('is-ok');
+          if (verTxt) verTxt.textContent = `✓ v${VERSION}`;
+          showPanelToast(`Already on latest (v${VERSION})`, 'ok');
+          clearTimeout(ui.btnRefresh._verTimer);
+          ui.btnRefresh._verTimer = setTimeout(resetVerBtn, 1800);
           return;
         }
-        showPanelToast(`⏳ Pulling update v${VERSION} → v${info.version || 'latest'}...`, 'warn');
+        ui.btnRefresh.classList.add('is-pulling');
+        if (verTxt) verTxt.textContent = `↓ v${info.version || 'latest'}`;
+        showPanelToast(`Pulling update v${VERSION} → v${info.version || 'latest'}...`, 'warn');
       }
     } catch (_) {}
     state.stopRequested = true;
@@ -7235,9 +7254,8 @@ ${baseTag}
     sc.src = `${LIVE_SCRIPT_URL}?t=${Date.now()}`;
     sc.onerror = () => {
       delete window.__epilotJustUpdatedFrom;
-      ui.btnRefresh.disabled = false;
-      ui.btnRefresh.style.opacity = '1';
-      showPanelToast('⚠️ Could not reach GitHub Pages (network/firewall blocked)', 'error');
+      resetVerBtn();
+      showPanelToast('Could not reach GitHub Pages (network/firewall blocked)', 'error');
     };
     document.head.appendChild(sc);
   });
