@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.5.7';
+  const VERSION = '8.5.8';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -164,7 +164,7 @@
         <div style="font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:7px;">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><path d="M21 3L3.5 10.6c-.7.3-.6 1.3.1 1.5l6.8 2.1 2.1 6.8c.2.7 1.2.8 1.5.1L21 3Z" fill="rgba(255,255,255,0.22)" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/><path d="M20.5 3.5L10.4 13.6" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/></svg>
           <span>ePilot</span>
-          <button id="egs-ms-refresh" type="button" title="Click to check &amp; pull latest ePilot update" style="display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;background:rgba(255,255,255,0.16);color:#ffffff;border:1px solid rgba(255,255,255,0.34);padding:2px 7px 2px 8px;border-radius:999px;cursor:pointer;line-height:1.35;"><span>v${VERSION}</span><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.88;"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
+          <button id="egs-ms-refresh" type="button" title="Click to check &amp; pull latest ePilot update" style="display:inline-flex;align-items:center;font-size:10px;font-weight:700;background:rgba(255,255,255,0.16);color:#ffffff;border:1px solid rgba(255,255,255,0.34);padding:2px 8px;border-radius:999px;cursor:pointer;line-height:1.35;">v${VERSION}</button>
           <span style="font-size:10px;font-weight:700;background:rgba(16,185,129,0.28);color:#ecfdf5;border:1px solid rgba(167,243,208,0.45);padding:1.5px 7px;border-radius:999px;">Media Server</span>
         </div>
         <div style="display:flex;gap:4px;align-items:center;">
@@ -3681,12 +3681,10 @@ window.addEventListener('message', (e) => {
       #${PANEL_ID} .egs-tr-pill.is-on{background:#2563eb;border-color:#2563eb;color:#ffffff;}
       #${PANEL_ID} .egs-tr-pill:hover:not(.is-on){background:#f1f5f9;color:#0f172a;filter:none;}
       #${PANEL_ID} #egs-live-dot{display:none;width:8px;height:8px;border-radius:999px;background:#4ade80;box-shadow:0 0 8px #4ade80;animation:egs-pulse 1.3s ease-in-out infinite;}
-      #${PANEL_ID} .egs-ver-btn{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;background:rgba(255,255,255,0.16);color:#ffffff;border:1px solid rgba(255,255,255,0.34);padding:2px 8px 2px 9px;border-radius:999px;cursor:pointer;line-height:1.35;transition:background 0.15s ease,border-color 0.15s ease,transform 0.12s ease,box-shadow 0.15s ease;font-variant-numeric:tabular-nums;white-space:nowrap;}
+      #${PANEL_ID} .egs-ver-btn{display:inline-flex;align-items:center;font-size:10.5px;font-weight:700;background:rgba(255,255,255,0.16);color:#ffffff;border:1px solid rgba(255,255,255,0.34);padding:2px 9px;border-radius:999px;cursor:pointer;line-height:1.35;transition:background 0.15s ease,border-color 0.15s ease,transform 0.12s ease,box-shadow 0.15s ease;font-variant-numeric:tabular-nums;white-space:nowrap;}
       #${PANEL_ID} .egs-ver-btn:hover:not(:disabled){background:rgba(255,255,255,0.28);border-color:rgba(255,255,255,0.62);box-shadow:0 2px 8px rgba(15,23,42,0.18);transform:translateY(-0.5px);filter:none;}
       #${PANEL_ID} .egs-ver-btn:active:not(:disabled){transform:translateY(0.5px);}
-      #${PANEL_ID} .egs-ver-btn .egs-ver-ico{width:10px;height:10px;opacity:0.86;flex-shrink:0;transition:transform 0.25s ease,opacity 0.15s ease;}
-      #${PANEL_ID} .egs-ver-btn:hover:not(:disabled) .egs-ver-ico{opacity:1;transform:rotate(45deg);}
-      #${PANEL_ID} .egs-ver-btn.is-checking .egs-ver-ico{animation:egs-spin 0.75s linear infinite;opacity:1;}
+      #${PANEL_ID} .egs-ver-btn.is-checking{opacity:0.85;}
       #${PANEL_ID} .egs-ver-btn.is-ok{background:rgba(16,185,129,0.34);border-color:rgba(167,243,208,0.8);color:#ecfdf5;}
       #${PANEL_ID} .egs-ver-btn.is-pulling{background:rgba(245,158,11,0.36);border-color:rgba(253,230,138,0.85);color:#fffbeb;}
     </style>
@@ -3695,7 +3693,7 @@ window.addEventListener('message', (e) => {
       <div style="font-weight:700;font-size:14px;display:flex;align-items:center;gap:7px;letter-spacing:-0.015em;min-width:0;">
         ${SVG.compass}
         <span>ePilot</span>
-        <button id="egs-refresh" type="button" class="egs-ver-btn" title="Click to check &amp; pull latest ePilot update"><span id="egs-ver-txt">v${VERSION}</span><svg class="egs-ver-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
+        <button id="egs-refresh" type="button" class="egs-ver-btn" title="Click to check &amp; pull latest ePilot update"><span id="egs-ver-txt">v${VERSION}</span></button>
         <span id="egs-live-dot" title="Running"></span>
         <span id="egs-elapsed" style="display:none;font-size:11px;font-weight:600;color:#dbeafe;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
       </div>
@@ -7229,6 +7227,7 @@ ${baseTag}
     ui.btnRefresh.disabled = true;
     ui.btnRefresh.classList.remove('is-ok', 'is-pulling');
     ui.btnRefresh.classList.add('is-checking');
+    if (verTxt) verTxt.textContent = 'Checking…';
     try {
       const resp = await fetch(`${LIVE_VERSION_URL}?t=${Date.now()}`, { cache: 'no-store' });
       if (resp.ok) {
