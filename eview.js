@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '1.0.0';
+  const VERSION = '1.0.1';
   const ORB_ID = 'eview-assistive-orb';
   const POS_KEY = 'eview_orb_pos_v1';
 
@@ -129,7 +129,7 @@
 
   const orb = document.createElement('div');
   orb.id = ORB_ID;
-  orb.title = `eView v${VERSION} — Click to preview article · Drag to move`;
+  orb.title = 'Article Preview';
   orb.innerHTML = `
     <svg class="ev-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
     <button type="button" class="ev-x" title="Hide eView" aria-label="Hide eView">&times;</button>
