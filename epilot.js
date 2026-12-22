@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.7.0';
+  const VERSION = '8.7.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -7029,8 +7029,6 @@ ${baseTag}
   .pv-code-wrap{display:none;max-width:1060px;margin:0 auto;background:#1e1e1e;border:1px solid #334155;border-radius:10px;box-shadow:0 12px 32px rgba(15,23,42,0.22);overflow:hidden;}
   .pv-code-top{display:flex;align-items:center;justify-content:space-between;background:#252526;border-bottom:1px solid #333333;padding:6px 14px;font-size:11px;color:#94a3b8;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;}
   .pv-code-tab{display:inline-flex;align-items:center;gap:6px;color:#e2e8f0;font-weight:600;}
-  .pv-code-dots{display:inline-flex;gap:5px;margin-right:8px;}
-  .pv-code-dots i{width:9px;height:9px;border-radius:999px;display:inline-block;}
   .pv-code-body{position:relative;display:flex;min-height:calc(100vh - 170px);max-height:calc(100vh - 145px);overflow:hidden;background:#1e1e1e;}
   .pv-gutter{width:46px;flex-shrink:0;background:#1e1e1e;border-right:1px solid #2d2d30;color:#6e7681;text-align:right;padding:14px 10px 14px 0;font-size:12.5px;line-height:1.6;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;user-select:none;overflow:hidden;white-space:pre;}
   .pv-code-stage{position:relative;flex:1;min-width:0;overflow:hidden;}
@@ -7099,9 +7097,7 @@ ${baseTag}
   ${detailsHtml}
   <div class="pv-bar">
     <div class="pv-vtabs">
-      <button type="button" class="pv-vtab active" data-v="rendered">Rendered</button>
-      <button type="button" class="pv-vtab" data-v="split">Split</button>
-      <button type="button" class="pv-vtab" data-v="html">Raw HTML</button>
+      <button type="button" class="pv-vtab active" id="pv-btn-mode" title="Click to toggle code pane">Live Editor</button>
     </div>
     <div class="pv-acts">
       <button type="button" class="pv-btn" id="pv-btn-edit" title="Edit text directly in Rendered view">Edit</button>
@@ -7123,10 +7119,10 @@ ${baseTag}
   </div>
   <div id="pv-edit-msg" class="pv-msg"></div>
 </div>
-<div class="pv-wrap" id="pv-wrap">
+<div class="pv-wrap is-split" id="pv-wrap">
   <div class="pv-code-wrap" id="pv-code-wrap">
     <div class="pv-code-top">
-      <div class="pv-code-tab"><span class="pv-code-dots"><i style="background:#ff5f56;"></i><i style="background:#ffbd2e;"></i><i style="background:#27c93f;"></i></span><span>article.html</span></div>
+      <div class="pv-code-tab"><span>article.html</span></div>
       <span id="pv-code-meta">HTML · UTF-8</span>
     </div>
     <div class="pv-code-body">
@@ -7158,7 +7154,7 @@ ${baseTag}
   var pvGutter=document.getElementById('pv-gutter');
   var pvCodeMeta=document.getElementById('pv-code-meta');
   var pvRendEl=document.getElementById('pv-view-rendered');
-  var curViewMode='rendered';
+  var curViewMode='split';
   var liveRenderTimer=null;
   var escHl=function(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');};
   var highlightHtml=function(src){
@@ -7455,32 +7451,21 @@ ${baseTag}
       setSplitPct(50);try{localStorage.setItem(SP_KEY,'50');}catch(_){}
     });
   }
-  document.querySelectorAll('.pv-vtab').forEach(function(b){
-    b.addEventListener('click',function(){
-      var v=b.getAttribute('data-v');
-      curViewMode=v;
-      if(v==='html'&&isVisualEdit)setVisualEdit(false);
-      if(editBtn)editBtn.style.display=(v==='rendered'||v==='split')?'inline-block':'none';
-      document.querySelectorAll('.pv-vtab').forEach(function(x){x.classList.toggle('active',x===b);});
-      if(pvWrap)pvWrap.classList.toggle('is-split',v==='split');
-      if(v==='split'){
-        if(isDirty)rerenderFromCurrentHtml();
-        if(pvCodeWrap)pvCodeWrap.style.display='flex';
-        if(pvRendPane)pvRendPane.style.display='block';
-        if(pvRendEl)pvRendEl.style.display='block';
-        syncCodeEditor();
-      }else if(v==='rendered'){
-        if(isDirty)rerenderFromCurrentHtml();
-        if(pvCodeWrap)pvCodeWrap.style.display='none';
-        if(pvRendPane)pvRendPane.style.display='block';
-        if(pvRendEl)pvRendEl.style.display='block';
-      }else{
-        if(pvCodeWrap)pvCodeWrap.style.display='block';
-        if(pvRendPane)pvRendPane.style.display='none';
-        syncCodeEditor();
-      }
+  var modeBtn=document.getElementById('pv-btn-mode');
+  if(modeBtn){
+    modeBtn.addEventListener('click',function(){
+      var nextSplit=curViewMode!=='split';
+      curViewMode=nextSplit?'split':'rendered';
+      if(pvWrap)pvWrap.classList.toggle('is-split',nextSplit);
+      modeBtn.classList.toggle('active',nextSplit);
+      modeBtn.textContent=nextSplit?'Live Editor':'Preview Only';
+      if(pvCodeWrap)pvCodeWrap.style.display=nextSplit?'flex':'none';
+      if(pvRendPane)pvRendPane.style.display='block';
+      if(pvRendEl)pvRendEl.style.display='block';
+      if(nextSplit)syncCodeEditor();
+      else if(isDirty)rerenderFromCurrentHtml();
     });
-  });
+  }
   if(resetBtn)resetBtn.addEventListener('click',function(){
     currentHtml=origHtml;
     isDirty=false;
