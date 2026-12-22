@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.0.3';
+  const VERSION = '9.1.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4281,6 +4281,7 @@ window.addEventListener('message', (e) => {
           <button id="egs-act-checkin" class="egs-btn egs-btn-sky">${SVG.checkin}<span>Check-In All</span></button>
           <button id="egs-act-publish" class="egs-btn egs-btn-emerald">${SVG.publish}<span>Publish All</span></button>
         </div>
+        <button id="egs-act-link-articles" class="egs-btn egs-btn-primary" style="width:100%;" title="Resolve relative .htm article links to native eGainArticleLink (Save &amp; Check-In only — never auto-publishes)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Link Articles</span></button>
         <div id="egs-act-pub-note" style="display:none;font-size:11px;line-height:1.35;padding:5px 8px;border-radius:7px;font-weight:600;background:#fff1f2;border:1px solid #fecdd3;color:#be123c;">🛑 Publish All is permanently disabled inside Zzz Archive.</div>
         <div style="display:flex;gap:6px;">
           <button id="egs-act-resume" class="egs-btn egs-btn-emerald" style="display:none;flex:1;">Resume Action</button>
@@ -4313,6 +4314,7 @@ window.addEventListener('message', (e) => {
           <div style="color:#64748b;text-align:center;padding:10px;">Action log will appear here.</div>
         </div>
         <button id="egs-act-export-log" class="egs-btn egs-btn-soft" style="display:none;padding:6px 10px;font-size:11.5px;">${SVG.download}<span>Download Action Log (.csv)</span></button>
+        <button id="egs-act-export-backup" class="egs-btn egs-btn-soft" style="display:none;padding:6px 10px;font-size:11.5px;">${SVG.download}<span>Download Pre-Change Backup (.json)</span></button>
       </div>
 
       <div id="egs-pane-upload" style="display:none;flex-direction:column;gap:7px;">
@@ -4402,6 +4404,10 @@ window.addEventListener('message', (e) => {
               <input type="checkbox" id="egs-imp-skip-existing" checked />
               <span>Skip existing articles (uncheck to update body)</span>
             </label>
+            <label style="display:flex;align-items:center;gap:7px;cursor:pointer;margin-top:5px;color:#1e293b;font-size:11.5px;">
+              <input type="checkbox" id="egs-imp-auto-articles" checked />
+              <span>Auto-link articles (2-pass: save all &rarr; link &rarr; check-in/publish)</span>
+            </label>
           </details>
         </div>
 
@@ -4436,6 +4442,7 @@ window.addEventListener('message', (e) => {
           <div style="color:#64748b;text-align:center;padding:10px;">Import log will appear here.</div>
         </div>
         <button id="egs-imp-export-log" class="egs-btn egs-btn-soft" style="display:none;padding:6px 10px;font-size:11.5px;">${SVG.download}<span>Download Import Log (.csv)</span></button>
+        <button id="egs-imp-export-backup" class="egs-btn egs-btn-soft" style="display:none;padding:6px 10px;font-size:11.5px;">${SVG.download}<span>Download Pre-Change Backup (.json)</span></button>
       </div>
 
       <div id="egs-pane-media" style="display:none;flex-direction:column;gap:7px;">
@@ -4580,6 +4587,8 @@ window.addEventListener('message', (e) => {
     actSubfolders: panel.querySelector('#egs-act-subfolders'),
     actCheckIn: panel.querySelector('#egs-act-checkin'),
     actPublish: panel.querySelector('#egs-act-publish'),
+    actLinkArticles: panel.querySelector('#egs-act-link-articles'),
+    actExportBackup: panel.querySelector('#egs-act-export-backup'),
     actPubNote: panel.querySelector('#egs-act-pub-note'),
     actResume: panel.querySelector('#egs-act-resume'),
     actReset: panel.querySelector('#egs-act-reset'),
@@ -4625,6 +4634,8 @@ window.addEventListener('message', (e) => {
     impContinue: panel.querySelector('#egs-imp-continue'),
     impIncludeRoot: panel.querySelector('#egs-imp-include-root'),
     impSkipExisting: panel.querySelector('#egs-imp-skip-existing'),
+    impAutoArticles: panel.querySelector('#egs-imp-auto-articles'),
+    impExportBackup: panel.querySelector('#egs-imp-export-backup'),
     impAutoCtype: panel.querySelector('#egs-imp-auto-ctype'),
     impAutoMedia: panel.querySelector('#egs-imp-auto-media'),
     impAutoMediaLbl: panel.querySelector('#egs-imp-auto-media-lbl'),
@@ -5111,6 +5122,7 @@ window.addEventListener('message', (e) => {
     const runningActions = busy && activeRunTab === 'actions';
     const runningCheckIn = runningActions && actionState.mode === 'checkin';
     const runningPublish = runningActions && actionState.mode === 'publish';
+    const runningLinkArts = runningActions && actionState.mode === 'link-articles';
     ui.actCheckIn.disabled = busy;
     ui.actCheckIn.style.opacity = runningCheckIn ? '0.92' : (busy ? '0.35' : '1');
     ui.actCheckIn.style.boxShadow = runningCheckIn ? '0 0 0 2.5px rgba(2,132,199,0.45)' : '';
@@ -5120,9 +5132,15 @@ window.addEventListener('message', (e) => {
     ui.actPublish.style.boxShadow = runningPublish ? '0 0 0 2.5px rgba(5,150,105,0.45)' : '';
     ui.actPublish.innerHTML = `${runningPublish && !state.paused ? SVG.spinWhite : SVG.publish}<span>${runningPublish ? (state.paused ? 'Publish (Paused)' : 'Publishing...') : 'Publish All'}</span>`;
     ui.actPublish.title = inZzz ? 'Publish All is permanently disabled inside Zzz Archive' : 'Publish all applicable articles';
+    if (ui.actLinkArticles) {
+      ui.actLinkArticles.disabled = busy;
+      ui.actLinkArticles.style.opacity = runningLinkArts ? '0.92' : (busy ? '0.35' : '1');
+      ui.actLinkArticles.style.boxShadow = runningLinkArts ? '0 0 0 2.5px rgba(37,99,235,0.45)' : '';
+      ui.actLinkArticles.innerHTML = `${runningLinkArts && !state.paused ? SVG.spinWhite : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>'}<span>${runningLinkArts ? (state.paused ? 'Link Articles (Paused)' : 'Linking Articles...') : 'Link Articles'}</span>`;
+    }
     if (ui.actPubNote) ui.actPubNote.style.display = inZzz ? 'block' : 'none';
     ui.actResume.style.display = canResume ? 'inline-flex' : 'none';
-    ui.actResume.textContent = canResume ? `Resume ${actionState.mode === 'checkin' ? 'Check-In' : 'Publish'}` : 'Resume';
+    ui.actResume.textContent = canResume ? `Resume ${actionState.mode === 'checkin' ? 'Check-In' : actionState.mode === 'link-articles' ? 'Link Articles' : 'Publish'}` : 'Resume';
     ui.actReset.style.display = canResume ? 'inline-flex' : 'none';
     ui.actPause.disabled = !busy;
     ui.actPause.style.opacity = busy ? '1' : '0.45';
@@ -5130,6 +5148,7 @@ window.addEventListener('message', (e) => {
     ui.actStop.disabled = !busy;
     ui.actStop.style.opacity = busy ? '1' : '0.45';
     if (ui.actExportLog) ui.actExportLog.style.display = (!busy && actionState.logEntries.length > 0) ? 'inline-flex' : 'none';
+    if (ui.actExportBackup) ui.actExportBackup.style.display = (!busy && actionState.preChangeBackup && actionState.preChangeBackup.articles && actionState.preChangeBackup.articles.length > 0) ? 'inline-flex' : 'none';
   }
 
   async function openArticleForAction(rowMeta) {
@@ -5324,6 +5343,626 @@ window.addEventListener('message', (e) => {
       isDraft: /\bdraft\b/i.test(combined),
       isPublishedOrLive: /\b(published|live)\b/i.test(combined),
     };
+  }
+
+  // ---------- Verified Native eGain Article-to-Article Linking Engine ----------
+  const IMPORT_MANIFEST_KEY = 'epilot_import_manifest_v1';
+  const ARTICLE_LINK_BACKUP_KEY = 'epilot_article_link_backup_v1';
+
+  function getLoggedInEgainUser() {
+    try {
+      const candidates = [
+        document.querySelector('[data-testid*="user" i], .user-name, .profile-name, [aria-label*="profile" i]'),
+        ...Array.from(document.querySelectorAll('header button, nav button, [role="banner"] button')).filter((b) => !panel.contains(b)),
+      ].filter(Boolean);
+      for (const el of candidates) {
+        const txt = cleanText(el.getAttribute('title') || el.textContent || '');
+        if (txt && txt.length >= 2 && txt.length <= 60 && !/^(article|help|notifications|search|\+ article)$/i.test(txt)) {
+          return txt.replace(/\s*[▾▼⌄]\s*$/, '').trim();
+        }
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  function isCheckedOutByOtherAuthor(apiArt, apiVer) {
+    if (!isApiArticleCheckedOut(apiArt, apiVer)) return { locked: false, owner: '' };
+    const currentUser = getLoggedInEgainUser().toLowerCase();
+    const candidates = [
+      apiVer && apiVer.checkedOutBy,
+      apiArt && apiArt.checkedOutBy,
+      apiVer && apiVer.lockedBy,
+      apiArt && apiArt.lockedBy,
+      apiVer && apiVer.articleStateInfo && apiVer.articleStateInfo.checkedOutBy,
+      apiArt && apiArt.articleStateInfo && apiArt.articleStateInfo.checkedOutBy,
+      apiVer && apiVer.articleStateInfo && apiVer.articleStateInfo.lockedBy,
+      apiArt && apiArt.articleStateInfo && apiArt.articleStateInfo.lockedBy,
+    ].filter(Boolean);
+    let owner = '';
+    for (const c of candidates) {
+      owner = typeof c === 'object' ? extractUserDisplay(c) : cleanText(c);
+      if (owner) break;
+    }
+    if (!owner) return { locked: true, owner: 'another author' };
+    if (!currentUser) return { locked: true, owner };
+    const ownLo = owner.toLowerCase();
+    const isSelf = ownLo === currentUser || ownLo.startsWith(currentUser + ' ') || currentUser.startsWith(ownLo + ' ');
+    return { locked: !isSelf, owner };
+  }
+
+  function saveImportManifest(rootKey, entries) {
+    if (!rootKey || !Array.isArray(entries)) return;
+    try {
+      const store = JSON.parse(localStorage.getItem(IMPORT_MANIFEST_KEY) || '{}');
+      store[rootKey] = {
+        savedAt: new Date().toISOString(),
+        entries: entries.map((e) => ({
+          relPath: e.relPath || '',
+          relFolder: e.relFolder || '',
+          fileName: e.fileName || '',
+          title: e.title || '',
+          folderPath: e.folderPath || '',
+          folderId: e.folderId || '',
+          articleId: e.articleId || '',
+          numericId: e.numericId || '',
+          linkAlias: e.linkAlias || '',
+        })),
+      };
+      // Keep at most 12 recent root manifests to stay well within localStorage quota
+      const keys = Object.keys(store);
+      if (keys.length > 12) {
+        keys.sort((a, b) => String((store[a] && store[a].savedAt) || '').localeCompare(String((store[b] && store[b].savedAt) || '')));
+        while (keys.length > 12) delete store[keys.shift()];
+      }
+      localStorage.setItem(IMPORT_MANIFEST_KEY, JSON.stringify(store));
+    } catch (_) {}
+  }
+
+  function loadImportManifest(rootKeys) {
+    const out = [];
+    try {
+      const store = JSON.parse(localStorage.getItem(IMPORT_MANIFEST_KEY) || '{}');
+      for (const k of (Array.isArray(rootKeys) ? rootKeys : [rootKeys])) {
+        if (k && store[k] && Array.isArray(store[k].entries)) {
+          out.push(...store[k].entries);
+        }
+      }
+    } catch (_) {}
+    return out;
+  }
+
+  function savePreLinkBackupToStorage(backupObj) {
+    try {
+      const slim = {
+        savedAt: backupObj.savedAt,
+        mode: backupObj.mode,
+        rootPath: backupObj.rootPath,
+        articles: (backupObj.articles || []).slice(0, 80),
+      };
+      localStorage.setItem(ARTICLE_LINK_BACKUP_KEY, JSON.stringify(slim));
+    } catch (_) {}
+  }
+
+  function downloadJsonBackup(backupObj, prefix) {
+    if (!backupObj || !backupObj.articles || !backupObj.articles.length) return;
+    const blob = new Blob([JSON.stringify(backupObj, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${prefix}_${timestampSlug()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function normalizeRelFolderFromRoot(folderPath, rootPath) {
+    const fSegs = String(folderPath || '').split(/\s*>\s*/).map((s) => s.trim()).filter(Boolean);
+    const rSegs = String(rootPath || '').split(/\s*>\s*/).map((s) => s.trim()).filter(Boolean);
+    if (rSegs.length && fSegs.length >= rSegs.length) {
+      let matches = true;
+      for (let i = 0; i < rSegs.length; i++) {
+        if (fSegs[i] !== rSegs[i]) { matches = false; break; }
+      }
+      if (matches) return fSegs.slice(rSegs.length).join('/');
+    }
+    return '';
+  }
+
+  function resolveRelativeHtmHref(rawHref, sourceRelFolder) {
+    const raw = String(rawHref || '').trim();
+    if (!raw) return { eligible: false };
+    if (/^(#|mailto:|javascript:|tel:|void\(0\)|https?:\/\/|\/\/)/i.test(raw)) return { eligible: false };
+    if (/egain\.services\/media-server\//i.test(raw)) return { eligible: false };
+
+    // Split off ?query and #fragment BEFORE decoding so we never silently drop them
+    const qIdx = raw.indexOf('?');
+    const hIdx = raw.indexOf('#');
+    let splitIdx = -1;
+    if (qIdx >= 0 && hIdx >= 0) splitIdx = Math.min(qIdx, hIdx);
+    else if (qIdx >= 0) splitIdx = qIdx;
+    else if (hIdx >= 0) splitIdx = hIdx;
+
+    const pathOnly = splitIdx >= 0 ? raw.slice(0, splitIdx) : raw;
+    const suffix = splitIdx >= 0 ? raw.slice(splitIdx) : '';
+
+    // Skip media links explicitly
+    if (/\.(png|jpe?g|gif|svg|webp|pdf|dwg|dxf|zip|docx?|xlsx?|pptx?|mp4)(\?|$)/i.test(pathOnly)) return { eligible: false };
+    if (/\/(media|pdf|dwg|graphic|schematic)\//i.test(pathOnly.replace(/\\/g, '/'))) return { eligible: false };
+
+    // Only eligible if path points to .htm or .html
+    if (!/\.html?$/i.test(pathOnly)) return { eligible: false };
+
+    // Flag query strings or fragments rather than silently dropping them
+    if (suffix) {
+      return { eligible: true, error: 'unsupported_query_or_fragment', detail: `Query/fragment "${suffix}" is not verified for native eGainArticleLink` };
+    }
+
+    // Single-pass percent-decoding (never double-decode, never treat '+' as space!)
+    let decoded;
+    try {
+      decoded = decodeURIComponent(pathOnly);
+    } catch (_) {
+      return { eligible: true, error: 'invalid_href_encoding', detail: `Malformed percent-encoding in "${raw}"` };
+    }
+
+    const norm = decoded.replace(/\\/g, '/');
+    if (norm.startsWith('/')) {
+      return { eligible: true, error: 'outside_scope', detail: `Absolute path "${raw}" is outside selected folder scope` };
+    }
+
+    const baseSegs = String(sourceRelFolder || '').replace(/\\/g, '/').split('/').filter(Boolean);
+    const relSegs = norm.split('/');
+    const stack = baseSegs.slice();
+    for (const seg of relSegs) {
+      if (!seg || seg === '.') continue;
+      if (seg === '..') {
+        if (stack.length === 0) {
+          return { eligible: true, error: 'outside_scope', detail: `Relative path "${raw}" climbs above selected root folder` };
+        }
+        stack.pop();
+      } else {
+        stack.push(seg);
+      }
+    }
+    if (!stack.length) return { eligible: true, error: 'unresolved_target', detail: `Resolved path is empty for "${raw}"` };
+
+    const fileName = stack[stack.length - 1];
+    const resolvedRelFolder = stack.slice(0, -1).join('/');
+    const resolvedRelPath = stack.join('/');
+    const stem = fileName.replace(/\.html?$/i, '');
+    return { eligible: true, error: '', resolvedRelPath, resolvedRelFolder, fileName, stem };
+  }
+
+  function buildVerifiedArticleIndex(manifestEntries, inventoryEntries) {
+    const manExact = new Map();
+    const manLower = new Map();
+    for (const e of (manifestEntries || [])) {
+      if (!e || !e.relPath) continue;
+      const key = String(e.relPath).replace(/\\/g, '/').replace(/^\/+/, '');
+      if (!manExact.has(key)) manExact.set(key, []);
+      manExact.get(key).push(e);
+      const lk = key.toLowerCase();
+      if (!manLower.has(lk)) manLower.set(lk, []);
+      manLower.get(lk).push(e);
+    }
+    const invExact = new Map();
+    const invLower = new Map();
+    for (const e of (inventoryEntries || [])) {
+      if (!e || !e.title) continue;
+      const rf = String(e.relFolder || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+      const key = rf ? `${rf}/${e.title}` : e.title;
+      if (!invExact.has(key)) invExact.set(key, []);
+      invExact.get(key).push(e);
+      const lk = key.toLowerCase();
+      if (!invLower.has(lk)) invLower.set(lk, []);
+      invLower.get(lk).push(e);
+    }
+    return { manExact, manLower, invExact, invLower };
+  }
+
+  function lookupVerifiedArticleTarget(resolved, index) {
+    // Priority 1: Exact original relative path from persisted import manifest
+    const manHits = index.manExact.get(resolved.resolvedRelPath) || [];
+    const manLowHits = index.manLower.get(resolved.resolvedRelPath.toLowerCase()) || [];
+    if (manHits.length === 1 && manLowHits.length === 1) {
+      return { ok: true, target: manHits[0], matchType: 'manifest_exact' };
+    }
+    if (manHits.length > 1) {
+      return { ok: false, reason: 'ambiguous_duplicate_target', detail: `Multiple manifest entries match "${resolved.resolvedRelPath}"` };
+    }
+    if (manHits.length === 0 && manLowHits.length >= 1) {
+      return { ok: false, reason: 'case_collision_or_mismatch', detail: `Case mismatch/collision in manifest for "${resolved.resolvedRelPath}"` };
+    }
+    if (manHits.length === 1 && manLowHits.length > 1) {
+      return { ok: false, reason: 'case_collision_or_mismatch', detail: `Case-only collision in manifest for "${resolved.resolvedRelPath}"` };
+    }
+
+    // Priority 2: Exact resolved folder path + exact filename-stem/article-title match with one unique target
+    const invKey = resolved.resolvedRelFolder ? `${resolved.resolvedRelFolder}/${resolved.stem}` : resolved.stem;
+    const invHits = index.invExact.get(invKey) || [];
+    const invLowHits = index.invLower.get(invKey.toLowerCase()) || [];
+    if (invHits.length === 1 && invLowHits.length === 1) {
+      return { ok: true, target: invHits[0], matchType: 'inventory_exact' };
+    }
+    if (invHits.length > 1) {
+      return { ok: false, reason: 'ambiguous_duplicate_target', detail: `Multiple articles match "${invKey}"` };
+    }
+    if (invHits.length === 0 && invLowHits.length >= 1) {
+      return { ok: false, reason: 'case_collision_or_mismatch', detail: `Case mismatch/collision for "${invKey}"` };
+    }
+    if (invHits.length === 1 && invLowHits.length > 1) {
+      return { ok: false, reason: 'case_collision_or_mismatch', detail: `Case-only collision for "${invKey}"` };
+    }
+    return { ok: false, reason: 'unresolved_target', detail: `No verified target found for "${resolved.resolvedRelPath}"` };
+  }
+
+  async function fetchArticleLinkAlias(target, aliasCache) {
+    if (target.linkAlias) return target.linkAlias;
+    const lookupId = target.numericId || target.articleId || '';
+    if (!lookupId) return '';
+    if (aliasCache.has(lookupId)) return aliasCache.get(lookupId);
+    try {
+      const data = await egainApiGet(`/system/ws/v20/internal/kb/article/${encodeURIComponent(lookupId)}/latest?$attribute=all&$lang=en-us&expandMacros=no`);
+      const dArt = Array.isArray(data.article) ? data.article[0] : (data.article || {});
+      const dVer = dArt && dArt.versions && Array.isArray(dArt.versions.version) ? dArt.versions.version[0] : {};
+      const alias = cleanText(dArt.linkAlias || dVer.linkAlias || '');
+      if (alias) {
+        target.linkAlias = alias;
+        aliasCache.set(lookupId, alias);
+      }
+      return alias;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  async function rewriteArticleLinksInHtml(html, sourceInfo, index, aliasCache) {
+    const container = document.createElement('div');
+    container.innerHTML = String(html || '');
+    const anchors = Array.from(container.querySelectorAll('a[href], a[data-cke-saved-href]'));
+    let linkedCount = 0;
+    const expectedTokens = [];
+    const unresolved = [];
+    const auditRows = [];
+    const srcLabel = sourceInfo.articleId ? `${sourceInfo.articleId} — ${sourceInfo.title}` : sourceInfo.title;
+
+    for (const a of anchors) {
+      // Idempotency guard: preserve existing native eGainArticleLink elements untouched
+      const existingDataUrl = a.getAttribute('data-url') || '';
+      if (a.classList.contains('eGainArticleLink') || /^DO_NOT_MODIFY:ARTICLE_LINK_/i.test(existingDataUrl)) {
+        continue;
+      }
+
+      const rawHref = a.getAttribute('href') || a.getAttribute('data-cke-saved-href') || '';
+      const resolved = resolveRelativeHtmHref(rawHref, sourceInfo.relFolder || '');
+      if (!resolved.eligible) continue;
+
+      if (resolved.error) {
+        unresolved.push({ href: rawHref, reason: resolved.error, detail: resolved.detail });
+        auditRows.push({ sourceArticle: srcLabel, originalHref: rawHref, resolvedTargetId: '', action: 'flag', outcome: `${resolved.error}: ${resolved.detail}` });
+        continue;
+      }
+
+      const match = lookupVerifiedArticleTarget(resolved, index);
+      if (!match.ok) {
+        unresolved.push({ href: rawHref, reason: match.reason, detail: match.detail });
+        auditRows.push({ sourceArticle: srcLabel, originalHref: rawHref, resolvedTargetId: '', action: 'flag', outcome: `${match.reason}: ${match.detail}` });
+        continue;
+      }
+
+      const linkAlias = await fetchArticleLinkAlias(match.target, aliasCache);
+      if (!linkAlias) {
+        const detail = `Verified target "${match.target.articleId || match.target.title}" is missing linkAlias UUID from eGain API`;
+        unresolved.push({ href: rawHref, reason: 'missing_link_alias', detail });
+        auditRows.push({ sourceArticle: srcLabel, originalHref: rawHref, resolvedTargetId: match.target.articleId || match.target.numericId || '', action: 'flag', outcome: `missing_link_alias: ${detail}` });
+        continue;
+      }
+
+      const token = `DO_NOT_MODIFY:ARTICLE_LINK_${linkAlias}`;
+      a.classList.add('eGainArticleLink');
+      a.setAttribute('data-url', token);
+      a.setAttribute('href', 'void(0)');
+      a.setAttribute('data-cke-saved-href', 'void(0)');
+      linkedCount++;
+      expectedTokens.push(token);
+      auditRows.push({
+        sourceArticle: srcLabel,
+        originalHref: rawHref,
+        resolvedTargetId: match.target.articleId || match.target.numericId || '',
+        action: `linked (${match.matchType})`,
+        outcome: `ok (${token})`,
+      });
+    }
+
+    return {
+      html: container.innerHTML,
+      changed: linkedCount > 0,
+      linkedCount,
+      expectedTokens: Array.from(new Set(expectedTokens)),
+      unresolved,
+      auditRows,
+    };
+  }
+
+  function verifyArticleLinksInSavedHtml(savedHtml, expectedTokens) {
+    const raw = String(savedHtml || '');
+    if (!raw.trim()) return { ok: false, missing: expectedTokens.slice() };
+    const missing = (expectedTokens || []).filter((tok) => !raw.includes(tok));
+    return { ok: missing.length === 0, missing };
+  }
+
+  async function runLinkArticlesBulkAction(resume = false) {
+    if (state.running) return;
+    const canResume = resume && actionState.stoppedMidRun && actionState.mode === 'link-articles' && actionState.folders.length > 0 && actionState.resumeIndex < actionState.folders.length;
+    const rootTr = getSelectedFolderRow();
+    if (!canResume && !rootTr) {
+      setActionStatus('Please click a folder in eGain first.', 'error');
+      return;
+    }
+    const rootPath = rootTr ? (computeFolderPath(rootTr) || getFolderInfo(rootTr).name) : '';
+    const rootFolderId = rootTr ? (getFolderInfo(rootTr).folderId || parseFolderIdFromUrl() || '') : '';
+
+    if (!canResume) {
+      if (!window.confirm(
+        `ePilot: Link Articles in:\n\n${rootPath} (and all subfolders)\n\n• Resolves verified relative .htm links to native eGainArticleLink markup.\n• Preserves link text, media links, and existing native links.\n• Flags unresolved, ambiguous, case-collision, or out-of-scope links without guessing.\n• Save & Check-In ONLY (never auto-publishes).\n• Never overwrites another author's checkout.\n\nClick OK to proceed.`
+      )) {
+        return;
+      }
+      actionState.stoppedMidRun = false;
+      actionState.mode = 'link-articles';
+      actionState.startedAt = Date.now();
+      actionState.folders = [];
+      actionState.resumeIndex = 0;
+      actionState.doneKeys = new Set();
+      actionState.logEntries = [];
+      actionState.counts = { checkedIn: 0, published: 0, skipped: 0, errors: 0 };
+      actionState.preChangeBackup = { savedAt: new Date().toISOString(), mode: 'bulk-link-articles', rootPath, articles: [] };
+      updateActionStatsUI();
+      setTabProgress('actions', 0);
+      ui.actLog.innerHTML = '';
+      if (ui.actExportLog) ui.actExportLog.style.display = 'none';
+      if (ui.actExportBackup) ui.actExportBackup.style.display = 'none';
+      setActionStatus('Inventorying folders & articles for verified link matching...', 'info');
+    } else {
+      actionState.stoppedMidRun = false;
+      setActionStatus(`Resuming Link Articles from folder ${actionState.resumeIndex + 1}/${actionState.folders.length}...`, 'info');
+    }
+
+    state.running = true;
+    state.paused = false;
+    state.stopRequested = false;
+    activeRunTab = 'actions';
+    startRunTimer('actions', canResume);
+    renderTabRunIndicators();
+    updateButtons();
+    updateActionButtons();
+
+    const c = actionState.counts;
+    const aliasCache = new Map();
+    let totalLinksApplied = 0;
+    let totalFlagged = 0;
+
+    try {
+      const folders = canResume ? actionState.folders : await expandSubtree(rootTr);
+      actionState.folders = folders;
+      state.folders = folders;
+      state.stats.foldersTotal = folders.length;
+      if (!canResume) state.stats.foldersDone = 0;
+      renderLiveTree(true);
+
+      const actApiReady = await probeEgainApi((folders[0] && folders[0].folderId) || rootFolderId, rootTr);
+      if (!actApiReady) {
+        throw new Error('eGain REST API is required to read verified linkAlias UUIDs. Click any article in eGain first, then retry Link Articles.');
+      }
+
+      // Build complete verified inventory across the selected subtree
+      const inventoryEntries = [];
+      const folderArticlesMap = new Map();
+      const effectiveRootPath = (folders[0] && folders[0].path) || rootPath;
+      for (let i = 0; i < folders.length; i++) {
+        if (state.stopRequested) break;
+        const f = folders[i];
+        if (!f.folderId) continue;
+        setActionStatus(`Indexing folder ${i + 1}/${folders.length}: ${f.name}...`, 'info');
+        const apiArts = await apiListArticlesInFolder(f.folderId);
+        folderArticlesMap.set(f.folderId, apiArts);
+        f.articleTotal = apiArts.length;
+        const relFolder = normalizeRelFolderFromRoot(f.path, effectiveRootPath);
+        f.treeArticles = apiArts.map((a) => {
+          const v0 = a.versions && Array.isArray(a.versions.version) ? a.versions.version[0] : {};
+          const altId = extractAltIdFromApiArticle(a);
+          const numericId = a.id ? String(a.id) : '';
+          const title = cleanText((v0 && v0.name) || a.name || altId || 'Untitled');
+          const linkAlias = cleanText(a.linkAlias || (v0 && v0.linkAlias) || '');
+          inventoryEntries.push({ relFolder, folderPath: f.path, folderId: f.folderId, title, articleId: altId, numericId, linkAlias });
+          return { key: altId || title, title, status: 'pending' };
+        });
+      }
+      renderLiveTree(false);
+
+      const manifestEntries = loadImportManifest([effectiveRootPath, rootFolderId, folders[0] && folders[0].folderId].filter(Boolean));
+      const verifiedIndex = buildVerifiedArticleIndex(manifestEntries, inventoryEntries);
+      addActionLog('🧭', `Indexed ${inventoryEntries.length} article(s) across ${folders.length} folder(s)` + (manifestEntries.length ? ` + ${manifestEntries.length} manifest entry(s)` : ''), '#0369a1');
+
+      for (let fIdx = canResume ? actionState.resumeIndex : 0; fIdx < folders.length; fIdx++) {
+        if (state.stopRequested) { actionState.resumeIndex = fIdx; break; }
+        await waitWhilePaused();
+        if (state.stopRequested) { actionState.resumeIndex = fIdx; break; }
+        const folder = folders[fIdx];
+        folder.status = 'scanning';
+        folder.currentArticle = '';
+        renderLiveTree(true);
+        setTabProgress('actions', Math.round((fIdx / Math.max(1, folders.length)) * 100));
+        setActionStatus(`Link Articles · Folder ${fIdx + 1}/${folders.length}: ${folder.name}`, 'info');
+
+        const apiArts = folderArticlesMap.get(folder.folderId) || [];
+        const relFolder = normalizeRelFolderFromRoot(folder.path, effectiveRootPath);
+        const uiQueue = [];
+
+        for (const a of apiArts) {
+          if (state.stopRequested) break;
+          await waitWhilePaused();
+          if (state.stopRequested) break;
+          const v0 = a.versions && Array.isArray(a.versions.version) ? a.versions.version[0] : {};
+          const altId = extractAltIdFromApiArticle(a);
+          const numericId = a.id ? String(a.id) : '';
+          const title = cleanText((v0 && v0.name) || a.name || altId || 'Untitled');
+          const artKey = altId || `${folder.folderId}::${title}`;
+          const label = altId ? `${altId} — ${title}` : title;
+          if (actionState.doneKeys.has(artKey)) continue;
+
+          try {
+            const detailData = await egainApiGet(`/system/ws/v20/internal/kb/article/${encodeURIComponent(numericId || altId)}/latest?$attribute=all&$lang=en-us&expandMacros=no`);
+            const dArt = Array.isArray(detailData.article) ? detailData.article[0] : (detailData.article || {});
+            const dVer = dArt && dArt.versions && Array.isArray(dArt.versions.version) ? dArt.versions.version[0] : {};
+            const liveHtml = String((dVer && dVer.content) || '').trim();
+            if (!liveHtml || !/\.html?/i.test(liveHtml)) {
+              c.skipped++;
+              actionState.doneKeys.add(artKey);
+              setTreeArticleStatus(folder, altId || title, title, 'skipped');
+              continue;
+            }
+
+            const lockInfo = isCheckedOutByOtherAuthor(dArt, dVer);
+            if (lockInfo.locked) {
+              c.errors++;
+              totalFlagged++;
+              actionState.doneKeys.add(artKey);
+              setTreeArticleStatus(folder, altId || title, title, 'error');
+              addActionLog('🔒', `Skipped (checked out by ${lockInfo.owner}): ${label}`, '#b45309');
+              continue;
+            }
+
+            const rw = await rewriteArticleLinksInHtml(liveHtml, { articleId: altId, numericId, title, relFolder }, verifiedIndex, aliasCache);
+            for (const ar of rw.auditRows) {
+              if (ar.action === 'flag') {
+                totalFlagged++;
+                addActionLog('🚩', `${ar.sourceArticle} | href="${ar.originalHref}" | ${ar.outcome}`, '#b45309');
+              }
+            }
+            if (!rw.changed) {
+              if (rw.unresolved.length > 0) {
+                c.errors++;
+                setTreeArticleStatus(folder, altId || title, title, 'error');
+              } else {
+                c.skipped++;
+                setTreeArticleStatus(folder, altId || title, title, 'skipped');
+              }
+              actionState.doneKeys.add(artKey);
+              continue;
+            }
+
+            uiQueue.push({ altId, numericId, title, artKey, label, preHtml: liveHtml, rw });
+          } catch (err) {
+            c.errors++;
+            setTreeArticleStatus(folder, altId || title, title, 'error');
+            addActionLog('⚠️', `Inspect failed (${label}): ${err.message || err}`, '#b91c1c');
+          }
+        }
+
+        if (uiQueue.length > 0 && !state.stopRequested) {
+          await selectFolderAndWait(folder);
+          for (const item of uiQueue) {
+            if (state.stopRequested) break;
+            await waitWhilePaused();
+            if (state.stopRequested) break;
+            folder.currentArticle = `Linking: ${item.title}`;
+            setTreeArticleStatus(folder, item.altId || item.title, item.title, 'active');
+            renderLiveTree(false);
+
+            try {
+              const rowTr = await waitFor(() => getArticleRows().find((tr) => {
+                const m = parseArticleRowMetadata(tr);
+                return (item.altId && m.articleId === item.altId) || m.title === item.title;
+              }), 5000, 100);
+              if (!rowTr) throw new Error('Article row not found in folder list');
+
+              // Save recoverable pre-change HTML backup before mutating
+              actionState.preChangeBackup.articles.push({
+                articleId: item.altId,
+                numericId: item.numericId,
+                title: item.title,
+                folderPath: folder.path,
+                preHtml: item.preHtml,
+              });
+              savePreLinkBackupToStorage(actionState.preChangeBackup);
+
+              const rowMeta = parseArticleRowMetadata(rowTr);
+              await openArticleForAction(rowMeta);
+              const editReady = await ensureEditModeFor('Check-In');
+              if (!editReady) throw new Error('Could not enter Edit mode');
+              await setEditorBodyHtml(item.rw.html);
+              await performSave();
+
+              // Read back saved HTML and verify every expected DO_NOT_MODIFY token survived
+              const savedHtml = readOpenArticleBodyHtml();
+              const ver = verifyArticleLinksInSavedHtml(savedHtml, item.rw.expectedTokens);
+              if (!ver.ok) {
+                throw new Error(`Read-back verification failed — missing ${ver.missing.length} link token(s)`);
+              }
+
+              // Strictly Save & Check-In ONLY (never auto-publish)
+              let chkRes = await performCheckIn();
+              for (let rTry = 0; chkRes !== 'done' && rTry < 2; rTry++) {
+                await sleep(1000 + rTry * 700);
+                chkRes = await performCheckIn();
+              }
+              if (chkRes !== 'done') throw new Error('Saved & verified, but Check-In failed');
+
+              c.checkedIn++;
+              totalLinksApplied += item.rw.linkedCount;
+              actionState.doneKeys.add(item.artKey);
+              setTreeArticleStatus(folder, item.altId || item.title, item.title, item.rw.unresolved.length ? 'error' : 'done');
+              for (const ar of item.rw.auditRows) {
+                if (ar.action !== 'flag') {
+                  addActionLog('🔗', `${ar.sourceArticle} | href="${ar.originalHref}" -> ${ar.resolvedTargetId} | ${ar.action} | ${ar.outcome}`, '#047857');
+                }
+              }
+            } catch (err) {
+              c.errors++;
+              setTreeArticleStatus(folder, item.altId || item.title, item.title, 'error');
+              addActionLog('⚠️', `Link failed (${item.label}): ${err.message || err}`, '#b91c1c');
+            }
+            updateActionStatsUI();
+            renderLiveTree(false);
+          }
+        }
+
+        folder.status = 'done';
+        folder.currentArticle = '';
+        state.stats.foldersDone = fIdx + 1;
+        actionState.resumeIndex = fIdx + 1;
+        updateActionStatsUI();
+        renderLiveTree(false);
+      }
+
+      const elapsed = formatDuration(getRunElapsedMs('actions'));
+      if (state.stopRequested && actionState.resumeIndex < folders.length) {
+        actionState.stoppedMidRun = true;
+        setActionStatus(`⏸ Stopped Link Articles at folder ${actionState.resumeIndex}/${folders.length} · Linked articles: ${c.checkedIn} · Links: ${totalLinksApplied} · Flagged/Err: ${c.errors}`, 'warn');
+      } else {
+        actionState.stoppedMidRun = false;
+        setTabProgress('actions', 100);
+        const hasIssues = c.errors > 0 || totalFlagged > 0;
+        setActionStatus(
+          `${hasIssues ? '⚠️' : '✅'} Link Articles done in ${elapsed}! Articles linked & checked-in: ${c.checkedIn} (${totalLinksApplied} link(s)) · Skipped: ${c.skipped} · Flagged/Err: ${c.errors}`,
+          hasIssues ? 'warn' : 'done'
+        );
+      }
+    } catch (err) {
+      setActionStatus(`⚠️ Error: ${err.message || err}`, 'error');
+    } finally {
+      pauseRunTimer('actions');
+      state.running = false;
+      state.paused = false;
+      activeRunTab = '';
+      renderTabRunIndicators();
+      updateHeaderProgress();
+      updateButtons();
+      updateActionButtons();
+      updateUploadButtons();
+      updateImportButtons();
+    }
   }
 
   async function runBulkAction(mode, resume = false) {
@@ -8372,6 +9011,8 @@ ${baseTag}
   ui.upApply.addEventListener('click', () => runUploadApply(uploadState.stoppedMidRun, false));
   ui.upExportLog.addEventListener('click', () => exportCsvLog(uploadState.logEntries, 'ePilot_Update_Log'));
   ui.actExportLog.addEventListener('click', () => exportCsvLog(actionState.logEntries, 'ePilot_Actions_Log'));
+  if (ui.actExportBackup) ui.actExportBackup.addEventListener('click', () => downloadJsonBackup(actionState.preChangeBackup, 'ePilot_PreLink_Backup'));
+  if (ui.impExportBackup) ui.impExportBackup.addEventListener('click', () => downloadJsonBackup(importState.preChangeBackup, 'ePilot_Import_PreLink_Backup'));
   ui.upReset.addEventListener('click', () => {
     uploadState.stoppedMidRun = false;
     uploadState.folders = [];
@@ -8398,7 +9039,11 @@ ${baseTag}
   updateActionButtons();
   ui.actCheckIn.addEventListener('click', () => runBulkAction('checkin', false));
   ui.actPublish.addEventListener('click', () => runBulkAction('publish', false));
-  ui.actResume.addEventListener('click', () => runBulkAction(actionState.mode, true));
+  if (ui.actLinkArticles) ui.actLinkArticles.addEventListener('click', () => runLinkArticlesBulkAction(false));
+  ui.actResume.addEventListener('click', () => {
+    if (actionState.mode === 'link-articles') runLinkArticlesBulkAction(true);
+    else runBulkAction(actionState.mode, true);
+  });
   ui.actReset.addEventListener('click', () => {
     actionState.stoppedMidRun = false;
     actionState.folders = [];
@@ -8569,6 +9214,7 @@ ${baseTag}
     ui.impStop.disabled = !busy;
     ui.impStop.style.opacity = busy ? '1' : '0.45';
     if (ui.impExportLog) ui.impExportLog.style.display = (!busy && importState.logEntries.length > 0) ? 'inline-flex' : 'none';
+    if (ui.impExportBackup) ui.impExportBackup.style.display = (!busy && importState.preChangeBackup && importState.preChangeBackup.articles && importState.preChangeBackup.articles.length > 0) ? 'inline-flex' : 'none';
   }
 
   function normalizeEgainFolderName(localName) {
@@ -9581,6 +10227,7 @@ ${baseTag}
 
     const includeRoot = true;
     const skipExisting = ui.impSkipExisting ? ui.impSkipExisting.checked : true;
+    const autoLinkArticles = ui.impAutoArticles ? ui.impAutoArticles.checked : true;
     const autoCtype = true;
     const titleSrc = 'filename';
     const postMode = ui.impMode.value;
@@ -9604,8 +10251,11 @@ ${baseTag}
       const mediaLine = hasLocalMedia
         ? `\nMedia Server: Upload "${importState.mediaRootName}" (${importState.mediaItems.length} files) & auto-link all media in one go!`
         : (mediaState.map ? `\nAuto-link media: Using "${mediaState.map.folderName}"` : '');
+      const artLinkLine = autoLinkArticles
+        ? `\nAuto-link articles: Yes (Pass 1: save all -> Pass 2: link verified .htm refs & validate -> ${postLabel})`
+        : `\nAuto-link articles: No`;
       if (!window.confirm(
-        `ePilot: Import "${importState.rootFolderName}" (${importState.folderOrder.length} folders, ${importState.items.length} .htm files) into:\n\n${destPath}${mediaLine}\n\nCustom Attributes: ePilot will pre-fill JS Theme = ${FIXED_JS_THEME}, Document Access = Everyone & auto-detected Content Type on Article #1, then copy your attributes and auto-set Content Type for every remaining article.\nMode: ${postLabel}\nSkip existing: ${skipExisting ? 'Yes' : 'No'}\n\nClick OK to proceed.`
+        `ePilot: Import "${importState.rootFolderName}" (${importState.folderOrder.length} folders, ${importState.items.length} .htm files) into:\n\n${destPath}${mediaLine}${artLinkLine}\n\nCustom Attributes: ePilot will pre-fill JS Theme = ${FIXED_JS_THEME}, Document Access = Everyone & auto-detected Content Type on Article #1, then copy your attributes and auto-set Content Type for every remaining article.\nMode: ${postLabel}\nSkip existing: ${skipExisting ? 'Yes' : 'No'}\n\nClick OK to proceed.`
       )) {
         return;
       }
@@ -9615,11 +10265,14 @@ ${baseTag}
       importState.doneKeys = new Set();
       importState.capturedTemplate = null;
       importState.logEntries = [];
+      importState.pass1Manifest = [];
+      importState.preChangeBackup = { savedAt: new Date().toISOString(), mode: 'import-pass2-link', rootPath: destPath, articles: [] };
       importState.counts = { folders: 0, created: 0, skipped: 0, errors: 0 };
       updateImportStatsUI();
       setTabProgress('import', 0);
       ui.impLog.innerHTML = '';
       if (ui.impExportLog) ui.impExportLog.style.display = 'none';
+      if (ui.impExportBackup) ui.impExportBackup.style.display = 'none';
       setImportStatus('Starting folder & article import...', 'info');
     } else {
       importState.stoppedMidRun = false;
@@ -9717,10 +10370,18 @@ ${baseTag}
       };
 
       let mediaUploadedYet = false;
+      if (!Array.isArray(importState.pass1Manifest)) importState.pass1Manifest = [];
+      const recordManifestEntry = (entry) => {
+        const idx = importState.pass1Manifest.findIndex((e) => e.relPath === entry.relPath);
+        if (idx >= 0) importState.pass1Manifest[idx] = { ...importState.pass1Manifest[idx], ...entry };
+        else importState.pass1Manifest.push(entry);
+      };
 
       const processOneArticleItem = async (i) => {
         const item = importState.items[i];
         const itemKey = `${item.relFolderKey}/${item.fileName}`;
+        const itemRelFolder = item.relFolderParts.join('/');
+        const itemRelPath = itemRelFolder ? `${itemRelFolder}/${item.fileName}` : item.fileName;
         if (importState.doneKeys.has(itemKey)) return;
 
         const targetParts = includeRoot
@@ -9757,6 +10418,17 @@ ${baseTag}
           const existingTr = getArticleRows().find((tr) => cleanText(parseArticleRowMetadata(tr).title).toLowerCase() === cleanText(title).toLowerCase());
           if (existingTr && skipExisting) {
             const exMeta = parseArticleRowMetadata(existingTr);
+            recordManifestEntry({
+              relPath: itemRelPath,
+              relFolder: itemRelFolder,
+              fileName: item.fileName,
+              title,
+              folderPath: targetFolderObj.path,
+              folderId: targetFolderObj.folderId || '',
+              articleId: exMeta.articleId || '',
+              numericId: /^\d+$/.test(exMeta.articleId || '') ? exMeta.articleId : '',
+              skipped: true,
+            });
             if (exMeta.isCheckedOut && (postMode === 'checkin' || postMode === 'publish')) {
               await openArticleForAction(exMeta);
               const fn = postMode === 'publish' ? performPublish : performCheckIn;
@@ -9980,6 +10652,18 @@ ${baseTag}
             await performSave();
             const ctypeTag = chosenCtype ? ` [${chosenCtype}]` : '';
             const savedArtId = parseArticleIdFromUrl() || (existingTr ? parseArticleRowMetadata(existingTr).articleId : '') || 'unknown-id';
+            recordManifestEntry({
+              relPath: itemRelPath,
+              relFolder: itemRelFolder,
+              fileName: item.fileName,
+              title,
+              folderPath: targetFolderObj.path,
+              folderId: targetFolderObj.folderId || '',
+              articleId: savedArtId !== 'unknown-id' ? savedArtId : '',
+              numericId: /^\d+$/.test(savedArtId) ? savedArtId : '',
+              skipped: false,
+              preLinkHtml: finalBodyHtml,
+            });
 
             const verifyAfterAction = async (actionLabel, okColor, retryActionFn = null) => {
               // Gate 2: Poll until saved/checked-in preview matches transformed input (avoids false fails on transient <p><br></p> while CKEditor reloads)
@@ -10023,7 +10707,9 @@ ${baseTag}
               }
             };
 
-            if (postMode === 'checkin') {
+            // When Auto-link articles is enabled, Pass 1 saves all articles first and defers Check-In/Publish to Pass 2
+            const pass1Mode = autoLinkArticles ? 'save' : postMode;
+            if (pass1Mode === 'checkin') {
               let res = await performCheckIn();
               for (let rTry = 0; res !== 'done' && rTry < 2; rTry++) {
                 await sleep(1100 + rTry * 800);
@@ -10036,7 +10722,7 @@ ${baseTag}
                 if (treeEntry) setTreeArticleStatus(treeEntry, itemKey, title, 'error');
                 addImportLog('⚠️', `Saved, but Check-In failed [${savedArtId}] (${itemKey}): ${title}`, '#b91c1c');
               }
-            } else if (postMode === 'publish') {
+            } else if (pass1Mode === 'publish') {
               let res = await performPublish();
               for (let rTry = 0; res !== 'done' && rTry < 2; rTry++) {
                 await sleep(1100 + rTry * 800);
@@ -10050,7 +10736,7 @@ ${baseTag}
                 addImportLog('⚠️', `Saved, but Publish failed [${savedArtId}] (${itemKey}): ${title}`, '#b91c1c');
               }
             } else {
-              await verifyAfterAction('Saved (Checked Out)', '#0369a1', null);
+              await verifyAfterAction(autoLinkArticles ? 'Saved (Pass 1)' : 'Saved (Checked Out)', '#0369a1', null);
             }
           }
         } catch (err) {
@@ -10170,8 +10856,150 @@ ${baseTag}
         if (state.stopRequested) { importState.resumeIndex = i; break; }
         await processOneArticleItem(i);
         importState.resumeIndex = i + 1;
-        const step4Pct = Math.min(99, 35 + Math.round(((i + 1) / Math.max(1, importState.items.length)) * 64));
+        const step4Pct = Math.min(autoLinkArticles ? 78 : 99, 35 + Math.round(((i + 1) / Math.max(1, importState.items.length)) * (autoLinkArticles ? 43 : 64)));
         setTabProgress('import', Math.max(tabProgress.import, step4Pct));
+      }
+
+      // STEP 5 (Pass 2): Resolve verified article-to-article links, validate read-back, then Check-In / Publish
+      if (autoLinkArticles && !state.stopRequested && importState.pass1Manifest && importState.pass1Manifest.length > 0) {
+        setImportStatus('Pass 2: Indexing verified articles & resolving cross-links...', 'info');
+        addImportLog('🔗', `Pass 2: Resolving verified article links across ${importState.pass1Manifest.length} manifest entry(s)...`, '#0369a1');
+        const impApiReady = await probeEgainApi(baseFolderObj.folderId, destTr);
+        const aliasCache = new Map();
+
+        // Hydrate missing numericId / articleId / linkAlias for all manifest entries (including Skip Existing targets)
+        if (impApiReady) {
+          const uniqueFolderIds = Array.from(new Set(importState.pass1Manifest.map((e) => e.folderId).filter(Boolean)));
+          for (const fId of uniqueFolderIds) {
+            if (state.stopRequested) break;
+            try {
+              const apiArts = await apiListArticlesInFolder(fId);
+              for (const a of apiArts) {
+                const v0 = a.versions && Array.isArray(a.versions.version) ? a.versions.version[0] : {};
+                const aTitle = cleanText((v0 && v0.name) || a.name || '');
+                const aAlt = extractAltIdFromApiArticle(a);
+                const aNum = a.id ? String(a.id) : '';
+                const aAlias = cleanText(a.linkAlias || (v0 && v0.linkAlias) || '');
+                for (const m of importState.pass1Manifest) {
+                  if (m.folderId === fId && cleanText(m.title) === aTitle) {
+                    if (!m.articleId && aAlt) m.articleId = aAlt;
+                    if (!m.numericId && aNum) m.numericId = aNum;
+                    if (!m.linkAlias && aAlias) m.linkAlias = aAlias;
+                  }
+                }
+              }
+            } catch (_) {}
+          }
+        }
+
+        // Persist verified import manifest for future standalone Bulk Actions runs
+        const rootManifestPath = `${baseFolderObj.path} > ${importState.rootFolderName}`;
+        saveImportManifest(rootManifestPath, importState.pass1Manifest);
+        if (baseFolderObj.folderId) saveImportManifest(baseFolderObj.folderId, importState.pass1Manifest);
+
+        const verifiedIndex = buildVerifiedArticleIndex(importState.pass1Manifest, []);
+        const editableEntries = importState.pass1Manifest.filter((e) => !e.skipped);
+
+        for (let mIdx = 0; mIdx < editableEntries.length; mIdx++) {
+          if (state.stopRequested) break;
+          await waitWhilePaused();
+          if (state.stopRequested) break;
+          const entry = editableEntries[mIdx];
+          setImportStatus(`Pass 2 (${mIdx + 1}/${editableEntries.length}): ${entry.title}`, 'info');
+          const p2Pct = Math.min(99, 78 + Math.round(((mIdx + 1) / Math.max(1, editableEntries.length)) * 21));
+          setTabProgress('import', Math.max(tabProgress.import, p2Pct));
+
+          try {
+            let liveHtml = entry.preLinkHtml || '';
+            if (impApiReady && (entry.numericId || entry.articleId)) {
+              try {
+                const detailData = await egainApiGet(`/system/ws/v20/internal/kb/article/${encodeURIComponent(entry.numericId || entry.articleId)}/latest?$attribute=all&$lang=en-us&expandMacros=no`);
+                const dArt = Array.isArray(detailData.article) ? detailData.article[0] : (detailData.article || {});
+                const dVer = dArt && dArt.versions && Array.isArray(dArt.versions.version) ? dArt.versions.version[0] : {};
+                if (dVer && dVer.content) liveHtml = String(dVer.content).trim();
+              } catch (_) {}
+            }
+
+            const rw = await rewriteArticleLinksInHtml(
+              liveHtml,
+              { articleId: entry.articleId, numericId: entry.numericId, title: entry.title, relFolder: entry.relFolder },
+              verifiedIndex,
+              aliasCache
+            );
+            for (const ar of rw.auditRows) {
+              if (ar.action === 'flag') {
+                addImportLog('🚩', `${ar.sourceArticle} | href="${ar.originalHref}" | ${ar.outcome}`, '#b45309');
+              }
+            }
+
+            const needsFinalize = postMode === 'checkin' || postMode === 'publish';
+            if (!rw.changed && !needsFinalize) continue;
+
+            const folderObj = { path: entry.folderPath, folderId: entry.folderId, name: (entry.folderPath || '').split(' > ').pop() || '' };
+            await ensureAncestorChainExpanded(entry.folderPath);
+            await selectFolderAndWait(folderObj);
+            const rowTr = await waitFor(() => getArticleRows().find((tr) => {
+              const m = parseArticleRowMetadata(tr);
+              return (entry.articleId && m.articleId === entry.articleId) || cleanText(m.title) === cleanText(entry.title);
+            }), 5000, 100);
+            if (!rowTr) throw new Error(`Article row not found in Pass 2: ${entry.title}`);
+            const rowMeta = parseArticleRowMetadata(rowTr);
+            await openArticleForAction(rowMeta);
+
+            let linkVerified = true;
+            if (rw.changed) {
+              importState.preChangeBackup.articles.push({
+                articleId: entry.articleId,
+                numericId: entry.numericId,
+                title: entry.title,
+                folderPath: entry.folderPath,
+                preHtml: liveHtml,
+              });
+              savePreLinkBackupToStorage(importState.preChangeBackup);
+              const editReady = await ensureEditModeFor('Check-In');
+              if (!editReady) throw new Error('Could not enter Edit mode in Pass 2');
+              await setEditorBodyHtml(rw.html);
+              await performSave();
+              const savedHtml = readOpenArticleBodyHtml();
+              const ver = verifyArticleLinksInSavedHtml(savedHtml, rw.expectedTokens);
+              linkVerified = ver.ok;
+              if (!ver.ok) {
+                c.errors++;
+                addImportLog('⚠️', `Pass 2 read-back verification FAILED (${entry.title}) — missing ${ver.missing.length} link token(s)`, '#b91c1c');
+              } else {
+                for (const ar of rw.auditRows) {
+                  if (ar.action !== 'flag') {
+                    addImportLog('🔗', `${ar.sourceArticle} | href="${ar.originalHref}" -> ${ar.resolvedTargetId} | ${ar.action} | ${ar.outcome}`, '#047857');
+                  }
+                }
+              }
+            }
+
+            const inZzzHere = /\bZzz Archive\b/i.test(entry.folderPath || '');
+            const blockPublish = postMode === 'publish' && (inZzzHere || !linkVerified || rw.unresolved.length > 0);
+            if (blockPublish) {
+              c.errors++;
+              addImportLog('🛑', `Publish held back for "${entry.title}" (${inZzzHere ? 'Zzz Archive' : !linkVerified ? 'read-back failed' : `${rw.unresolved.length} unresolved link(s)`}) — Checking In as Draft instead.`, '#b45309');
+            }
+            const finalAction = blockPublish ? 'checkin' : postMode;
+            if (finalAction === 'publish') {
+              let res = await performPublish();
+              for (let rTry = 0; res !== 'done' && rTry < 2; rTry++) { await sleep(1000 + rTry * 700); res = await performPublish(); }
+              if (res !== 'done') { c.errors++; addImportLog('⚠️', `Pass 2 Publish failed: ${entry.title}`, '#b91c1c'); }
+            } else if (finalAction === 'checkin') {
+              let res = await performCheckIn();
+              for (let rTry = 0; res !== 'done' && rTry < 2; rTry++) { await sleep(1000 + rTry * 700); res = await performCheckIn(); }
+              if (res !== 'done') { c.errors++; addImportLog('⚠️', `Pass 2 Check-In failed: ${entry.title}`, '#b91c1c'); }
+            }
+          } catch (err) {
+            c.errors++;
+            addImportLog('⚠️', `Pass 2 error (${entry.title}): ${err.message || err}`, '#b91c1c');
+          }
+          updateImportStatsUI();
+        }
+        // Re-persist manifest with all resolved linkAlias UUIDs
+        saveImportManifest(rootManifestPath, importState.pass1Manifest);
+        if (baseFolderObj.folderId) saveImportManifest(baseFolderObj.folderId, importState.pass1Manifest);
       }
 
       const elapsed = formatDuration(getRunElapsedMs('import'));
