@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.7.3';
+  const VERSION = '8.7.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -7032,16 +7032,10 @@ ${baseTag}
   .pv-ro-pill{font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:999px;background:#334155;color:#cbd5e1;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
   .pv-ro-pill.is-edit{background:rgba(37,99,235,0.32);color:#93c5fd;}
   .pv-code-r{display:inline-flex;align-items:center;gap:8px;}
-  .pv-wrap-btn{background:transparent;color:#94a3b8;border:1px solid #3f3f46;border-radius:4px;padding:1.5px 7px;font-size:10px;font-weight:600;cursor:pointer;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
-  .pv-wrap-btn:hover{color:#e2e8f0;border-color:#64748b;}
-  .pv-wrap-btn.is-on{background:rgba(37,99,235,0.28);color:#93c5fd;border-color:#3b82f6;}
-  .pv-code-wrap.is-wrap .pv-gutter{display:none;}
-  .pv-code-wrap.is-wrap .pv-code-hl,.pv-code-wrap.is-wrap .pv-editor{white-space:pre-wrap;word-break:break-word;overflow-x:hidden;}
   .pv-code-wrap:not(.is-editing) .pv-editor{caret-color:transparent;}
   .pv-code-body{position:relative;display:flex;min-height:calc(100vh - 170px);max-height:calc(100vh - 145px);overflow:hidden;background:#1e1e1e;}
-  .pv-gutter{width:46px;flex-shrink:0;background:#1e1e1e;border-right:1px solid #2d2d30;color:#6e7681;text-align:right;padding:14px 10px 14px 0;font-size:12.5px;line-height:1.6;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;user-select:none;overflow:hidden;white-space:pre;}
   .pv-code-stage{position:relative;flex:1;min-width:0;overflow:hidden;}
-  .pv-code-hl,.pv-editor{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:14px 18px;border:none;font-size:12.5px;line-height:1.6;tab-size:2;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;white-space:pre;overflow:auto;word-wrap:normal;letter-spacing:0;}
+  .pv-code-hl,.pv-editor{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:14px 18px;border:none;font-size:12.5px;line-height:1.6;tab-size:2;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;overflow-y:auto;overflow-x:hidden;letter-spacing:0;}
   .pv-code-hl{pointer-events:none;color:#d4d4d4;background:#1e1e1e;z-index:1;}
   .pv-editor{background:transparent;color:transparent;caret-color:#ffffff;resize:none;outline:none;z-index:2;}
   .pv-editor::selection{background:rgba(38,79,120,0.72);color:transparent;}
@@ -7133,12 +7127,10 @@ ${baseTag}
     <div class="pv-code-top">
       <div class="pv-code-tab"><span>article.html</span><span class="pv-ro-pill" id="pv-ro-pill">Read-Only</span></div>
       <div class="pv-code-r">
-        <button type="button" class="pv-wrap-btn" id="pv-btn-wrap" title="Toggle word wrap">Wrap</button>
         <span id="pv-code-meta">HTML · UTF-8</span>
       </div>
     </div>
     <div class="pv-code-body">
-      <div class="pv-gutter" id="pv-gutter">1</div>
       <div class="pv-code-stage">
         <pre class="pv-code-hl" id="pv-code-hl" aria-hidden="true"></pre>
         <textarea class="pv-editor" id="pv-view-html" readonly spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="Raw HTML"></textarea>
@@ -7214,7 +7206,6 @@ ${baseTag}
   };
   var editBtn=document.getElementById('pv-btn-edit');
   var roPill=document.getElementById('pv-ro-pill');
-  var wrapBtn=document.getElementById('pv-btn-wrap');
   var isEditMode=false;
   var resetBtn=document.getElementById('pv-btn-reset');
   var applyGroup=document.getElementById('pv-apply-group');
@@ -7238,15 +7229,6 @@ ${baseTag}
     try{var sm=localStorage.getItem('epilot_pv_apply_mode');if(sm&&['checkin','publish','save','edit'].indexOf(sm)>=0&&!(inZzzArchive&&sm==='publish'))applyModeEl.value=sm;}catch(_){}
     fitApplySelectWidth();
     applyModeEl.addEventListener('change',function(){if(inZzzArchive&&applyModeEl.value==='publish'){applyModeEl.value='checkin';return;}fitApplySelectWidth();try{localStorage.setItem('epilot_pv_apply_mode',applyModeEl.value);}catch(_){}});
-  }
-  if(wrapBtn&&pvCodeWrap){
-    var applyWrap=function(on){
-      pvCodeWrap.classList.toggle('is-wrap',on);
-      wrapBtn.classList.toggle('is-on',on);
-      try{localStorage.setItem('epilot_pv_wrap',on?'1':'0');}catch(_){}
-    };
-    try{if(localStorage.getItem('epilot_pv_wrap')==='1')applyWrap(true);}catch(_){}
-    wrapBtn.addEventListener('click',function(){applyWrap(!pvCodeWrap.classList.contains('is-wrap'));});
   }
   var setEditMode=function(on){
     isEditMode=Boolean(on);
