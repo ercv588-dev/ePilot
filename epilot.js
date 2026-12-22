@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.1.12';
+  const VERSION = '9.1.13';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -7529,7 +7529,7 @@ window.addEventListener('message', (e) => {
       const isActive = f.status === 'scanning';
       const hasActiveArt = showArts && visibleArts.some((a) => a.status === 'active');
       const folderSpotlight = isActive && !hasActiveArt;
-      const icon = isActive ? TR_SVG.spin : f.status === 'done' ? TR_SVG.done : f.status === 'error' ? TR_SVG.err : TR_SVG.pend;
+      const icon = folderSpotlight ? TR_SVG.spin : isActive ? '<span style="width:14px;height:14px;flex-shrink:0;"></span>' : f.status === 'done' ? TR_SVG.done : f.status === 'error' ? TR_SVG.err : TR_SVG.pend;
       const bg = folderSpotlight ? '#dbeafe' : hasFolderErr ? '#fff1f2' : 'transparent';
       const border = 'none';
       const color = folderSpotlight ? '#1d4ed8' : hasFolderErr ? '#be123c' : (isActive || f.status === 'done') ? '#0f172a' : '#475569';
