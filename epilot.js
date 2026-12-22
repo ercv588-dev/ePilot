@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.6.4';
+  const VERSION = '8.6.5';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3352,8 +3352,6 @@ function renderReader(a) {
 
   const bodyHtml = viewMode === 'rendered'
     ? '<div class="paper"><iframe id="paper-frame" class="paper-frame"></iframe></div>'
-    : viewMode === 'text'
-    ? '<pre class="raw wrap">' + esc(a.bodyText || '(empty)') + '</pre>'
     : '<pre class="raw">' + esc(formatHtml(a.bodyHtml)) + '</pre>';
 
   pane.innerHTML =
@@ -3368,7 +3366,6 @@ function renderReader(a) {
     '<div class="reader-bar">' +
       '<div class="vtabs">' +
         '<button class="vtab ' + (viewMode === 'rendered' ? 'active' : '') + '" data-v="rendered">Rendered</button>' +
-        '<button class="vtab ' + (viewMode === 'text' ? 'active' : '') + '" data-v="text">Plain Text</button>' +
         '<button class="vtab ' + (viewMode === 'html' ? 'active' : '') + '" data-v="html">Raw HTML</button>' +
       '</div>' +
       '<div class="reader-actions">' +
@@ -7094,7 +7091,6 @@ ${baseTag}
   <div class="pv-bar">
     <div class="pv-vtabs">
       <button type="button" class="pv-vtab active" data-v="rendered">Rendered</button>
-      <button type="button" class="pv-vtab" data-v="text">Plain Text</button>
       <button type="button" class="pv-vtab" data-v="html">Raw HTML</button>
     </div>
     <div class="pv-acts">
@@ -7119,7 +7115,6 @@ ${baseTag}
 </div>
 <div class="pv-wrap">
   <div class="pv-card" id="pv-view-rendered">${bodyHtml}</div>
-  <pre class="pv-raw wrap" id="pv-view-text"></pre>
   <div class="pv-code-wrap" id="pv-code-wrap">
     <div class="pv-code-top">
       <div class="pv-code-tab"><span class="pv-code-dots"><i style="background:#ff5f56;"></i><i style="background:#ffbd2e;"></i><i style="background:#27c93f;"></i></span><span>article.html</span></div>
@@ -7420,17 +7415,10 @@ ${baseTag}
       if(v==='rendered'){
         if(isDirty)rerenderFromCurrentHtml();
         if(pvRendEl)pvRendEl.style.display='block';
-        if(pvTxtEl)pvTxtEl.style.display='none';
-        if(pvCodeWrap)pvCodeWrap.style.display='none';
-      }else if(v==='text'){
-        if(isDirty)rerenderFromCurrentHtml();
-        if(pvTxtEl){pvTxtEl.textContent=getLivePlainText();pvTxtEl.style.display='block';}
-        if(pvRendEl)pvRendEl.style.display='none';
         if(pvCodeWrap)pvCodeWrap.style.display='none';
       }else{
         if(pvCodeWrap)pvCodeWrap.style.display='block';
         if(pvRendEl)pvRendEl.style.display='none';
-        if(pvTxtEl)pvTxtEl.style.display='none';
         syncCodeEditor();
       }
     });
