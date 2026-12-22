@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.0.0';
+  const VERSION = '2.0.1';
   const ORB_ID = 'eview-assistive-orb';
   const POS_KEY = 'eview_orb_pos_v1';
 
@@ -624,8 +624,6 @@ ${baseTag}
         <select class="pv-apply-sel" id="pv-apply-mode" title="Action after applying HTML to eGain">
           <option value="checkin">Check-In</option>
           ${inZzzArchive ? '<option value="publish" disabled>Publish</option>' : '<option value="publish">Publish</option>'}
-          <option value="save">Save Only</option>
-          <option value="edit">Draft Only</option>
         </select>
         <button type="button" class="pv-apply" id="pv-btn-apply" title="Push edited HTML to eGain">Apply to eGain</button>
       </span>
@@ -725,7 +723,7 @@ ${baseTag}
   var inZzzArchive=${inZzzArchive ? 'true' : 'false'};
   var previewFolderPath=${JSON.stringify(folderPath || '').replace(/</g, '\\u003c')};
   if(applyModeEl){
-    try{var sm=localStorage.getItem('epilot_pv_apply_mode');if(sm&&['checkin','publish','save','edit'].indexOf(sm)>=0&&!(inZzzArchive&&sm==='publish'))applyModeEl.value=sm;}catch(_){}
+    try{var sm=localStorage.getItem('epilot_pv_apply_mode');if(sm&&['checkin','publish'].indexOf(sm)>=0&&!(inZzzArchive&&sm==='publish'))applyModeEl.value=sm;}catch(_){}
     applyModeEl.addEventListener('change',function(){if(inZzzArchive&&applyModeEl.value==='publish'){applyModeEl.value='checkin';return;}try{localStorage.setItem('epilot_pv_apply_mode',applyModeEl.value);}catch(_){}});
   }
   var setEditMode=function(on){

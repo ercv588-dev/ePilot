@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.9.0';
+  const VERSION = '8.9.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3490,8 +3490,6 @@ function renderReader(a) {
           '<select class="rep-apply-sel" id="rep-apply-mode" title="Action after applying HTML to eGain">' +
             '<option value="checkin">Check-In</option>' +
             (inZzzArchive ? '<option value="publish" disabled>Publish</option>' : '<option value="publish">Publish</option>') +
-            '<option value="save">Save Only</option>' +
-            '<option value="edit">Draft Only</option>' +
           '</select>' +
           '<button class="rep-apply" id="btn-apply" title="Push edited HTML to eGain">Apply to eGain</button>' +
         '</span>' +
@@ -3561,7 +3559,7 @@ function renderReader(a) {
   if (applyModeEl) {
     try {
       const sm = localStorage.getItem('epilot_pv_apply_mode');
-      if (sm && ['checkin', 'publish', 'save', 'edit'].includes(sm) && !(inZzzArchive && sm === 'publish')) applyModeEl.value = sm;
+      if (sm && ['checkin', 'publish'].includes(sm) && !(inZzzArchive && sm === 'publish')) applyModeEl.value = sm;
     } catch (_) {}
     applyModeEl.addEventListener('change', () => {
       if (inZzzArchive && applyModeEl.value === 'publish') { applyModeEl.value = 'checkin'; return; }
@@ -7565,8 +7563,6 @@ ${baseTag}
         <select class="pv-apply-sel" id="pv-apply-mode" title="Action after applying HTML to eGain">
           <option value="checkin">Check-In</option>
           ${inZzzArchive ? '<option value="publish" disabled>Publish</option>' : '<option value="publish">Publish</option>'}
-          <option value="save">Save Only</option>
-          <option value="edit">Draft Only</option>
         </select>
         <button type="button" class="pv-apply" id="pv-btn-apply" title="Push edited HTML to eGain">Apply to eGain</button>
       </span>
@@ -7674,7 +7670,7 @@ ${baseTag}
   var inZzzArchive=${inZzzArchive ? 'true' : 'false'};
   var previewFolderPath=${JSON.stringify(folderPath || '').replace(/</g, '\\u003c')};
   if(applyModeEl){
-    try{var sm=localStorage.getItem('epilot_pv_apply_mode');if(sm&&['checkin','publish','save','edit'].indexOf(sm)>=0&&!(inZzzArchive&&sm==='publish'))applyModeEl.value=sm;}catch(_){}
+    try{var sm=localStorage.getItem('epilot_pv_apply_mode');if(sm&&['checkin','publish'].indexOf(sm)>=0&&!(inZzzArchive&&sm==='publish'))applyModeEl.value=sm;}catch(_){}
     applyModeEl.addEventListener('change',function(){if(inZzzArchive&&applyModeEl.value==='publish'){applyModeEl.value='checkin';return;}try{localStorage.setItem('epilot_pv_apply_mode',applyModeEl.value);}catch(_){}});
   }
   var setEditMode=function(on){
