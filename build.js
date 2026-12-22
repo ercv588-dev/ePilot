@@ -411,7 +411,7 @@ if (fs.existsSync(eviewSrcPath)) {
         <li>Click <b>eView</b> in your Bookmarks Bar to show the floating blue eye orb.</li>
         <li><b>Click the orb</b> anytime to open the <b>Live Editor</b> in a new tab (VS Code Dark+ HTML + Rendered preview, Properties, Copy HTML, Download PDF, and Open in eGain).</li>
         <li>Click <b>Edit</b> to unlock both panes for live two-way editing, then click <b>Apply to eGain</b> (choose Check-In or Publish — Publish is automatically blocked in Zzz Archive).</li>
-        <li><b>Drag the orb</b> anywhere on screen to reposition it. Click the <b>eView</b> bookmarklet again anytime to hide or show it.</li>
+        <li><b>Drag the orb</b> anywhere on screen to reposition it. <b>Right-click the orb</b> (or click the <b>eView</b> bookmarklet again) to hide it anytime.</li>
       </ol>
     </div>
 

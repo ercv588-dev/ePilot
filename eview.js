@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.1.6';
+  const VERSION = '2.1.7';
   const ORB_ID = 'eview-assistive-orb';
   const POS_KEY = 'eview_orb_pos_v1';
 
@@ -1141,4 +1141,9 @@ ${baseTag}
 
   orb.addEventListener('pointerup', (e) => finishPointer(e, false));
   orb.addEventListener('pointercancel', (e) => finishPointer(e, true));
+  orb.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    orb.remove();
+    styleEl.remove();
+  });
 })();
