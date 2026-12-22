@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.0.2';
+  const VERSION = '9.0.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3473,9 +3473,10 @@ function renderReader(a) {
   ) : '';
 
   const isSplit = viewMode === 'split';
+  const fullArticlePath = [a.folderPath, a.title].filter(Boolean).join(' > ');
   pane.innerHTML =
     '<div class="reader-head">' +
-      (a.folderPath ? '<div class="reader-bc" id="rep-bc" title="Click to copy folder path">' + esc(a.folderPath.replace(/\\s*>\\s*/g, ' › ')) + '</div>' : '') +
+      (fullArticlePath ? '<div class="reader-bc" id="rep-bc" title="Click to copy article path">' + esc(fullArticlePath.replace(/\\s*>\\s*/g, ' › ')) + '</div>' : '') +
       '<div class="reader-title-wrap">' +
         '<h2 title="' + esc(a.title || '(Untitled)') + '">' + esc(a.title || '(Untitled)') + '</h2>' +
         '<span class="badge b-id" style="flex-shrink:0;">' + esc(a.articleId || 'No ID') + '</span>' + statusBadge +
@@ -3552,8 +3553,8 @@ function renderReader(a) {
   if (bcEl) {
     bcEl.addEventListener('click', () => {
       const origBc = bcEl.textContent;
-      const ok = () => { bcEl.textContent = '\u2713 Copied path: ' + (a.folderPath || ''); setTimeout(() => { bcEl.textContent = origBc; }, 1400); };
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(a.folderPath || '').then(ok, () => {});
+      const ok = () => { bcEl.textContent = '\u2713 Copied path: ' + fullArticlePath; setTimeout(() => { bcEl.textContent = origBc; }, 1400); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(fullArticlePath).then(ok, () => {});
     });
   }
 
@@ -7669,7 +7670,7 @@ ${baseTag}
 <body class="is-split-body">
 <div class="pv-sticky">
   <div class="pv-head">
-    ${folderPath ? `<div class="pv-bc" id="pv-bc" title="Click to copy folder path">${escapeHtml(folderPath.replace(/\s*>\s*/g, ' › '))}</div>` : ''}
+    ${[folderPath, artTitle].filter(Boolean).length ? `<div class="pv-bc" id="pv-bc" title="Click to copy article path">${escapeHtml([folderPath, artTitle].filter(Boolean).join(' > ').replace(/\s*>\s*/g, ' › '))}</div>` : ''}
     <div class="pv-title-wrap">
       <h2 class="pv-title-txt" title="${escapeHtml(artTitle)}">${escapeHtml(artTitle)}</h2>
       ${artId ? `<span class="pv-pill pv-pill-id">${escapeHtml(artId)}</span>` : ''}
@@ -7793,6 +7794,7 @@ ${baseTag}
   var applyBtn=document.getElementById('pv-btn-apply');
   var inZzzArchive=${inZzzArchive ? 'true' : 'false'};
   var previewFolderPath=${JSON.stringify(folderPath || '').replace(/</g, '\\u003c')};
+  var previewFullPath=${JSON.stringify([folderPath, artTitle].filter(Boolean).join(' > ')).replace(/</g, '\\u003c')};
   if(applyModeEl){
     try{var sm=localStorage.getItem('epilot_pv_apply_mode');if(sm&&['checkin','publish'].indexOf(sm)>=0&&!(inZzzArchive&&sm==='publish'))applyModeEl.value=sm;}catch(_){}
     applyModeEl.addEventListener('change',function(){if(inZzzArchive&&applyModeEl.value==='publish'){applyModeEl.value='checkin';return;}try{localStorage.setItem('epilot_pv_apply_mode',applyModeEl.value);}catch(_){}});
@@ -7870,8 +7872,8 @@ ${baseTag}
   if(bcEl){
     bcEl.addEventListener('click',function(){
       var origBc=bcEl.textContent;
-      var done=function(){bcEl.textContent='\u2713 Copied path: '+previewFolderPath;setTimeout(function(){bcEl.textContent=origBc;},1400);};
-      if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(previewFolderPath).then(done,function(){});}
+      var done=function(){bcEl.textContent='\u2713 Copied path: '+previewFullPath;setTimeout(function(){bcEl.textContent=origBc;},1400);};
+      if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(previewFullPath).then(done,function(){});}
     });
   }
   if(fmtBtn){

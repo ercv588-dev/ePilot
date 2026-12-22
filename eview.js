@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.2.1';
+  const VERSION = '2.2.2';
   const ORB_ID = 'eview-assistive-orb';
   const POS_KEY = 'eview_orb_pos_v1';
 
@@ -688,7 +688,7 @@ ${baseTag}
 <body class="is-split-body">
 <div class="pv-sticky">
   <div class="pv-head">
-    ${folderPath ? `<div class="pv-bc" id="pv-bc" title="Click to copy folder path">${escapeHtml(folderPath.replace(/\s*>\s*/g, ' › '))}</div>` : ''}
+    ${[folderPath, artTitle].filter(Boolean).length ? `<div class="pv-bc" id="pv-bc" title="Click to copy article path">${escapeHtml([folderPath, artTitle].filter(Boolean).join(' > ').replace(/\s*>\s*/g, ' › '))}</div>` : ''}
     <div class="pv-title-wrap">
       <h2 class="pv-title-txt" title="${escapeHtml(artTitle)}">${escapeHtml(artTitle)}</h2>
       ${artId ? `<span class="pv-pill pv-pill-id">${escapeHtml(artId)}</span>` : ''}
@@ -804,6 +804,7 @@ ${baseTag}
   var applyBtn=document.getElementById('pv-btn-apply');
   var inZzzArchive=${inZzzArchive ? 'true' : 'false'};
   var previewFolderPath=${JSON.stringify(folderPath || '').replace(/</g, '\\u003c')};
+  var previewFullPath=${JSON.stringify([folderPath, artTitle].filter(Boolean).join(' > ')).replace(/</g, '\\u003c')};
   if(applyModeEl){
     try{var sm=localStorage.getItem('epilot_pv_apply_mode');if(sm&&['checkin','publish'].indexOf(sm)>=0&&!(inZzzArchive&&sm==='publish'))applyModeEl.value=sm;}catch(_){}
     applyModeEl.addEventListener('change',function(){if(inZzzArchive&&applyModeEl.value==='publish'){applyModeEl.value='checkin';return;}try{localStorage.setItem('epilot_pv_apply_mode',applyModeEl.value);}catch(_){}});
@@ -878,8 +879,8 @@ ${baseTag}
   if(bcEl){
     bcEl.addEventListener('click',function(){
       var origBc=bcEl.textContent;
-      var done=function(){bcEl.textContent='\u2713 Copied path: '+previewFolderPath;setTimeout(function(){bcEl.textContent=origBc;},1400);};
-      if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(previewFolderPath).then(done,function(){});}
+      var done=function(){bcEl.textContent='\u2713 Copied path: '+previewFullPath;setTimeout(function(){bcEl.textContent=origBc;},1400);};
+      if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(previewFullPath).then(done,function(){});}
     });
   }
   if(fmtBtn){
