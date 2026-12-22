@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.2.6';
+  const VERSION = '9.2.7';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -9305,9 +9305,14 @@ ${baseTag}
   function extractMediaStats(htmlStr) {
     const tmp = document.createElement('div');
     tmp.innerHTML = String(htmlStr || '');
-    const imgs = Array.from(tmp.querySelectorAll('img')).map((el) => extractMediaBasename(el.getAttribute('src') || '')).filter(Boolean);
-    const pdfs = Array.from(tmp.querySelectorAll('a[href]')).filter((el) => el.classList.contains('pdf') || /\.pdf(\?|$)/i.test(el.getAttribute('href') || '')).map((el) => extractMediaBasename(el.getAttribute('href') || '')).filter(Boolean);
-    return { imgCount: tmp.querySelectorAll('img').length, imgs, pdfCount: pdfs.length, pdfs };
+    const imgEls = Array.from(tmp.querySelectorAll('img'));
+    const imgs = imgEls.map((el) => extractMediaBasename(el.getAttribute('src') || '')).filter(Boolean);
+    const pdfEls = Array.from(tmp.querySelectorAll('a[href]')).filter((el) => el.classList.contains('pdf') || /\.pdf(\?|$)/i.test(el.getAttribute('href') || ''));
+    const pdfs = pdfEls.map((el) => extractMediaBasename(el.getAttribute('href') || '')).filter(Boolean);
+    const isMediaUrl = (u) => /egain\.services\/media-server\//i.test(String(u || ''));
+    const mediaServerImgCount = imgEls.filter((el) => isMediaUrl(el.getAttribute('src') || '')).length;
+    const mediaServerPdfCount = pdfEls.filter((el) => isMediaUrl(el.getAttribute('href') || '')).length;
+    return { imgCount: imgEls.length, imgs, pdfCount: pdfs.length, pdfs, mediaServerImgCount, mediaServerPdfCount };
   }
 
   function verifySavedBodyMatchesInput(expectedHtml, actualHtml) {
@@ -9333,6 +9338,12 @@ ${baseTag}
     }
     if (actMed.pdfCount < expMed.pdfCount) {
       issues.push(`PDF links missing (expected ${expMed.pdfCount}, got ${actMed.pdfCount})`);
+    }
+    if (expMed.mediaServerImgCount > 0 && actMed.mediaServerImgCount < expMed.mediaServerImgCount) {
+      issues.push(`media-server image URLs not saved (expected ${expMed.mediaServerImgCount}, got ${actMed.mediaServerImgCount})`);
+    }
+    if (expMed.mediaServerPdfCount > 0 && actMed.mediaServerPdfCount < expMed.mediaServerPdfCount) {
+      issues.push(`media-server PDF URLs not saved (expected ${expMed.mediaServerPdfCount}, got ${actMed.mediaServerPdfCount})`);
     }
     if (issues.length > 0) {
       return { ok: false, reason: issues.join('; ') };
@@ -10900,7 +10911,10 @@ ${baseTag}
                   const medRes = rewriteHtmlWithMediaMap(bodyHtml, mediaState.map, { linkImgs: true, linkFiles: true, skipLinked: true });
                   if (medRes.changed) {
                     finalBodyHtml = medRes.html;
+                    await sleep(300);
+                    await ensureEditModeFor(postMode === 'publish' ? 'Publish' : 'Check-In');
                     await setEditorBodyHtml(finalBodyHtml);
+                    await sleep(250);
                   }
                   if (medRes.linkedCount > 0 || medRes.missingFiles.length > 0) {
                     mediaMatchNote = ` · assets: ${medRes.linkedCount} matched` + (medRes.missingFiles.length ? `, ${medRes.missingFiles.length} missing (${medRes.missingFiles.join(', ')})` : '');
@@ -11221,12 +11235,28 @@ ${baseTag}
                 } catch (_) {}
               }
 
+              // Safety net: if Media Server map is loaded and any local media path slipped through Pass 1, heal it before cross-linking
+              let p2MediaHealed = false;
+              let baseHtmlForLinks = liveHtml;
+              if (mediaState.map) {
+                const p2Med = rewriteHtmlWithMediaMap(liveHtml, mediaState.map, { linkImgs: true, linkFiles: true, skipLinked: true });
+                if (p2Med.changed) {
+                  baseHtmlForLinks = p2Med.html;
+                  p2MediaHealed = true;
+                  addImportLog('🖼️', `Pass 2 healed ${p2Med.linkedCount} unlinked media asset(s) on ${entry.title}`, '#0369a1');
+                }
+              }
+
               const rw = await rewriteArticleLinksInHtml(
-                liveHtml,
+                baseHtmlForLinks,
                 { articleId: entry.articleId, numericId: entry.numericId, title: entry.title, relFolder: entry.relFolder },
                 verifiedIndex,
                 aliasCache
               );
+              if (p2MediaHealed && !rw.changed) {
+                rw.changed = true;
+                rw.html = baseHtmlForLinks;
+              }
               for (const ar of rw.auditRows) {
                 if (ar.action === 'flag') {
                   addImportLog('🚩', `${ar.sourceArticle} | href="${ar.originalHref}" | ${ar.outcome}`, '#b45309');
