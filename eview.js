@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.1.5';
+  const VERSION = '2.1.6';
   const ORB_ID = 'eview-assistive-orb';
   const POS_KEY = 'eview_orb_pos_v1';
 
@@ -598,7 +598,7 @@ ${baseTag}
   .pv-lb-x{border:1px solid #cbd5e1;background:#ffffff;color:#334155;border-radius:7px;width:28px;height:28px;cursor:pointer;font-size:16px;line-height:1;}
   .pv-lb-body{padding:16px;overflow:auto;text-align:center;background:#ffffff;}
   .pv-lb-body img{max-width:100%;max-height:74vh;height:auto;border-radius:6px;}
-  @media print{body.is-split-body{display:block !important;height:auto !important;overflow:visible !important;}.pv-sticky,.pv-lb,.pv-code-wrap,.pv-split-bar{display:none !important;}.pv-wrap,.pv-wrap.is-split{display:block !important;height:auto !important;padding:0 !important;overflow:visible !important;}.pv-rend-pane{padding:0 !important;overflow:visible !important;height:auto !important;}.pv-card{display:block !important;border:none;box-shadow:none;padding:12px 16px;max-width:none;}}
+  @media print{html,body,body.is-split-body{display:block !important;height:auto !important;overflow:visible !important;background:#ffffff !important;}.pv-sticky,.pv-lb,.pv-code-wrap,.pv-split-bar{display:none !important;}.pv-wrap,.pv-wrap.is-split{display:block !important;height:auto !important;padding:0 !important;overflow:visible !important;background:#ffffff !important;}.pv-rend-pane{padding:0 !important;overflow:visible !important;height:auto !important;background:#ffffff !important;}.pv-card{display:block !important;border:none !important;border-radius:0 !important;box-shadow:none !important;padding:12px 16px !important;max-width:none !important;background:#ffffff !important;}}
 </style>
 </head>
 <body class="is-split-body">
