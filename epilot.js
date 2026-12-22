@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.9.9';
+  const VERSION = '9.0.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3813,7 +3813,7 @@ function renderReader(a) {
     const origLbl = applyBtn.textContent;
     applyBtn.textContent = 'Applying\u2026';
     try {
-      const res = await window.opener.__epilotApplyPreviewHtml(numericId, currentHtml, mode, a.folderPath || '');
+      const res = await window.opener.__epilotApplyPreviewHtml(numericId, currentHtml, mode, a.folderPath || '', a.articleId || '', a.title || '');
       if (res && res.ok) {
         setEditMode(false);
         a._origBodyHtml = currentHtml;
@@ -7295,7 +7295,64 @@ window.addEventListener('message', (e) => {
   }
   window.__epilotOpenProtectedMedia = openProtectedMediaUrl;
 
-  window.__epilotApplyPreviewHtml = async (expectedNumericId, newHtml, afterAction = 'checkin', expectedFolderPath = '') => {
+  async function navigateToArticleInEgain(expectedNumericId, expectedArticleId, expectedTitle, expectedFolderPath) {
+    const isTargetOpen = () => {
+      const liveId = parseArticleIdFromUrl() || '';
+      if (expectedNumericId && liveId === expectedNumericId) return true;
+      if (!expectedNumericId && expectedTitle) {
+        const tEl = document.querySelector('.article-name-component_input-span');
+        const shown = cleanText(tEl ? (tEl.getAttribute('title') || tEl.textContent) : '');
+        return Boolean(shown && shown.toLowerCase() === expectedTitle.toLowerCase());
+      }
+      return false;
+    };
+    if (isTargetOpen()) return true;
+
+    const findMatchingRow = () => {
+      const rows = getArticleRows();
+      const wantAlt = cleanText(expectedArticleId || '').toLowerCase();
+      const wantTitle = cleanText(expectedTitle || '').toLowerCase();
+      return rows.find((tr) => {
+        const m = parseArticleRowMetadata(tr);
+        if (wantAlt && m.articleId && m.articleId.toLowerCase() === wantAlt) return true;
+        if (expectedNumericId && (tr.innerHTML || '').includes(expectedNumericId)) return true;
+        if (wantTitle && m.title && m.title.toLowerCase() === wantTitle) return true;
+        return false;
+      }) || null;
+    };
+
+    let targetRow = findMatchingRow();
+    if (!targetRow && expectedFolderPath) {
+      const wantPath = cleanText(expectedFolderPath).toLowerCase();
+      const folderRows = getFolderRows();
+      const targetFolder = folderRows.find((tr) => cleanText(computeFolderPath(tr) || '').toLowerCase() === wantPath);
+      if (targetFolder) {
+        const clickTarget = targetFolder.querySelector('.listViewForTree .common-ellipses') || targetFolder;
+        targetFolder.scrollIntoView({ block: 'nearest' });
+        clickTarget.click();
+        await waitFor(() => Boolean(findMatchingRow()), 6000, 100);
+        await sleep(250);
+        targetRow = findMatchingRow();
+      }
+    }
+    if (!targetRow) return false;
+
+    const meta = parseArticleRowMetadata(targetRow);
+    const prevBody = readOpenArticleBodyHtml();
+    targetRow.scrollIntoView({ block: 'nearest' });
+    (meta.clickEl || targetRow).click();
+    await handleModifiedFormDialog(1200);
+    const switched = await waitFor(() => isTargetOpen() && Boolean(document.querySelector('iframe.cke_wysiwyg_frame, textarea.cke_source')), 10000, 100);
+    if (!switched) return false;
+    await waitFor(() => {
+      const cur = readOpenArticleBodyHtml();
+      return Boolean(cur && cur !== prevBody);
+    }, 4000, 80);
+    await sleep(300);
+    return isTargetOpen();
+  }
+
+  window.__epilotApplyPreviewHtml = async (expectedNumericId, newHtml, afterAction = 'checkin', expectedFolderPath = '', expectedArticleId = '', expectedTitle = '') => {
     try {
       const selTr = getSelectedFolderRow();
       const liveFolderPath = selTr ? (computeFolderPath(selTr) || (getFolderInfo(selTr) && getFolderInfo(selTr).name) || '') : '';
@@ -7303,8 +7360,17 @@ window.addEventListener('message', (e) => {
         return { ok: false, reason: 'SAFETY STOP: Publishing inside Zzz Archive is permanently blocked. Switch to Check-In.' };
       }
       const liveId = parseArticleIdFromUrl() || '';
-      if (expectedNumericId && liveId && liveId !== expectedNumericId) {
-        return { ok: false, reason: 'A different article is currently open in eGain. Switch back to this article first.' };
+      if (expectedNumericId && liveId !== expectedNumericId) {
+        const navigated = await navigateToArticleInEgain(expectedNumericId, expectedArticleId, expectedTitle, expectedFolderPath);
+        if (!navigated) {
+          return { ok: false, reason: 'Could not auto-open this article in eGain. Click Open in eGain \u2197 first, then click Apply to eGain.' };
+        }
+        // Re-check Zzz Archive after navigating to the target folder
+        const newSelTr = getSelectedFolderRow();
+        const newLivePath = newSelTr ? (computeFolderPath(newSelTr) || (getFolderInfo(newSelTr) && getFolderInfo(newSelTr).name) || '') : '';
+        if (afterAction === 'publish' && /\bZzz Archive\b/i.test(newLivePath)) {
+          return { ok: false, reason: 'SAFETY STOP: Publishing inside Zzz Archive is permanently blocked. Switch to Check-In.' };
+        }
       }
       const isEditableNow = () => {
         const f = document.querySelector('iframe.cke_wysiwyg_frame');
@@ -7804,7 +7870,8 @@ ${baseTag}
   document.addEventListener('keydown',function(e){if(e.key==='Escape')closeLb();});
   var openLb=function(t,h){document.getElementById('pv-lb-t').textContent=t||'Figure';document.getElementById('pv-lb-b').innerHTML=h||'';lb.classList.add('open');};
   var mediaTok=${JSON.stringify(mediaTok).replace(/</g, '\\u003c')};
-  var previewArtId=${JSON.stringify(parseArticleIdFromUrl() || artId || '').replace(/</g, '\\u003c')};
+  var previewArtId=${JSON.stringify(artId || '').replace(/</g, '\\u003c')};
+  var previewArtTitle=${JSON.stringify(artTitle || '').replace(/</g, '\\u003c')};
   var previewNumericId=${JSON.stringify(numericId || '').replace(/</g, '\\u003c')};
   var hydrateRenderedCard=function(){
     if(!pvRendEl)return;
@@ -7986,7 +8053,7 @@ ${baseTag}
         showEditMsg('SAFETY STOP: Publishing inside Zzz Archive is permanently blocked. Switch to Check-In.','err');
         return;
       }
-      var res=await window.opener.__epilotApplyPreviewHtml(previewNumericId,currentHtml,mode,previewFolderPath);
+      var res=await window.opener.__epilotApplyPreviewHtml(previewNumericId,currentHtml,mode,previewFolderPath,previewArtId,previewArtTitle);
       if(res&&res.ok){
         setEditMode(false);
         origHtml=currentHtml;
