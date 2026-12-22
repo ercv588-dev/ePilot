@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.2.1';
+  const VERSION = '9.2.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -10565,6 +10565,9 @@ ${baseTag}
           ? item.relFolderParts
           : item.relFolderParts.slice(1);
         const treeEntry = treeEntries.find((t) => t.path === item.relFolderKey);
+        for (const te of treeEntries) {
+          if (te !== treeEntry && te.status === 'scanning') { te.status = 'pending'; te.currentArticle = ''; }
+        }
         if (treeEntry) {
           treeEntry.status = 'scanning';
           treeEntry.currentArticle = item.fileName.replace(/\.(html?|xhtml)$/i, '');
@@ -10948,6 +10951,9 @@ ${baseTag}
             treeEntry.status = hasErr ? 'error' : 'done';
             treeEntry.currentArticle = '';
             state.stats.foldersDone = treeEntries.filter((t) => t.status === 'done' || t.status === 'error').length;
+          } else {
+            treeEntry.status = 'pending';
+            treeEntry.currentArticle = '';
           }
         }
         updateImportStatsUI();
@@ -11100,6 +11106,9 @@ ${baseTag}
             if (state.stopRequested) break;
             const entry = pass2Entries[mIdx];
             const p2TreeEntry = treeEntries.find((t) => t.path === entry.treePath);
+            for (const te of treeEntries) {
+              if (te !== p2TreeEntry && te.status === 'scanning') { te.status = 'pending'; te.currentArticle = ''; }
+            }
             if (p2TreeEntry) {
               p2TreeEntry.status = 'scanning';
               p2TreeEntry.currentArticle = `Linking: ${entry.title}`;
@@ -11212,6 +11221,9 @@ ${baseTag}
                 p2TreeEntry.status = hasErr ? 'error' : 'done';
                 p2TreeEntry.currentArticle = '';
                 state.stats.foldersDone = treeEntries.filter((t) => t.status === 'done' || t.status === 'error').length;
+              } else {
+                p2TreeEntry.status = 'pending';
+                p2TreeEntry.currentArticle = '';
               }
               renderLiveTree(false);
             }
