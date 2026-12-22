@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.1.13';
+  const VERSION = '9.1.14';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -5500,6 +5500,37 @@ window.addEventListener('message', (e) => {
     return '';
   }
 
+  function parseSameOriginAuthoringArticleUrl(rawHref) {
+    const raw = String(rawHref || '').trim();
+    if (!raw) return { eligible: false };
+    let pathAndRest = '';
+    if (/^https?:\/\//i.test(raw)) {
+      if (typeof location !== 'undefined' && location.origin && !raw.toLowerCase().startsWith(location.origin.toLowerCase() + '/')) {
+        return { eligible: false };
+      }
+      pathAndRest = raw.replace(/^https?:\/\/[^/]+/i, '');
+    } else if (raw.startsWith('/system/web/apps/kb/work/')) {
+      pathAndRest = raw;
+    } else {
+      return { eligible: false };
+    }
+    if (!/^\/system\/web\/apps\/kb\/work\//i.test(pathAndRest)) return { eligible: false };
+    const qIdx = pathAndRest.indexOf('?');
+    const hIdx = pathAndRest.indexOf('#');
+    let splitIdx = -1;
+    if (qIdx >= 0 && hIdx >= 0) splitIdx = Math.min(qIdx, hIdx);
+    else if (qIdx >= 0) splitIdx = qIdx;
+    else if (hIdx >= 0) splitIdx = hIdx;
+    const pathOnly = splitIdx >= 0 ? pathAndRest.slice(0, splitIdx) : pathAndRest;
+    const suffix = splitIdx >= 0 ? pathAndRest.slice(splitIdx) : '';
+    const m = pathOnly.match(/\/article\/(\d+)\/?$/i);
+    if (!m) return { eligible: false };
+    if (suffix) {
+      return { eligible: true, error: 'unsupported_query_or_fragment', detail: `Query/fragment "${suffix}" on authoring URL is not verified for native eGainArticleLink` };
+    }
+    return { eligible: true, error: '', isAuthoringUrl: true, numericId: m[1] };
+  }
+
   function resolveRelativeHtmHref(rawHref, sourceRelFolder) {
     const raw = String(rawHref || '').trim();
     if (!raw) return { eligible: false };
@@ -5638,6 +5669,8 @@ window.addEventListener('message', (e) => {
       const dArt = Array.isArray(data.article) ? data.article[0] : (data.article || {});
       const dVer = dArt && dArt.versions && Array.isArray(dArt.versions.version) ? dArt.versions.version[0] : {};
       const alias = cleanText(dArt.linkAlias || dVer.linkAlias || '');
+      const altId = extractAltIdFromApiArticle(dArt);
+      if (altId && !target.articleId) target.articleId = altId;
       if (alias) {
         target.linkAlias = alias;
         aliasCache.set(lookupId, alias);
@@ -5666,6 +5699,38 @@ window.addEventListener('message', (e) => {
       }
 
       const rawHref = a.getAttribute('href') || a.getAttribute('data-cke-saved-href') || '';
+      const authParsed = parseSameOriginAuthoringArticleUrl(rawHref);
+      if (authParsed.eligible) {
+        if (authParsed.error) {
+          unresolved.push({ href: rawHref, reason: authParsed.error, detail: authParsed.detail });
+          auditRows.push({ sourceArticle: srcLabel, originalHref: rawHref, resolvedTargetId: '', action: 'flag', outcome: `${authParsed.error}: ${authParsed.detail}` });
+          continue;
+        }
+        const authTarget = { numericId: authParsed.numericId, articleId: '', title: authParsed.numericId, linkAlias: '' };
+        const linkAlias = await fetchArticleLinkAlias(authTarget, aliasCache);
+        if (!linkAlias) {
+          const detail = `Authoring URL target article "${authParsed.numericId}" could not be verified or is missing linkAlias UUID`;
+          unresolved.push({ href: rawHref, reason: 'unresolved_authoring_url', detail });
+          auditRows.push({ sourceArticle: srcLabel, originalHref: rawHref, resolvedTargetId: authParsed.numericId, action: 'flag', outcome: `unresolved_authoring_url: ${detail}` });
+          continue;
+        }
+        const token = `DO_NOT_MODIFY:ARTICLE_LINK_${linkAlias}`;
+        a.classList.add('eGainArticleLink');
+        a.setAttribute('data-url', token);
+        a.setAttribute('href', 'void(0)');
+        a.setAttribute('data-cke-saved-href', 'void(0)');
+        linkedCount++;
+        expectedTokens.push(token);
+        auditRows.push({
+          sourceArticle: srcLabel,
+          originalHref: rawHref,
+          resolvedTargetId: authTarget.articleId || authParsed.numericId,
+          action: 'upgraded (authoring_url)',
+          outcome: `ok (${token})`,
+        });
+        continue;
+      }
+
       const resolved = resolveRelativeHtmHref(rawHref, sourceInfo.relFolder || '');
       if (!resolved.eligible) continue;
 
@@ -5736,7 +5801,7 @@ window.addEventListener('message', (e) => {
 
     if (!canResume) {
       if (!window.confirm(
-        `ePilot: Link Articles in:\n\n${rootPath} (and all subfolders)\n\n• Resolves verified relative .htm links to native eGainArticleLink markup.\n• Preserves link text, media links, and existing native links.\n• Flags unresolved, ambiguous, case-collision, or out-of-scope links without guessing.\n• Save & Check-In ONLY (never auto-publishes).\n• Never overwrites another author's checkout.\n\nClick OK to proceed.`
+        `ePilot: Link Articles in:\n\n${rootPath} (and all subfolders)\n\n• Resolves verified relative .htm links & upgrades same-origin /kb/work/ authoring URLs to native eGainArticleLink markup.\n• Preserves link text, media links, and existing native links.\n• Flags unresolved, ambiguous, case-collision, or out-of-scope links without guessing.\n• Save & Check-In ONLY (never auto-publishes).\n• Never overwrites another author's checkout.\n\nClick OK to proceed.`
       )) {
         return;
       }
@@ -5849,7 +5914,7 @@ window.addEventListener('message', (e) => {
             const dArt = Array.isArray(detailData.article) ? detailData.article[0] : (detailData.article || {});
             const dVer = dArt && dArt.versions && Array.isArray(dArt.versions.version) ? dArt.versions.version[0] : {};
             const liveHtml = String((dVer && dVer.content) || '').trim();
-            if (!liveHtml || !/\.html?/i.test(liveHtml)) {
+            if (!liveHtml || (!/\.html?/i.test(liveHtml) && !/\/system\/web\/apps\/kb\/work\//i.test(liveHtml))) {
               c.skipped++;
               actionState.doneKeys.add(artKey);
               setTreeArticleStatus(folder, altId || title, title, 'skipped');
