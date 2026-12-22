@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.2.0';
+  const VERSION = '9.2.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -7607,15 +7607,24 @@ window.addEventListener('message', (e) => {
       let visibleArts = treeFilterMode === 'errors' ? arts.filter((a) => a.status === 'error') : arts;
       if (q && !folderNameHit) visibleArts = visibleArts.filter((a) => String(a.title || '').toLowerCase().includes(q));
       const showArts = visibleArts.length > 0 && (q ? true : f._expanded !== false);
+      const doneInFolder = arts.length ? arts.filter((a) => a.status === 'done' || a.status === 'skipped').length : (f.articleCount || 0);
+      const totalInFolder = Math.max(arts.length, f.articleTotal || 0);
+      const allArtsDone = totalInFolder === 0 ? f.status === 'done' : doneInFolder >= totalInFolder;
       const isActive = f.status === 'scanning';
       const hasActiveArt = showArts && visibleArts.some((a) => a.status === 'active');
       const folderSpotlight = isActive && !hasActiveArt;
-      const icon = folderSpotlight ? TR_SVG.spin : isActive ? '<span style="width:14px;height:14px;flex-shrink:0;"></span>' : f.status === 'done' ? TR_SVG.done : f.status === 'error' ? TR_SVG.err : TR_SVG.pend;
+      const icon = folderSpotlight
+        ? TR_SVG.spin
+        : hasFolderErr
+        ? TR_SVG.err
+        : (allArtsDone && !isActive)
+        ? TR_SVG.done
+        : isActive
+        ? '<span style="width:14px;height:14px;flex-shrink:0;"></span>'
+        : TR_SVG.pend;
       const bg = folderSpotlight ? '#dbeafe' : hasFolderErr ? '#fff1f2' : 'transparent';
       const border = 'none';
-      const color = folderSpotlight ? '#1d4ed8' : hasFolderErr ? '#be123c' : (isActive || f.status === 'done') ? '#0f172a' : '#475569';
-      const doneInFolder = arts.length ? arts.filter((a) => a.status === 'done' || a.status === 'skipped').length : (f.articleCount || 0);
-      const totalInFolder = Math.max(arts.length, f.articleTotal || 0);
+      const color = folderSpotlight ? '#1d4ed8' : hasFolderErr ? '#be123c' : (isActive || allArtsDone) ? '#0f172a' : '#475569';
       const badgeText = isActive && totalInFolder > 0
         ? `${doneInFolder}/${totalInFolder}`
         : doneInFolder > 0
