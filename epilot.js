@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.1.14';
+  const VERSION = '9.2.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -5788,6 +5788,22 @@ window.addEventListener('message', (e) => {
     return { ok: missing.length === 0, missing };
   }
 
+  function hasEligibleArticleLinksInHtml(html, relFolder) {
+    const raw = String(html || '');
+    if (!raw || (!/\.html?/i.test(raw) && !/\/system\/web\/apps\/kb\/work\//i.test(raw))) return false;
+    const div = document.createElement('div');
+    div.innerHTML = raw;
+    const anchors = Array.from(div.querySelectorAll('a[href], a[data-cke-saved-href]'));
+    for (const a of anchors) {
+      const existingDataUrl = a.getAttribute('data-url') || '';
+      if (a.classList.contains('eGainArticleLink') || /^DO_NOT_MODIFY:ARTICLE_LINK_/i.test(existingDataUrl)) continue;
+      const href = a.getAttribute('href') || a.getAttribute('data-cke-saved-href') || '';
+      if (parseSameOriginAuthoringArticleUrl(href).eligible) return true;
+      if (resolveRelativeHtmHref(href, relFolder || '').eligible) return true;
+    }
+    return false;
+  }
+
   async function runLinkArticlesBulkAction(resume = false) {
     if (state.running) return;
     const canResume = resume && actionState.stoppedMidRun && actionState.mode === 'link-articles' && actionState.folders.length > 0 && actionState.resumeIndex < actionState.folders.length;
@@ -10804,6 +10820,7 @@ ${baseTag}
             await performSave();
             const ctypeTag = chosenCtype ? ` [${chosenCtype}]` : '';
             const savedArtId = parseArticleIdFromUrl() || (existingTr ? parseArticleRowMetadata(existingTr).articleId : '') || 'unknown-id';
+            const needsPass2Link = Boolean(autoLinkArticles && hasEligibleArticleLinksInHtml(finalBodyHtml, itemRelFolder));
             recordManifestEntry({
               relPath: itemRelPath,
               relFolder: itemRelFolder,
@@ -10814,10 +10831,13 @@ ${baseTag}
               articleId: savedArtId !== 'unknown-id' ? savedArtId : '',
               numericId: /^\d+$/.test(savedArtId) ? savedArtId : '',
               skipped: false,
+              needsPass2Link,
+              itemKey,
+              treePath: item.relFolderKey,
               preLinkHtml: finalBodyHtml,
             });
 
-            const verifyAfterAction = async (actionLabel, okColor, retryActionFn = null) => {
+            const verifyAfterAction = async (actionLabel, okColor, retryActionFn = null, holdTreePending = false) => {
               // Gate 2: Poll until saved/checked-in preview matches transformed input (avoids false fails on transient <p><br></p> while CKEditor reloads)
               const pollVerify = async (timeoutMs = 7000) => {
                 let lastCheck = { ok: false, reason: 'Saved body is BLANK after check-in/save' };
@@ -10849,7 +10869,14 @@ ${baseTag}
 
               if (check.ok) {
                 c.created++;
-                if (treeEntry) { treeEntry.articleCount++; setTreeArticleStatus(treeEntry, itemKey, title, 'done'); }
+                if (treeEntry) {
+                  if (holdTreePending) {
+                    setTreeArticleStatus(treeEntry, itemKey, title, 'pending');
+                  } else {
+                    treeEntry.articleCount++;
+                    setTreeArticleStatus(treeEntry, itemKey, title, 'done');
+                  }
+                }
                 importState.doneKeys.add(itemKey);
                 addImportLog('✅', `${existingTr ? 'Updated' : 'Created'} & ${actionLabel} [${savedArtId}]: ${title}${ctypeTag}${mediaMatchNote} (verified)`, okColor);
               } else {
@@ -10859,8 +10886,8 @@ ${baseTag}
               }
             };
 
-            // When Auto-link articles is enabled, Pass 1 saves all articles first and defers Check-In/Publish to Pass 2
-            const pass1Mode = autoLinkArticles ? 'save' : postMode;
+            // Smart 2-Pass: articles WITH eligible cross-links save in Pass 1 and finalize in Pass 2; articles with 0 cross-links finish in 1 pass!
+            const pass1Mode = needsPass2Link ? 'save' : postMode;
             if (pass1Mode === 'checkin') {
               let res = await performCheckIn();
               for (let rTry = 0; res !== 'done' && rTry < 2; rTry++) {
@@ -10868,7 +10895,7 @@ ${baseTag}
                 res = await performCheckIn();
               }
               if (res === 'done') {
-                await verifyAfterAction('Checked In', '#0369a1', performCheckIn);
+                await verifyAfterAction('Checked In', '#0369a1', performCheckIn, false);
               } else {
                 c.errors++;
                 if (treeEntry) setTreeArticleStatus(treeEntry, itemKey, title, 'error');
@@ -10881,14 +10908,14 @@ ${baseTag}
                 res = await performPublish();
               }
               if (res === 'done') {
-                await verifyAfterAction('Published', '#047857', performPublish);
+                await verifyAfterAction('Published', '#047857', performPublish, false);
               } else {
                 c.errors++;
                 if (treeEntry) setTreeArticleStatus(treeEntry, itemKey, title, 'error');
                 addImportLog('⚠️', `Saved, but Publish failed [${savedArtId}] (${itemKey}): ${title}`, '#b91c1c');
               }
             } else {
-              await verifyAfterAction(autoLinkArticles ? 'Saved (Pass 1)' : 'Saved (Checked Out)', '#0369a1', null);
+              await verifyAfterAction(needsPass2Link ? 'Saved (queued for Pass 2 linking)' : 'Saved (Checked Out)', '#0369a1', null, needsPass2Link);
             }
           }
         } catch (err) {
@@ -11012,146 +11039,179 @@ ${baseTag}
         setTabProgress('import', Math.max(tabProgress.import, step4Pct));
       }
 
-      // STEP 5 (Pass 2): Resolve verified article-to-article links, validate read-back, then Check-In / Publish
+      // STEP 5 (Smart Pass 2): Revisit ONLY articles that actually have eligible cross-links, validate read-back, then Check-In / Publish
       if (autoLinkArticles && !state.stopRequested && importState.pass1Manifest && importState.pass1Manifest.length > 0) {
-        setImportStatus('Pass 2: Indexing verified articles & resolving cross-links...', 'info');
-        addImportLog('🔗', `Pass 2: Resolving verified article links across ${importState.pass1Manifest.length} manifest entry(s)...`, '#0369a1');
-        const impApiReady = await probeEgainApi(baseFolderObj.folderId, destTr);
-        const aliasCache = new Map();
+        const rootManifestPath = `${baseFolderObj.path} > ${importState.rootFolderName}`;
+        const pass2Entries = importState.pass1Manifest.filter((e) => !e.skipped && e.needsPass2Link);
 
-        // Hydrate missing numericId / articleId / linkAlias for all manifest entries (including Skip Existing targets)
-        if (impApiReady) {
-          const uniqueFolderIds = Array.from(new Set(importState.pass1Manifest.map((e) => e.folderId).filter(Boolean)));
-          for (const fId of uniqueFolderIds) {
-            if (state.stopRequested) break;
-            try {
-              const apiArts = await apiListArticlesInFolder(fId);
-              for (const a of apiArts) {
-                const v0 = a.versions && Array.isArray(a.versions.version) ? a.versions.version[0] : {};
-                const aTitle = cleanText((v0 && v0.name) || a.name || '');
-                const aAlt = extractAltIdFromApiArticle(a);
-                const aNum = a.id ? String(a.id) : '';
-                const aAlias = cleanText(a.linkAlias || (v0 && v0.linkAlias) || '');
-                for (const m of importState.pass1Manifest) {
-                  if (m.folderId === fId && cleanText(m.title) === aTitle) {
-                    if (!m.articleId && aAlt) m.articleId = aAlt;
-                    if (!m.numericId && aNum) m.numericId = aNum;
-                    if (!m.linkAlias && aAlias) m.linkAlias = aAlias;
+        if (pass2Entries.length === 0) {
+          saveImportManifest(rootManifestPath, importState.pass1Manifest);
+          if (baseFolderObj.folderId) saveImportManifest(baseFolderObj.folderId, importState.pass1Manifest);
+          addImportLog('⚡', 'Pass 2 skipped — 0 article(s) had pending cross-article links (completed in 1 pass!).', '#047857');
+        } else {
+          setImportStatus(`Pass 2: Linking ${pass2Entries.length} article(s) with cross-links...`, 'info');
+          addImportLog('🔗', `Pass 2: Linking ${pass2Entries.length}/${importState.pass1Manifest.length} article(s) that contain cross-links...`, '#0369a1');
+          const impApiReady = await probeEgainApi(baseFolderObj.folderId, destTr);
+          const aliasCache = new Map();
+
+          // Hydrate missing numericId / articleId / linkAlias for all manifest entries (including Skip Existing targets)
+          if (impApiReady) {
+            const uniqueFolderIds = Array.from(new Set(importState.pass1Manifest.map((e) => e.folderId).filter(Boolean)));
+            for (const fId of uniqueFolderIds) {
+              if (state.stopRequested) break;
+              try {
+                const apiArts = await apiListArticlesInFolder(fId);
+                for (const a of apiArts) {
+                  const v0 = a.versions && Array.isArray(a.versions.version) ? a.versions.version[0] : {};
+                  const aTitle = cleanText((v0 && v0.name) || a.name || '');
+                  const aAlt = extractAltIdFromApiArticle(a);
+                  const aNum = a.id ? String(a.id) : '';
+                  const aAlias = cleanText(a.linkAlias || (v0 && v0.linkAlias) || '');
+                  for (const m of importState.pass1Manifest) {
+                    if (m.folderId === fId && cleanText(m.title) === aTitle) {
+                      if (!m.articleId && aAlt) m.articleId = aAlt;
+                      if (!m.numericId && aNum) m.numericId = aNum;
+                      if (!m.linkAlias && aAlias) m.linkAlias = aAlias;
+                    }
                   }
                 }
-              }
-            } catch (_) {}
-          }
-        }
-
-        // Persist verified import manifest for future standalone Bulk Actions runs
-        const rootManifestPath = `${baseFolderObj.path} > ${importState.rootFolderName}`;
-        saveImportManifest(rootManifestPath, importState.pass1Manifest);
-        if (baseFolderObj.folderId) saveImportManifest(baseFolderObj.folderId, importState.pass1Manifest);
-
-        const verifiedIndex = buildVerifiedArticleIndex(importState.pass1Manifest, []);
-        const editableEntries = importState.pass1Manifest.filter((e) => !e.skipped);
-
-        for (let mIdx = 0; mIdx < editableEntries.length; mIdx++) {
-          if (state.stopRequested) break;
-          await waitWhilePaused();
-          if (state.stopRequested) break;
-          const entry = editableEntries[mIdx];
-          setImportStatus(`Pass 2 (${mIdx + 1}/${editableEntries.length}): ${entry.title}`, 'info');
-          const p2Pct = Math.min(99, 78 + Math.round(((mIdx + 1) / Math.max(1, editableEntries.length)) * 21));
-          setTabProgress('import', Math.max(tabProgress.import, p2Pct));
-
-          try {
-            let liveHtml = entry.preLinkHtml || '';
-            if (impApiReady && (entry.numericId || entry.articleId)) {
-              try {
-                const detailData = await egainApiGet(`/system/ws/v20/internal/kb/article/${encodeURIComponent(entry.numericId || entry.articleId)}/latest?$attribute=all&$lang=en-us&expandMacros=no`);
-                const dArt = Array.isArray(detailData.article) ? detailData.article[0] : (detailData.article || {});
-                const dVer = dArt && dArt.versions && Array.isArray(dArt.versions.version) ? dArt.versions.version[0] : {};
-                if (dVer && dVer.content) liveHtml = String(dVer.content).trim();
               } catch (_) {}
             }
+          }
 
-            const rw = await rewriteArticleLinksInHtml(
-              liveHtml,
-              { articleId: entry.articleId, numericId: entry.numericId, title: entry.title, relFolder: entry.relFolder },
-              verifiedIndex,
-              aliasCache
-            );
-            for (const ar of rw.auditRows) {
-              if (ar.action === 'flag') {
-                addImportLog('🚩', `${ar.sourceArticle} | href="${ar.originalHref}" | ${ar.outcome}`, '#b45309');
-              }
+          // Persist verified import manifest for future standalone Bulk Actions runs
+          saveImportManifest(rootManifestPath, importState.pass1Manifest);
+          if (baseFolderObj.folderId) saveImportManifest(baseFolderObj.folderId, importState.pass1Manifest);
+
+          const verifiedIndex = buildVerifiedArticleIndex(importState.pass1Manifest, []);
+
+          for (let mIdx = 0; mIdx < pass2Entries.length; mIdx++) {
+            if (state.stopRequested) break;
+            await waitWhilePaused();
+            if (state.stopRequested) break;
+            const entry = pass2Entries[mIdx];
+            const p2TreeEntry = treeEntries.find((t) => t.path === entry.treePath);
+            if (p2TreeEntry) {
+              p2TreeEntry.status = 'scanning';
+              p2TreeEntry.currentArticle = `Linking: ${entry.title}`;
+              setTreeArticleStatus(p2TreeEntry, entry.itemKey, entry.title, 'active');
+              renderLiveTree(true);
             }
+            setImportStatus(`Pass 2 (${mIdx + 1}/${pass2Entries.length}): ${entry.title}`, 'info');
+            const p2Pct = Math.min(99, 78 + Math.round(((mIdx + 1) / Math.max(1, pass2Entries.length)) * 21));
+            setTabProgress('import', Math.max(tabProgress.import, p2Pct));
 
-            const needsFinalize = postMode === 'checkin' || postMode === 'publish';
-            if (!rw.changed && !needsFinalize) continue;
+            let entryHadErr = false;
+            try {
+              let liveHtml = entry.preLinkHtml || '';
+              if (impApiReady && (entry.numericId || entry.articleId)) {
+                try {
+                  const detailData = await egainApiGet(`/system/ws/v20/internal/kb/article/${encodeURIComponent(entry.numericId || entry.articleId)}/latest?$attribute=all&$lang=en-us&expandMacros=no`);
+                  const dArt = Array.isArray(detailData.article) ? detailData.article[0] : (detailData.article || {});
+                  const dVer = dArt && dArt.versions && Array.isArray(dArt.versions.version) ? dArt.versions.version[0] : {};
+                  if (dVer && dVer.content) liveHtml = String(dVer.content).trim();
+                } catch (_) {}
+              }
 
-            const folderObj = { path: entry.folderPath, folderId: entry.folderId, name: (entry.folderPath || '').split(' > ').pop() || '' };
-            await ensureAncestorChainExpanded(entry.folderPath);
-            await selectFolderAndWait(folderObj);
-            const rowTr = await waitFor(() => getArticleRows().find((tr) => {
-              const m = parseArticleRowMetadata(tr);
-              return (entry.articleId && m.articleId === entry.articleId) || cleanText(m.title) === cleanText(entry.title);
-            }), 5000, 100);
-            if (!rowTr) throw new Error(`Article row not found in Pass 2: ${entry.title}`);
-            const rowMeta = parseArticleRowMetadata(rowTr);
-            await openArticleForAction(rowMeta);
-
-            let linkVerified = true;
-            if (rw.changed) {
-              importState.preChangeBackup.articles.push({
-                articleId: entry.articleId,
-                numericId: entry.numericId,
-                title: entry.title,
-                folderPath: entry.folderPath,
-                preHtml: liveHtml,
-              });
-              savePreLinkBackupToStorage(importState.preChangeBackup);
-              const editReady = await ensureEditModeFor('Check-In');
-              if (!editReady) throw new Error('Could not enter Edit mode in Pass 2');
-              await setEditorBodyHtml(rw.html);
-              await performSave();
-              const savedHtml = readOpenArticleBodyHtml();
-              const ver = verifyArticleLinksInSavedHtml(savedHtml, rw.expectedTokens);
-              linkVerified = ver.ok;
-              if (!ver.ok) {
-                c.errors++;
-                addImportLog('⚠️', `Pass 2 read-back verification FAILED (${entry.title}) — missing ${ver.missing.length} link token(s)`, '#b91c1c');
-              } else {
-                for (const ar of rw.auditRows) {
-                  if (ar.action !== 'flag') {
-                    addImportLog('🔗', `${ar.sourceArticle} | href="${ar.originalHref}" -> ${ar.resolvedTargetId} | ${ar.action} | ${ar.outcome}`, '#047857');
-                  }
+              const rw = await rewriteArticleLinksInHtml(
+                liveHtml,
+                { articleId: entry.articleId, numericId: entry.numericId, title: entry.title, relFolder: entry.relFolder },
+                verifiedIndex,
+                aliasCache
+              );
+              for (const ar of rw.auditRows) {
+                if (ar.action === 'flag') {
+                  addImportLog('🚩', `${ar.sourceArticle} | href="${ar.originalHref}" | ${ar.outcome}`, '#b45309');
                 }
               }
+
+              const needsFinalize = postMode === 'checkin' || postMode === 'publish';
+              if (rw.changed || needsFinalize) {
+                const folderObj = { path: entry.folderPath, folderId: entry.folderId, name: (entry.folderPath || '').split(' > ').pop() || '' };
+                await ensureAncestorChainExpanded(entry.folderPath);
+                await selectFolderAndWait(folderObj);
+                const rowTr = await waitFor(() => getArticleRows().find((tr) => {
+                  const m = parseArticleRowMetadata(tr);
+                  return (entry.articleId && m.articleId === entry.articleId) || cleanText(m.title) === cleanText(entry.title);
+                }), 5000, 100);
+                if (!rowTr) throw new Error(`Article row not found in Pass 2: ${entry.title}`);
+                const rowMeta = parseArticleRowMetadata(rowTr);
+                await openArticleForAction(rowMeta);
+
+                let linkVerified = true;
+                if (rw.changed) {
+                  importState.preChangeBackup.articles.push({
+                    articleId: entry.articleId,
+                    numericId: entry.numericId,
+                    title: entry.title,
+                    folderPath: entry.folderPath,
+                    preHtml: liveHtml,
+                  });
+                  savePreLinkBackupToStorage(importState.preChangeBackup);
+                  const editReady = await ensureEditModeFor('Check-In');
+                  if (!editReady) throw new Error('Could not enter Edit mode in Pass 2');
+                  await setEditorBodyHtml(rw.html);
+                  await performSave();
+                  const savedHtml = readOpenArticleBodyHtml();
+                  const ver = verifyArticleLinksInSavedHtml(savedHtml, rw.expectedTokens);
+                  linkVerified = ver.ok;
+                  if (!ver.ok) {
+                    c.errors++;
+                    entryHadErr = true;
+                    addImportLog('⚠️', `Pass 2 read-back verification FAILED (${entry.title}) — missing ${ver.missing.length} link token(s)`, '#b91c1c');
+                  } else {
+                    for (const ar of rw.auditRows) {
+                      if (ar.action !== 'flag') {
+                        addImportLog('🔗', `${ar.sourceArticle} | href="${ar.originalHref}" -> ${ar.resolvedTargetId} | ${ar.action} | ${ar.outcome}`, '#047857');
+                      }
+                    }
+                  }
+                }
+
+                const inZzzHere = /\bZzz Archive\b/i.test(entry.folderPath || '');
+                const blockPublish = postMode === 'publish' && (inZzzHere || !linkVerified || rw.unresolved.length > 0);
+                if (blockPublish) {
+                  c.errors++;
+                  entryHadErr = true;
+                  addImportLog('🛑', `Publish held back for "${entry.title}" (${inZzzHere ? 'Zzz Archive' : !linkVerified ? 'read-back failed' : `${rw.unresolved.length} unresolved link(s)`}) — Checking In as Draft instead.`, '#b45309');
+                }
+                const finalAction = blockPublish ? 'checkin' : postMode;
+                if (finalAction === 'publish') {
+                  let res = await performPublish();
+                  for (let rTry = 0; res !== 'done' && rTry < 2; rTry++) { await sleep(1000 + rTry * 700); res = await performPublish(); }
+                  if (res !== 'done') { c.errors++; entryHadErr = true; addImportLog('⚠️', `Pass 2 Publish failed: ${entry.title}`, '#b91c1c'); }
+                } else if (finalAction === 'checkin') {
+                  let res = await performCheckIn();
+                  for (let rTry = 0; res !== 'done' && rTry < 2; rTry++) { await sleep(1000 + rTry * 700); res = await performCheckIn(); }
+                  if (res !== 'done') { c.errors++; entryHadErr = true; addImportLog('⚠️', `Pass 2 Check-In failed: ${entry.title}`, '#b91c1c'); }
+                }
+              }
+            } catch (err) {
+              c.errors++;
+              entryHadErr = true;
+              addImportLog('⚠️', `Pass 2 error (${entry.title}): ${err.message || err}`, '#b91c1c');
             }
 
-            const inZzzHere = /\bZzz Archive\b/i.test(entry.folderPath || '');
-            const blockPublish = postMode === 'publish' && (inZzzHere || !linkVerified || rw.unresolved.length > 0);
-            if (blockPublish) {
-              c.errors++;
-              addImportLog('🛑', `Publish held back for "${entry.title}" (${inZzzHere ? 'Zzz Archive' : !linkVerified ? 'read-back failed' : `${rw.unresolved.length} unresolved link(s)`}) — Checking In as Draft instead.`, '#b45309');
+            if (p2TreeEntry) {
+              if (!entryHadErr) p2TreeEntry.articleCount++;
+              setTreeArticleStatus(p2TreeEntry, entry.itemKey, entry.title, entryHadErr ? 'error' : 'done');
+              const allSettled = p2TreeEntry.treeArticles && p2TreeEntry.treeArticles.length > 0
+                ? p2TreeEntry.treeArticles.every((a) => a.status === 'done' || a.status === 'skipped' || a.status === 'error')
+                : p2TreeEntry.articleCount >= p2TreeEntry.articleTotal;
+              if (allSettled) {
+                const hasErr = p2TreeEntry.treeArticles && p2TreeEntry.treeArticles.some((a) => a.status === 'error');
+                p2TreeEntry.status = hasErr ? 'error' : 'done';
+                p2TreeEntry.currentArticle = '';
+                state.stats.foldersDone = treeEntries.filter((t) => t.status === 'done' || t.status === 'error').length;
+              }
+              renderLiveTree(false);
             }
-            const finalAction = blockPublish ? 'checkin' : postMode;
-            if (finalAction === 'publish') {
-              let res = await performPublish();
-              for (let rTry = 0; res !== 'done' && rTry < 2; rTry++) { await sleep(1000 + rTry * 700); res = await performPublish(); }
-              if (res !== 'done') { c.errors++; addImportLog('⚠️', `Pass 2 Publish failed: ${entry.title}`, '#b91c1c'); }
-            } else if (finalAction === 'checkin') {
-              let res = await performCheckIn();
-              for (let rTry = 0; res !== 'done' && rTry < 2; rTry++) { await sleep(1000 + rTry * 700); res = await performCheckIn(); }
-              if (res !== 'done') { c.errors++; addImportLog('⚠️', `Pass 2 Check-In failed: ${entry.title}`, '#b91c1c'); }
-            }
-          } catch (err) {
-            c.errors++;
-            addImportLog('⚠️', `Pass 2 error (${entry.title}): ${err.message || err}`, '#b91c1c');
+            updateImportStatsUI();
           }
-          updateImportStatsUI();
+          // Re-persist manifest with all resolved linkAlias UUIDs
+          saveImportManifest(rootManifestPath, importState.pass1Manifest);
+          if (baseFolderObj.folderId) saveImportManifest(baseFolderObj.folderId, importState.pass1Manifest);
         }
-        // Re-persist manifest with all resolved linkAlias UUIDs
-        saveImportManifest(rootManifestPath, importState.pass1Manifest);
-        if (baseFolderObj.folderId) saveImportManifest(baseFolderObj.folderId, importState.pass1Manifest);
       }
 
       const elapsed = formatDuration(getRunElapsedMs('import'));
