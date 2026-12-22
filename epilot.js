@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.1.10';
+  const VERSION = '9.1.11';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -7529,7 +7529,7 @@ window.addEventListener('message', (e) => {
       const isActive = f.status === 'scanning';
       const hasActiveArt = showArts && visibleArts.some((a) => a.status === 'active');
       const folderSpotlight = isActive && !hasActiveArt;
-      const icon = folderSpotlight ? TR_SVG.spin : isActive ? '' : f.status === 'done' ? TR_SVG.done : f.status === 'error' ? TR_SVG.err : TR_SVG.pend;
+      const icon = isActive ? TR_SVG.spin : f.status === 'done' ? TR_SVG.done : f.status === 'error' ? TR_SVG.err : TR_SVG.pend;
       const bg = folderSpotlight ? '#dbeafe' : hasFolderErr ? '#fff1f2' : 'transparent';
       const border = 'none';
       const color = folderSpotlight ? '#1d4ed8' : hasFolderErr ? '#be123c' : (isActive || f.status === 'done') ? '#0f172a' : '#475569';
@@ -9686,7 +9686,7 @@ ${baseTag}
       const matches = Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i]')).filter((m) => {
         if (!isElVisible(m) || panel.contains(m)) return false;
         const t = (m.textContent || '');
-        return /Custom Attributes/i.test(t) && Boolean(findVisibleButton('Done', m));
+        return /Custom Attributes/i.test(t) && Boolean(findVisibleButton('Done', m) || findVisibleButton('Save', m) || findVisibleButton('OK', m));
       });
       matches.sort((a, b) => a.querySelectorAll('*').length - b.querySelectorAll('*').length);
       return matches[0] || null;
@@ -9694,39 +9694,16 @@ ${baseTag}
     let modal = findModal();
     if (modal) return modal;
 
-    const resolveClickable = (el, boundary) => {
-      if (!el) return null;
-      const up = el.closest('button, a, [role="button"]');
-      if (up && (!boundary || boundary.contains(up)) && !panel.contains(up)) return up;
-      const down = el.querySelector('button, a, [role="button"]');
-      if (down && isElVisible(down) && !panel.contains(down)) return down;
-      // Pick innermost visible leaf matching "Edit" so click bubbles up through all wrappers
-      const leaves = Array.from(el.querySelectorAll('*')).filter((c) => c.children.length === 0 && isElVisible(c) && /edit/i.test(cleanText(c.textContent)));
-      return leaves[0] || el;
-    };
-
-    const fireRealClick = (el) => {
-      if (!el) return;
-      for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) {
-        try { el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window })); } catch (_) {}
-      }
-      el.click();
-    };
-
-    // Wait for the Properties pane to finish mounting the Custom Attributes trigger (up to 5s)
+    // Wait for eGain's Properties pane to mount the exact Custom Attributes Edit control (up to 5s)
     const findTrigger = () => {
-      // 1. Any element with a custom-attribute data-testid that looks like an edit/open action (any tag!)
-      const testIdEdit = Array.from(document.querySelectorAll('[data-testid*="custom-attribute" i]')).find((el) => {
-        if (!isElVisible(el) || panel.contains(el)) return false;
-        const tid = (el.getAttribute('data-testid') || '').toLowerCase();
-        const txt = cleanText(el.textContent);
-        return tid.includes('edit') || tid.includes('button') || tid.includes('view') || /^edit$/i.test(txt) || /^\d+\s+custom\s+attrib/i.test(txt);
-      });
-      if (testIdEdit) return resolveClickable(testIdEdit, document.body);
+      // 1. Exact eGain testid verified from DOM: <div data-testid="button-article-custom-attribute-edit" class="... edit-summary">
+      //    Click this element directly (never climb up to an outer accordion [role="button"] wrapper!)
+      const exactEdit = document.querySelector('[data-testid="button-article-custom-attribute-edit"], [data-testid="button-article-custom-attributes-edit"]');
+      if (exactEdit && isElVisible(exactEdit) && !panel.contains(exactEdit)) return exactEdit;
 
-      const allEls = Array.from(document.querySelectorAll('*'));
-      // 2. Direct "N Custom Attributes" / "View All Custom Attributes" / "Edit Custom Attributes" link
-      const direct = allEls.find((el) => {
+      // 2. Direct "N Custom Attributes" / "View All Custom Attributes" / "Edit Custom Attributes" link (when 3+ attributes exist)
+      const candidates = Array.from(document.querySelectorAll('button, a, [role="button"], span, div'));
+      const direct = candidates.find((el) => {
         if (!isElVisible(el) || panel.contains(el) || el.children.length > 2) return false;
         const txt = cleanText(el.textContent);
         const attrTxt = cleanText((el.getAttribute('title') || '') + ' ' + (el.getAttribute('aria-label') || ''));
@@ -9734,36 +9711,17 @@ ${baseTag}
           /^(View All|Edit|Add)\s+Custom\s+Attrib/i.test(txt) ||
           /Edit\s+Custom\s+Attributes/i.test(attrTxt);
       });
-      if (direct) return resolveClickable(direct, document.body);
+      if (direct) return direct;
 
-      // 3. Locate the Custom Attributes card via either its known inner label testid OR its "CUSTOM ATTRIB..." heading (any HTML tag!)
-      const anchors = [
-        document.querySelector('[data-testid="label-article-custom-attribute-title"], [data-testid*="custom-attribute" i]'),
-        allEls.find((el) => {
-          if (!isElVisible(el) || panel.contains(el) || el.children.length > 2) return false;
-          const t = cleanText(el.textContent);
-          return /^CUSTOM\s+ATTRIB/i.test(t) && t.length <= 30;
-        }),
-      ].filter(Boolean);
-
-      for (const anchor of anchors) {
+      // 3. Fallback: find .edit-summary inside the Custom Attributes card anchored by label-article-custom-attribute-title
+      const anchor = document.querySelector('[data-testid="label-article-custom-attribute-title"]');
+      if (anchor) {
         let card = anchor.parentElement;
         for (let d = 0; d < 7 && card && card !== document.body; d++) {
           const cardTxt = cleanText(card.textContent);
-          // Stop climbing if we hit the outer Properties wrapper containing adjacent cards
           if (/\b(PUBLISHING\s+DA|ARTICLE\s+TYPE|QUESTIONS)\b/i.test(cardTxt)) break;
-          // Prefer real buttons/links first, then any element saying "Edit"
-          const btnCandidates = [
-            ...Array.from(card.querySelectorAll('button, a, [role="button"]')),
-            ...Array.from(card.querySelectorAll('*')).filter((x) => x.children.length === 0),
-          ];
-          const editMatch = btnCandidates.find((b) => {
-            if (!isElVisible(b) || panel.contains(b) || b === anchor) return false;
-            const bt = cleanText(b.textContent);
-            const ba = cleanText((b.getAttribute('title') || '') + ' ' + (b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('data-testid') || ''));
-            return /^Edit$/i.test(bt) || /\bedit\b/i.test(ba);
-          });
-          if (editMatch) return resolveClickable(editMatch, card);
+          const editBtn = card.querySelector('.edit-summary, [data-testid*="edit" i]');
+          if (editBtn && isElVisible(editBtn) && !panel.contains(editBtn)) return editBtn;
           card = card.parentElement;
         }
       }
@@ -9774,15 +9732,14 @@ ${baseTag}
     if (trigger) {
       try { trigger.scrollIntoView({ block: 'center' }); } catch (_) {}
       await sleep(150);
-      fireRealClick(trigger);
+      trigger.click();
       modal = await waitFor(findModal, 3500, 80);
       if (!modal) {
         await sleep(250);
         const retryTrigger = findTrigger();
         if (retryTrigger) {
           try { retryTrigger.scrollIntoView({ block: 'center' }); } catch (_) {}
-          await sleep(100);
-          fireRealClick(retryTrigger);
+          retryTrigger.click();
           modal = await waitFor(findModal, 3500, 80);
         }
       }
@@ -9792,7 +9749,7 @@ ${baseTag}
         .slice(0, 8)
         .map((e) => `${e.tagName.toLowerCase()}[${e.getAttribute('data-testid')}]`)
         .join(', ');
-      addImportLog('🔎', `Custom Attributes auto-open diagnostic: trigger=${trigger ? `${trigger.tagName.toLowerCase()}(${cleanText(trigger.textContent).slice(0, 20)})` : 'none'} · testids=[${diagTids || 'none'}]`, '#b45309');
+      addImportLog('🔎', `Custom Attributes auto-open diagnostic: trigger=${trigger ? `${trigger.tagName.toLowerCase()}[${trigger.getAttribute('data-testid') || cleanText(trigger.textContent).slice(0, 20)}]` : 'none'} · testids=[${diagTids || 'none'}]`, '#b45309');
     }
     return modal || null;
   }
