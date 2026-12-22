@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.2.7';
+  const VERSION = '9.2.8';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6854,7 +6854,15 @@ window.addEventListener('message', (e) => {
             const finish = () => { if (!done) { done = true; resolve(); } };
             inst.setData(newHtml, {
               callback: () => {
-                try { inst.updateElement(); inst.fire('change'); } catch (_) {}
+                try {
+                  inst.updateElement();
+                  inst.fire('change');
+                  const docBody = inst.document && inst.document.$ && inst.document.$.body;
+                  if (docBody) {
+                    docBody.dispatchEvent(new Event('input', { bubbles: true }));
+                    docBody.dispatchEvent(new Event('change', { bubbles: true }));
+                  }
+                } catch (_) {}
                 finish();
               },
             });
@@ -6905,7 +6913,30 @@ window.addEventListener('message', (e) => {
   }
 
   async function performSave() {
-    const saveBtn = findSaveButton();
+    const isEnabled = (b) => b && !b.disabled && b.getAttribute('aria-disabled') !== 'true' && !b.classList.contains('disabled');
+    let saveBtn = findSaveButton();
+    if (!saveBtn) return false;
+    if (!isEnabled(saveBtn)) {
+      // Wait briefly for CKEditor/React dirty state to enable Save; nudge once if still disabled
+      await waitFor(() => isEnabled(findSaveButton()), 600, 80);
+      saveBtn = findSaveButton();
+      if (saveBtn && !isEnabled(saveBtn)) {
+        try {
+          const cke = window.CKEDITOR;
+          if (cke && cke.instances) {
+            for (const inst of Object.values(cke.instances)) {
+              if (inst && !inst.readOnly) {
+                try { inst.updateElement(); inst.fire('change'); } catch (_) {}
+                const docBody = inst.document && inst.document.$ && inst.document.$.body;
+                if (docBody) docBody.dispatchEvent(new Event('input', { bubbles: true }));
+              }
+            }
+          }
+        } catch (_) {}
+        await waitFor(() => isEnabled(findSaveButton()), 1400, 80);
+        saveBtn = findSaveButton();
+      }
+    }
     if (!saveBtn) return false;
     const t0 = performance.now();
     saveBtn.click();
