@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.0.0';
+  const VERSION = '9.0.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -7167,24 +7167,39 @@ window.addEventListener('message', (e) => {
     }
   } catch (_) {}
 
-  // Draggable header (ignore clicks on buttons/icons and keep panel within viewport)
+  // Draggable header with Pointer Capture + rock-solid double-click minimize/restore (5px drag threshold, never drops over iframes)
+  let dragPointerId = null;
+  let dragStart = null;
   let dragOffset = null;
   let didDragPanel = false;
-  ui.header.addEventListener('mousedown', (e) => {
-    if (e.target.closest('button')) return;
-    const rect = panel.getBoundingClientRect();
-    dragOffset = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-    didDragPanel = false;
-  });
-  ui.header.addEventListener('dblclick', (e) => {
-    if (e.target.closest('button')) return;
-    dragOffset = null;
+  let lastHeaderTapAt = 0;
+  let lastHeaderTapPos = null;
+  const togglePanelMinimize = () => {
     const collapsed = ui.body.style.display === 'none';
     ui.body.style.display = collapsed ? 'flex' : 'none';
+    if (collapsed) {
+      const rect = panel.getBoundingClientRect();
+      const maxX = Math.max(0, window.innerWidth - rect.width);
+      const maxY = Math.max(0, window.innerHeight - rect.height);
+      if (rect.left > maxX) panel.style.left = `${maxX}px`;
+      if (rect.top > maxY) panel.style.top = `${maxY}px`;
+    }
     updateHeaderProgress();
+  };
+  ui.header.style.touchAction = 'none';
+  ui.header.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    e.preventDefault();
+    const rect = panel.getBoundingClientRect();
+    dragPointerId = e.pointerId;
+    dragStart = { x: e.clientX, y: e.clientY };
+    dragOffset = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    didDragPanel = false;
+    try { ui.header.setPointerCapture(e.pointerId); } catch (_) {}
   });
-  const onWinMouseMoveDrag = (e) => {
-    if (!dragOffset) return;
+  ui.header.addEventListener('pointermove', (e) => {
+    if (dragPointerId === null || e.pointerId !== dragPointerId || !dragOffset) return;
+    if (!didDragPanel && Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) < 5) return;
     didDragPanel = true;
     const rect = panel.getBoundingClientRect();
     const maxX = Math.max(0, window.innerWidth - rect.width);
@@ -7192,25 +7207,42 @@ window.addEventListener('message', (e) => {
     panel.style.left = `${Math.max(0, Math.min(maxX, e.clientX - dragOffset.x))}px`;
     panel.style.top = `${Math.max(0, Math.min(maxY, e.clientY - dragOffset.y))}px`;
     panel.style.right = 'auto';
-  };
-  const onWinMouseUpDrag = () => {
-    if (dragOffset && didDragPanel) {
+  });
+  const finishHeaderPointer = (e, cancelled) => {
+    if (dragPointerId === null || e.pointerId !== dragPointerId) return;
+    try { if (ui.header.hasPointerCapture(e.pointerId)) ui.header.releasePointerCapture(e.pointerId); } catch (_) {}
+    dragPointerId = null;
+    if (didDragPanel) {
       try {
         const rect = panel.getBoundingClientRect();
         localStorage.setItem(PANEL_POS_STORAGE_KEY, JSON.stringify({ left: Math.round(rect.left), top: Math.round(rect.top) }));
       } catch (_) {}
+      lastHeaderTapAt = 0;
+      lastHeaderTapPos = null;
+    } else if (!cancelled && !e.target.closest('button')) {
+      const now = Date.now();
+      const closeEnough = lastHeaderTapPos && Math.hypot(e.clientX - lastHeaderTapPos.x, e.clientY - lastHeaderTapPos.y) <= 14;
+      if (now - lastHeaderTapAt <= 380 && closeEnough) {
+        lastHeaderTapAt = 0;
+        lastHeaderTapPos = null;
+        togglePanelMinimize();
+      } else {
+        lastHeaderTapAt = now;
+        lastHeaderTapPos = { x: e.clientX, y: e.clientY };
+      }
     }
+    dragStart = null;
     dragOffset = null;
     didDragPanel = false;
   };
+  ui.header.addEventListener('pointerup', (e) => finishHeaderPointer(e, false));
+  ui.header.addEventListener('pointercancel', (e) => finishHeaderPointer(e, true));
   const onVisChangeTitle = () => {
     if (!state.running && titleDoneShown && !document.hidden) {
       titleDoneShown = false;
       document.title = origDocTitle;
     }
   };
-  window.addEventListener('mousemove', onWinMouseMoveDrag);
-  window.addEventListener('mouseup', onWinMouseUpDrag);
   document.addEventListener('visibilitychange', onVisChangeTitle);
   window.addEventListener('focus', onVisChangeTitle);
 
@@ -8195,8 +8227,6 @@ ${baseTag}
   const cleanupPanel = () => {
     state.stopRequested = true;
     clearInterval(syncTimer);
-    window.removeEventListener('mousemove', onWinMouseMoveDrag);
-    window.removeEventListener('mouseup', onWinMouseUpDrag);
     document.removeEventListener('mousedown', onDocMouseDownTabMenu);
     document.removeEventListener('keydown', onDocKeyDownTabMenu);
     document.removeEventListener('visibilitychange', onVisChangeTitle);
