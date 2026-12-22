@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.2.5';
+  const VERSION = '9.2.6';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6072,9 +6072,24 @@ window.addEventListener('message', (e) => {
               await setEditorBodyHtml(item.rw.html);
               await performSave();
 
-              // Read back saved HTML and verify every expected DO_NOT_MODIFY token survived
-              const savedHtml = readOpenArticleBodyHtml();
-              const ver = verifyArticleLinksInSavedHtml(savedHtml, item.rw.expectedTokens);
+              // Poll read-back saved HTML (CKEditor briefly reloads after Save) and retry once if needed
+              const pollLinkVerify = async (timeoutMs = 6000) => {
+                let lastVer = { ok: false, missing: item.rw.expectedTokens.slice() };
+                await waitFor(() => {
+                  const sHtml = readOpenArticleBodyHtml();
+                  const v = verifyArticleLinksInSavedHtml(sHtml, item.rw.expectedTokens);
+                  lastVer = v;
+                  return v.ok;
+                }, timeoutMs, 150);
+                return lastVer;
+              };
+              let ver = await pollLinkVerify(6000);
+              if (!ver.ok && !state.stopRequested) {
+                await ensureEditModeFor('Check-In');
+                await setEditorBodyHtml(item.rw.html);
+                await performSave();
+                ver = await pollLinkVerify(6000);
+              }
               if (!ver.ok) {
                 throw new Error(`Read-back verification failed — missing ${ver.missing.length} link token(s)`);
               }
@@ -11245,8 +11260,23 @@ ${baseTag}
                   if (!editReady) throw new Error('Could not enter Edit mode in Pass 2');
                   await setEditorBodyHtml(rw.html);
                   await performSave();
-                  const savedHtml = readOpenArticleBodyHtml();
-                  const ver = verifyArticleLinksInSavedHtml(savedHtml, rw.expectedTokens);
+                  const pollP2Verify = async (timeoutMs = 6000) => {
+                    let lastVer = { ok: false, missing: rw.expectedTokens.slice() };
+                    await waitFor(() => {
+                      const sHtml = readOpenArticleBodyHtml();
+                      const v = verifyArticleLinksInSavedHtml(sHtml, rw.expectedTokens);
+                      lastVer = v;
+                      return v.ok;
+                    }, timeoutMs, 150);
+                    return lastVer;
+                  };
+                  let ver = await pollP2Verify(6000);
+                  if (!ver.ok && !state.stopRequested) {
+                    await ensureEditModeFor('Check-In');
+                    await setEditorBodyHtml(rw.html);
+                    await performSave();
+                    ver = await pollP2Verify(6000);
+                  }
                   linkVerified = ver.ok;
                   if (!ver.ok) {
                     c.errors++;
