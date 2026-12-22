@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.9.3';
+  const VERSION = '8.9.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2858,8 +2858,6 @@
   .rep-code-r { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; white-space: nowrap; }
   .rep-ro-pill { font-size: 10px; font-weight: 700; padding: 1.5px 7px; border-radius: 999px; background: #334155; color: #cbd5e1; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; white-space: nowrap; flex-shrink: 0; }
   .rep-ro-pill.is-edit { background: rgba(37,99,235,0.34); color: #93c5fd; }
-  .rep-dirty-pill { display: none; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; padding: 1.5px 7px; border-radius: 999px; background: rgba(245,158,11,0.2); color: #fcd34d; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; white-space: nowrap; flex-shrink: 0; }
-  .rep-dirty-pill.show { display: inline-flex; }
   .rep-code-btn { background: transparent; color: #cbd5e1; border: 1px solid #3f3f46; border-radius: 4px; padding: 1.5px 7px; font-size: 10px; font-weight: 600; cursor: pointer; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; white-space: nowrap; }
   .rep-code-btn:hover { background: #334155; color: #ffffff; border-color: #64748b; }
   .rep-fmt-btn { display: none; }
@@ -3504,7 +3502,7 @@ function renderReader(a) {
       '<div class="reader-split" id="rep-split">' +
         '<div class="rep-code-pane" id="rep-code-pane">' +
           '<div class="rep-code-top">' +
-            '<div class="rep-code-l"><span class="rep-ro-pill" id="rep-ro-pill">Read-Only</span><span class="rep-dirty-pill' + (isDirty ? ' show' : '') + '" id="rep-dirty-pill">&bull; Unsaved</span></div>' +
+            '<div class="rep-code-l"><span class="rep-ro-pill" id="rep-ro-pill">Read-Only</span></div>' +
             '<div class="rep-code-r"><button type="button" class="rep-code-btn rep-fmt-btn" id="rep-btn-fmt" title="Auto-indent &amp; format HTML">Format</button><button type="button" class="rep-code-btn" id="btn-copy-html" title="Copy raw HTML">Copy HTML</button><span id="rep-code-meta">HTML · UTF-8</span></div>' +
           '</div>' +
           '<div class="rep-code-stage">' +
@@ -3533,7 +3531,6 @@ function renderReader(a) {
   const applyModeEl = pane.querySelector('#rep-apply-mode');
   const applyBtn = pane.querySelector('#btn-apply');
   const roPill = pane.querySelector('#rep-ro-pill');
-  const dirtyPill = pane.querySelector('#rep-dirty-pill');
   const fmtBtn = pane.querySelector('#rep-btn-fmt');
   const msgEl = pane.querySelector('#rep-msg');
   const bcEl = pane.querySelector('#rep-bc');
@@ -3578,7 +3575,6 @@ function renderReader(a) {
   const syncDirty = () => {
     if (resetBtn) resetBtn.style.display = isDirty ? 'inline-flex' : 'none';
     if (applyGroup) applyGroup.style.display = isDirty ? 'inline-flex' : 'none';
-    if (dirtyPill) dirtyPill.classList.toggle('show', isDirty);
   };
 
   const setEditMode = (on) => {
@@ -7476,8 +7472,6 @@ ${baseTag}
   .pv-code-tab{display:inline-flex;align-items:center;gap:6px;color:#e2e8f0;font-weight:600;flex-shrink:0;}
   .pv-ro-pill{font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:999px;background:#334155;color:#cbd5e1;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;white-space:nowrap;flex-shrink:0;}
   .pv-ro-pill.is-edit{background:rgba(37,99,235,0.34);color:#93c5fd;}
-  .pv-dirty-pill{display:none;align-items:center;gap:4px;font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:999px;background:rgba(245,158,11,0.2);color:#fcd34d;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;white-space:nowrap;flex-shrink:0;}
-  .pv-dirty-pill.show{display:inline-flex;}
   .pv-code-r{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;white-space:nowrap;}
   .pv-code-btn{background:transparent;color:#cbd5e1;border:1px solid #3f3f46;border-radius:4px;padding:1.5px 7px;font-size:10px;font-weight:600;cursor:pointer;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;white-space:nowrap;}
   .pv-code-btn:hover{background:#334155;color:#ffffff;border-color:#64748b;}
@@ -7577,7 +7571,7 @@ ${baseTag}
 <div class="pv-wrap is-split" id="pv-wrap">
   <div class="pv-code-wrap" id="pv-code-wrap">
     <div class="pv-code-top">
-      <div class="pv-code-tab"><span class="pv-ro-pill" id="pv-ro-pill">Read-Only</span><span class="pv-dirty-pill" id="pv-dirty-pill">&bull; Unsaved</span></div>
+      <div class="pv-code-tab"><span class="pv-ro-pill" id="pv-ro-pill">Read-Only</span></div>
       <div class="pv-code-r">
         <button type="button" class="pv-code-btn pv-fmt-btn" id="pv-btn-fmt" title="Auto-indent &amp; format HTML">Format</button>
         <button type="button" class="pv-code-btn" id="pv-btn-copy-html" title="Copy raw HTML">Copy HTML</button>
@@ -7660,7 +7654,6 @@ ${baseTag}
   };
   var editBtn=document.getElementById('pv-btn-edit');
   var roPill=document.getElementById('pv-ro-pill');
-  var dirtyPill=document.getElementById('pv-dirty-pill');
   var fmtBtn=document.getElementById('pv-btn-fmt');
   var bcEl=document.getElementById('pv-bc');
   var isEditMode=false;
@@ -7765,7 +7758,6 @@ ${baseTag}
   var syncDirtyUI=function(){
     if(resetBtn)resetBtn.style.display=isDirty?'inline-block':'none';
     if(applyGroup)applyGroup.style.display=isDirty?'inline-flex':'none';
-    if(dirtyPill)dirtyPill.classList.toggle('show',isDirty);
   };
   if(pvHtmlEl){
     pvHtmlEl.value=origFormatted;
