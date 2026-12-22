@@ -396,11 +396,11 @@ if (fs.existsSync(eviewSrcPath)) {
           <h1>eView <span class="ver">v${EV_VERSION}</span></h1>
         </div>
       </div>
-      <p class="lead">A lightweight floating preview orb for eGain Knowledge. Open any article in a clean, formatted preview tab with 1 click — read-only, zero installs, and auto-updating.</p>
+      <p class="lead">A lightweight floating preview &amp; live editor orb for eGain Knowledge. Inspect any article side-by-side in VS Code Dark+ HTML + Rendered preview, edit safely with 1-click Apply to eGain — zero installs and auto-updating.</p>
       <div class="drag-box">
         <div class="drag-hint">Drag this button up to your browser's <b>Bookmarks Bar</b> (press <code>Ctrl + Shift + B</code> if hidden):</div>
         <a class="bm-btn" href="${escapeHtmlAttr(evAutoUri)}" onclick="event.preventDefault();alert('Drag this button onto your Bookmarks Bar instead of clicking it here.');">eView</a>
-        <div class="sub-note">Auto-updates automatically · Read-only · Works on Chrome &amp; Edge</div>
+        <div class="sub-note">Auto-updates automatically · Read-only by default · Works on Chrome &amp; Edge</div>
       </div>
     </div>
 
@@ -409,7 +409,8 @@ if (fs.existsSync(eviewSrcPath)) {
       <ol>
         <li><b>Open eGain Knowledge</b> and click any article.</li>
         <li>Click <b>eView</b> in your Bookmarks Bar to show the floating blue eye orb.</li>
-        <li><b>Click the orb</b> anytime to open the formatted Article Preview in a new tab (includes Rendered, Plain Text, Raw HTML, Properties, Copy HTML, Download PDF, and Open in eGain).</li>
+        <li><b>Click the orb</b> anytime to open the <b>Live Editor</b> in a new tab (VS Code Dark+ HTML + Rendered preview, Properties, Copy HTML, Download PDF, and Open in eGain).</li>
+        <li>Click <b>Edit</b> to unlock both panes for live two-way editing, then click <b>Apply to eGain</b> (with Check-In, Publish, Save Only, or Draft Only — Publish is automatically blocked in Zzz Archive).</li>
         <li><b>Drag the orb</b> anywhere on screen to reposition it. Hover over it and click <code>&times;</code> (or click the bookmarklet again) to hide it.</li>
       </ol>
     </div>
