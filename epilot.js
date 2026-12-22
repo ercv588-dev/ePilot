@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.2.2';
+  const VERSION = '9.2.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -7390,6 +7390,7 @@ window.addEventListener('message', (e) => {
   let treeSearchQuery = '';
   const TR_SVG = {
     spin: '<svg class="egs-tr-spin" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></svg>',
+    pass1: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#dbeafe"/><path d="M8 12.5l2.5 2.5L16 9.5" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     done: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#dcfce7"/><path d="M8 12.5l2.5 2.5L16 9.5" stroke="#059669" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     skip: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#f1f5f9"/><path d="M9 8.5l4.5 3.5L9 15.5V8.5zM15.5 8.5v7" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     err: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><circle cx="12" cy="12" r="10" fill="#ffe4e6"/><path d="M12 8v5M12 16h.01" stroke="#dc2626" stroke-width="2.4" stroke-linecap="round"/></svg>',
@@ -7496,13 +7497,14 @@ window.addEventListener('message', (e) => {
     let doneArtCount = 0;
     let totalArtCount = 0;
     let errCount = 0;
-    let stDone = 0, stSkip = 0, stActive = 0, stPend = 0, stErr = 0;
+    let stDone = 0, stPass1 = 0, stSkip = 0, stActive = 0, stPend = 0, stErr = 0;
     for (const f of state.folders) {
       if (f.status === 'error') errCount++;
       if (f.treeArticles && f.treeArticles.length) {
         totalArtCount += f.treeArticles.length;
         for (const a of f.treeArticles) {
           if (a.status === 'done') { stDone++; doneArtCount++; }
+          else if (a.status === 'pass1') stPass1++;
           else if (a.status === 'skipped') { stSkip++; doneArtCount++; }
           else if (a.status === 'error') { stErr++; errCount++; doneArtCount++; }
           else if (a.status === 'active') stActive++;
@@ -7521,6 +7523,7 @@ window.addEventListener('message', (e) => {
     if (ui.treeLegend && totalArtCount > 0) {
       const parts = [];
       if (stDone > 0) parts.push(`<span style="display:inline-flex;align-items:center;gap:3px;color:#047857;font-weight:600;">${TR_SVG.done}${stDone} Done</span>`);
+      if (stPass1 > 0) parts.push(`<span style="display:inline-flex;align-items:center;gap:3px;color:#2563eb;font-weight:600;">${TR_SVG.pass1}${stPass1} Pass 1</span>`);
       if (stActive > 0) parts.push(`<span style="display:inline-flex;align-items:center;gap:3px;color:#1d4ed8;font-weight:600;">${TR_SVG.spin}${stActive} Active</span>`);
       if (stSkip > 0) parts.push(`<span style="display:inline-flex;align-items:center;gap:3px;color:#475569;font-weight:600;">${TR_SVG.skip}${stSkip} Skipped</span>`);
       if (stErr > 0) parts.push(`<span style="display:inline-flex;align-items:center;gap:3px;color:#be123c;font-weight:600;">${TR_SVG.err}${stErr} Error</span>`);
@@ -7583,6 +7586,9 @@ window.addEventListener('message', (e) => {
       return false;
     };
 
+    const anyArtSpinning = state.folders.some((fl) => (fl.treeArticles || []).some((a) => a.status === 'active'));
+    let usedFolderSpotlight = false;
+    let usedArtSpinner = false;
     const rendered = state.folders.map((f, i) => {
       if (hiddenByAncestor[i]) return '';
       if (folderMatchesSearch && !folderMatchesSearch[i]) return '';
@@ -7609,22 +7615,24 @@ window.addEventListener('message', (e) => {
       const showArts = visibleArts.length > 0 && (q ? true : f._expanded !== false);
       const doneInFolder = arts.length ? arts.filter((a) => a.status === 'done' || a.status === 'skipped').length : (f.articleCount || 0);
       const totalInFolder = Math.max(arts.length, f.articleTotal || 0);
-      const allArtsDone = totalInFolder === 0 ? f.status === 'done' : doneInFolder >= totalInFolder;
       const isActive = f.status === 'scanning';
       const hasActiveArt = showArts && visibleArts.some((a) => a.status === 'active');
-      const folderSpotlight = isActive && !hasActiveArt;
+      const folderSpotlight = isActive && !hasActiveArt && !anyArtSpinning && !usedFolderSpotlight;
+      if (folderSpotlight) usedFolderSpotlight = true;
+      const folderCreatedDone = f.status === 'done' || Boolean(f._created);
+      const allArtsDone = totalInFolder === 0 ? folderCreatedDone : doneInFolder >= totalInFolder;
       const icon = folderSpotlight
         ? TR_SVG.spin
-        : hasFolderErr
+        : f.status === 'error'
         ? TR_SVG.err
-        : (allArtsDone && !isActive)
+        : allArtsDone
         ? TR_SVG.done
-        : isActive
-        ? '<span style="width:14px;height:14px;flex-shrink:0;"></span>'
+        : folderCreatedDone
+        ? TR_SVG.pass1
         : TR_SVG.pend;
       const bg = folderSpotlight ? '#dbeafe' : hasFolderErr ? '#fff1f2' : 'transparent';
       const border = 'none';
-      const color = folderSpotlight ? '#1d4ed8' : hasFolderErr ? '#be123c' : (isActive || allArtsDone) ? '#0f172a' : '#475569';
+      const color = folderSpotlight ? '#1d4ed8' : hasFolderErr ? '#be123c' : (isActive || folderCreatedDone) ? '#0f172a' : '#475569';
       const badgeText = isActive && totalInFolder > 0
         ? `${doneInFolder}/${totalInFolder}`
         : doneInFolder > 0
@@ -7651,10 +7659,11 @@ window.addEventListener('message', (e) => {
       if (showArts) {
         subHtml = `<div style="position:relative;padding-left:28px;display:flex;flex-direction:column;gap:0;">` +
           visibleArts.map((a, aIdx) => {
-            const aActive = a.status === 'active';
+            const aActive = a.status === 'active' && !usedArtSpinner;
+            if (aActive) usedArtSpinner = true;
             const isLastArt = aIdx === visibleArts.length - 1;
-            const aIcon = aActive ? TR_SVG.spin : a.status === 'done' ? TR_SVG.done : a.status === 'skipped' ? TR_SVG.skip : a.status === 'error' ? TR_SVG.err : TR_SVG.pend;
-            const aColor = aActive ? '#1d4ed8' : a.status === 'error' ? '#be123c' : a.status === 'done' ? '#334155' : '#64748b';
+            const aIcon = aActive ? TR_SVG.spin : a.status === 'done' ? TR_SVG.done : a.status === 'pass1' ? TR_SVG.pass1 : a.status === 'skipped' ? TR_SVG.skip : a.status === 'error' ? TR_SVG.err : TR_SVG.pend;
+            const aColor = aActive ? '#1d4ed8' : a.status === 'error' ? '#be123c' : a.status === 'pass1' ? '#2563eb' : a.status === 'done' ? '#334155' : '#64748b';
             const aBg = aActive ? '#dbeafe' : a.status === 'error' ? '#fff1f2' : 'transparent';
             return `<div ${aActive ? 'id="egs-tr-art-active"' : ''} class="egs-tr-art${aActive ? ' is-active' : ''}" title="${escapeHtml(a.title)}" style="position:relative;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;padding:2.5px 6px;background:${aBg};color:${aColor};font-weight:${aActive || a.status === 'error' ? '600' : '400'};min-width:0;">` +
               `<span style="position:absolute;top:0;height:${isLastArt ? '12px' : '100%'};left:-10px;width:1px;background:#cbd5e1;pointer-events:none;"></span>` +
@@ -10882,8 +10891,9 @@ ${baseTag}
               if (check.ok) {
                 c.created++;
                 if (treeEntry) {
+                  treeEntry._created = true;
                   if (holdTreePending) {
-                    setTreeArticleStatus(treeEntry, itemKey, title, 'pending');
+                    setTreeArticleStatus(treeEntry, itemKey, title, 'pass1');
                   } else {
                     treeEntry.articleCount++;
                     setTreeArticleStatus(treeEntry, itemKey, title, 'done');
@@ -10952,7 +10962,7 @@ ${baseTag}
             treeEntry.currentArticle = '';
             state.stats.foldersDone = treeEntries.filter((t) => t.status === 'done' || t.status === 'error').length;
           } else {
-            treeEntry.status = 'pending';
+            treeEntry.status = treeEntry._created ? 'done' : 'pending';
             treeEntry.currentArticle = '';
           }
         }
@@ -11222,7 +11232,7 @@ ${baseTag}
                 p2TreeEntry.currentArticle = '';
                 state.stats.foldersDone = treeEntries.filter((t) => t.status === 'done' || t.status === 'error').length;
               } else {
-                p2TreeEntry.status = 'pending';
+                p2TreeEntry.status = p2TreeEntry._created ? 'done' : 'pending';
                 p2TreeEntry.currentArticle = '';
               }
               renderLiveTree(false);
