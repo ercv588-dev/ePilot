@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.6.5';
+  const VERSION = '8.7.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -7014,6 +7014,15 @@ ${baseTag}
   .pv-details{background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:10px 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 14px;font-size:11.5px;color:#0f172a;}
   .pv-details b{display:block;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.03em;color:#64748b;margin-bottom:2px;}
   .pv-wrap{padding:18px 22px 44px;}
+  .pv-wrap.is-split{--split-l:50%;padding:0;display:grid;grid-template-columns:var(--split-l) 6px minmax(0,1fr);height:calc(100vh - 74px);overflow:hidden;}
+  .pv-wrap.is-split .pv-code-wrap{display:flex;flex-direction:column;max-width:none;margin:0;border-radius:0;border:none;box-shadow:none;height:100%;}
+  .pv-wrap.is-split .pv-code-body{flex:1;min-height:0;max-height:none;}
+  .pv-wrap.is-split .pv-rend-pane{overflow-y:auto;padding:16px 20px 44px;background:#eef0f4;min-width:0;height:100%;}
+  .pv-wrap.is-split .pv-card{display:block !important;max-width:none;padding:24px 28px;}
+  .pv-split-bar{display:none;width:6px;cursor:col-resize;background:linear-gradient(to right,#252526 0,#252526 2px,#475569 2px,#475569 4px,#eef0f4 4px);user-select:none;touch-action:none;}
+  .pv-split-bar:hover,.pv-split-bar.dragging{background:linear-gradient(to right,transparent 1px,#3b82f6 1px,#3b82f6 5px,transparent 5px);}
+  .pv-wrap.is-split .pv-split-bar{display:block;}
+  .pv-rend-pane{min-width:0;}
   .pv-card{max-width:960px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 8px 28px rgba(15,23,42,0.09);padding:32px 40px;font-size:14.5px;line-height:1.65;overflow:hidden;}
   .pv-raw{max-width:960px;margin:0 auto;background:#ffffff;color:#0f172a;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 4px 16px rgba(15,23,42,0.06);padding:16px 20px;overflow-x:auto;font-size:12px;line-height:1.55;white-space:pre;tab-size:2;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;display:none;}
   .pv-raw.wrap{white-space:pre-wrap;word-break:break-word;}
@@ -7074,7 +7083,7 @@ ${baseTag}
   .pv-lb-x{border:1px solid #cbd5e1;background:#ffffff;color:#334155;border-radius:7px;width:28px;height:28px;cursor:pointer;font-size:16px;line-height:1;}
   .pv-lb-body{padding:16px;overflow:auto;text-align:center;background:#ffffff;}
   .pv-lb-body img{max-width:100%;max-height:74vh;height:auto;border-radius:6px;}
-  @media print{.pv-sticky,.pv-lb,.pv-raw,.pv-code-wrap{display:none !important;}.pv-wrap{padding:0;}.pv-card{display:block !important;border:none;box-shadow:none;padding:12px 16px;max-width:none;}.ref-target{display:block;margin:10px 0;}}
+  @media print{.pv-sticky,.pv-lb,.pv-raw,.pv-code-wrap,.pv-split-bar{display:none !important;}.pv-wrap,.pv-wrap.is-split{display:block !important;height:auto !important;padding:0 !important;overflow:visible !important;}.pv-rend-pane{padding:0 !important;overflow:visible !important;height:auto !important;}.pv-card{display:block !important;border:none;box-shadow:none;padding:12px 16px;max-width:none;}.ref-target{display:block;margin:10px 0;}}
 </style>
 </head>
 <body>
@@ -7091,6 +7100,7 @@ ${baseTag}
   <div class="pv-bar">
     <div class="pv-vtabs">
       <button type="button" class="pv-vtab active" data-v="rendered">Rendered</button>
+      <button type="button" class="pv-vtab" data-v="split">Split</button>
       <button type="button" class="pv-vtab" data-v="html">Raw HTML</button>
     </div>
     <div class="pv-acts">
@@ -7113,8 +7123,7 @@ ${baseTag}
   </div>
   <div id="pv-edit-msg" class="pv-msg"></div>
 </div>
-<div class="pv-wrap">
-  <div class="pv-card" id="pv-view-rendered">${bodyHtml}</div>
+<div class="pv-wrap" id="pv-wrap">
   <div class="pv-code-wrap" id="pv-code-wrap">
     <div class="pv-code-top">
       <div class="pv-code-tab"><span class="pv-code-dots"><i style="background:#ff5f56;"></i><i style="background:#ffbd2e;"></i><i style="background:#27c93f;"></i></span><span>article.html</span></div>
@@ -7128,6 +7137,10 @@ ${baseTag}
       </div>
     </div>
   </div>
+  <div class="pv-split-bar" id="pv-split-bar" title="Drag to resize · Double-click to reset"></div>
+  <div class="pv-rend-pane" id="pv-rend-pane">
+    <div class="pv-card" id="pv-view-rendered">${bodyHtml}</div>
+  </div>
 </div>
 <div id="pv-lb" class="pv-lb"><div class="pv-lb-card"><div class="pv-lb-top"><span id="pv-lb-t"></span><button type="button" class="pv-lb-x" aria-label="Close">&times;</button></div><div class="pv-lb-body" id="pv-lb-b"></div></div></div>
 <${'script'}>
@@ -7135,6 +7148,9 @@ ${baseTag}
   var rawTextFallback=${JSON.stringify(plainText || '(empty)').replace(/</g, '\\u003c')};
   var origHtml=${JSON.stringify(bodyHtml || '').replace(/</g, '\\u003c')};
   var currentHtml=origHtml;
+  var pvWrap=document.getElementById('pv-wrap');
+  var pvSplitBar=document.getElementById('pv-split-bar');
+  var pvRendPane=document.getElementById('pv-rend-pane');
   var pvTxtEl=document.getElementById('pv-view-text');
   var pvCodeWrap=document.getElementById('pv-code-wrap');
   var pvHtmlEl=document.getElementById('pv-view-html');
@@ -7142,6 +7158,8 @@ ${baseTag}
   var pvGutter=document.getElementById('pv-gutter');
   var pvCodeMeta=document.getElementById('pv-code-meta');
   var pvRendEl=document.getElementById('pv-view-rendered');
+  var curViewMode='rendered';
+  var liveRenderTimer=null;
   var escHl=function(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');};
   var highlightHtml=function(src){
     var out='',i=0,n=src.length;
@@ -7259,6 +7277,10 @@ ${baseTag}
       isDirty=(currentHtml!==origFormatted&&currentHtml!==origHtml);
       syncCodeEditor();
       syncDirtyUI();
+      if(curViewMode==='split'){
+        clearTimeout(liveRenderTimer);
+        liveRenderTimer=setTimeout(function(){rerenderFromCurrentHtml();},120);
+      }
     });
     pvHtmlEl.addEventListener('keydown',function(e){
       if(e.key==='Tab'){
@@ -7406,19 +7428,55 @@ ${baseTag}
   };
   hydrateRenderedCard();
   if(pvTxtEl)pvTxtEl.textContent=getLivePlainText();
+  if(pvSplitBar&&pvWrap){
+    var SP_KEY='epilot_pv_split_pct';
+    var setSplitPct=function(pct){
+      var c=Math.max(25,Math.min(75,Math.round(pct*10)/10));
+      pvWrap.style.setProperty('--split-l',c+'%');
+      return c;
+    };
+    try{var spSaved=parseFloat(localStorage.getItem(SP_KEY)||'');if(spSaved>=25&&spSaved<=75)setSplitPct(spSaved);}catch(_){}
+    var spDrag=false;
+    pvSplitBar.addEventListener('mousedown',function(e){
+      e.preventDefault();spDrag=true;pvSplitBar.classList.add('dragging');
+      document.body.style.cursor='col-resize';document.body.style.userSelect='none';
+    });
+    window.addEventListener('mousemove',function(e){
+      if(!spDrag)return;
+      setSplitPct((e.clientX/Math.max(1,window.innerWidth))*100);
+    });
+    window.addEventListener('mouseup',function(){
+      if(!spDrag)return;
+      spDrag=false;pvSplitBar.classList.remove('dragging');
+      document.body.style.cursor='';document.body.style.userSelect='';
+      try{var v=parseFloat(getComputedStyle(pvWrap).getPropertyValue('--split-l'));if(v>=25&&v<=75)localStorage.setItem(SP_KEY,String(v));}catch(_){}
+    });
+    pvSplitBar.addEventListener('dblclick',function(){
+      setSplitPct(50);try{localStorage.setItem(SP_KEY,'50');}catch(_){}
+    });
+  }
   document.querySelectorAll('.pv-vtab').forEach(function(b){
     b.addEventListener('click',function(){
       var v=b.getAttribute('data-v');
-      if(v!=='rendered'&&isVisualEdit)setVisualEdit(false);
-      if(editBtn)editBtn.style.display=v==='rendered'?'inline-block':'none';
+      curViewMode=v;
+      if(v==='html'&&isVisualEdit)setVisualEdit(false);
+      if(editBtn)editBtn.style.display=(v==='rendered'||v==='split')?'inline-block':'none';
       document.querySelectorAll('.pv-vtab').forEach(function(x){x.classList.toggle('active',x===b);});
-      if(v==='rendered'){
+      if(pvWrap)pvWrap.classList.toggle('is-split',v==='split');
+      if(v==='split'){
         if(isDirty)rerenderFromCurrentHtml();
+        if(pvCodeWrap)pvCodeWrap.style.display='flex';
+        if(pvRendPane)pvRendPane.style.display='block';
         if(pvRendEl)pvRendEl.style.display='block';
+        syncCodeEditor();
+      }else if(v==='rendered'){
+        if(isDirty)rerenderFromCurrentHtml();
         if(pvCodeWrap)pvCodeWrap.style.display='none';
+        if(pvRendPane)pvRendPane.style.display='block';
+        if(pvRendEl)pvRendEl.style.display='block';
       }else{
         if(pvCodeWrap)pvCodeWrap.style.display='block';
-        if(pvRendEl)pvRendEl.style.display='none';
+        if(pvRendPane)pvRendPane.style.display='none';
         syncCodeEditor();
       }
     });
