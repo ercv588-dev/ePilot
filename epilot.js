@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.6.3';
+  const VERSION = '8.6.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6848,8 +6848,13 @@ window.addEventListener('message', (e) => {
   }
   window.__epilotOpenProtectedMedia = openProtectedMediaUrl;
 
-  window.__epilotApplyPreviewHtml = async (expectedNumericId, newHtml, afterAction = 'checkin') => {
+  window.__epilotApplyPreviewHtml = async (expectedNumericId, newHtml, afterAction = 'checkin', expectedFolderPath = '') => {
     try {
+      const selTr = getSelectedFolderRow();
+      const liveFolderPath = selTr ? (computeFolderPath(selTr) || (getFolderInfo(selTr) && getFolderInfo(selTr).name) || '') : '';
+      if (afterAction === 'publish' && (/\bZzz Archive\b/i.test(liveFolderPath) || /\bZzz Archive\b/i.test(expectedFolderPath || ''))) {
+        return { ok: false, reason: 'SAFETY STOP: Publishing inside Zzz Archive is permanently blocked. Switch to Check-In.' };
+      }
       const liveId = parseArticleIdFromUrl() || '';
       if (expectedNumericId && liveId && liveId !== expectedNumericId) {
         return { ok: false, reason: 'A different article is currently open in eGain. Switch back to this article first.' };
@@ -6918,6 +6923,7 @@ window.addEventListener('message', (e) => {
     const artTitle = cleanText(titleEl ? (titleEl.getAttribute('title') || titleEl.value || titleEl.textContent) : '') || 'Article Preview';
     const selFolder = getSelectedFolderRow();
     const folderPath = selFolder ? (computeFolderPath(selFolder) || getFolderInfo(selFolder).name || '') : '';
+    const inZzzArchive = /\bZzz Archive\b/i.test(folderPath);
     const numericId = parseArticleIdFromUrl() || '';
     const artRows = getArticleRows();
     let selArtRow = artRows.find((tr) => tr.matches('.selected, .active, .selected-row, [aria-selected="true"]') || tr.querySelector('.selected, .active, [aria-selected="true"]'))
@@ -7097,7 +7103,7 @@ ${baseTag}
       <span class="pv-apply-group" id="pv-apply-group">
         <select class="pv-apply-sel" id="pv-apply-mode" title="Action after applying HTML to eGain">
           <option value="checkin">Check-In</option>
-          <option value="publish">Publish</option>
+          ${inZzzArchive ? '<option value="publish" disabled>Publish (Blocked)</option>' : '<option value="publish">Publish</option>'}
           <option value="save">Save Only</option>
           <option value="edit">Draft Only</option>
         </select>
@@ -7191,9 +7197,11 @@ ${baseTag}
   var applyGroup=document.getElementById('pv-apply-group');
   var applyModeEl=document.getElementById('pv-apply-mode');
   var applyBtn=document.getElementById('pv-btn-apply');
+  var inZzzArchive=${inZzzArchive ? 'true' : 'false'};
+  var previewFolderPath=${JSON.stringify(folderPath || '').replace(/</g, '\\u003c')};
   if(applyModeEl){
-    try{var sm=localStorage.getItem('epilot_pv_apply_mode');if(sm&&['checkin','publish','save','edit'].indexOf(sm)>=0)applyModeEl.value=sm;}catch(_){}
-    applyModeEl.addEventListener('change',function(){try{localStorage.setItem('epilot_pv_apply_mode',applyModeEl.value);}catch(_){}});
+    try{var sm=localStorage.getItem('epilot_pv_apply_mode');if(sm&&['checkin','publish','save','edit'].indexOf(sm)>=0&&!(inZzzArchive&&sm==='publish'))applyModeEl.value=sm;}catch(_){}
+    applyModeEl.addEventListener('change',function(){if(inZzzArchive&&applyModeEl.value==='publish'){applyModeEl.value='checkin';return;}try{localStorage.setItem('epilot_pv_apply_mode',applyModeEl.value);}catch(_){}});
   }
   var editMsgEl=document.getElementById('pv-edit-msg');
   var editMsgTimer=null;
@@ -7447,7 +7455,11 @@ ${baseTag}
     applyBtn.textContent='Applying\u2026';
     try{
       var mode=applyModeEl?applyModeEl.value:'checkin';
-      var res=await window.opener.__epilotApplyPreviewHtml(previewNumericId,currentHtml,mode);
+      if(inZzzArchive&&mode==='publish'){
+        showEditMsg('SAFETY STOP: Publishing inside Zzz Archive is permanently blocked. Switch to Check-In.','err');
+        return;
+      }
+      var res=await window.opener.__epilotApplyPreviewHtml(previewNumericId,currentHtml,mode,previewFolderPath);
       if(res&&res.ok){
         if(isVisualEdit)setVisualEdit(false);
         origHtml=currentHtml;
