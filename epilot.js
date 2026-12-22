@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.2.4';
+  const VERSION = '9.2.5';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -10638,15 +10638,6 @@ ${baseTag}
           ? item.relFolderParts
           : item.relFolderParts.slice(1);
         const treeEntry = treeEntries.find((t) => t.path === item.relFolderKey);
-        for (const te of treeEntries) {
-          if (te !== treeEntry && te.status === 'scanning') { te.status = 'pending'; te.currentArticle = ''; }
-        }
-        if (treeEntry) {
-          treeEntry.status = 'scanning';
-          treeEntry.currentArticle = item.fileName.replace(/\.(html?|xhtml)$/i, '');
-          setTreeArticleStatus(treeEntry, itemKey, item.fileName.replace(/\.(html?|xhtml)$/i, ''), 'active');
-          renderLiveTree(true);
-        }
 
         try {
           const targetFolderObj = await ensureFolderChain(targetParts);
@@ -10655,6 +10646,16 @@ ${baseTag}
           const liveDestId = parseFolderIdFromUrl();
           if (targetFolderObj.folderId && liveDestId && targetFolderObj.folderId !== liveDestId) {
             throw new Error(`Destination folder ID drift: expected ${targetFolderObj.folderId}, live URL has ${liveDestId}`);
+          }
+          for (const te of treeEntries) {
+            if (te !== treeEntry && te.status === 'scanning') { te.status = te._created ? 'done' : 'pending'; te.currentArticle = ''; }
+          }
+          if (treeEntry) {
+            treeEntry._created = true;
+            treeEntry.status = 'scanning';
+            treeEntry.currentArticle = item.fileName.replace(/\.(html?|xhtml)$/i, '');
+            setTreeArticleStatus(treeEntry, itemKey, item.fileName.replace(/\.(html?|xhtml)$/i, ''), 'active');
+            renderLiveTree(true);
           }
 
           const rawText = item.rawText !== undefined ? item.rawText : await item.file.text();
