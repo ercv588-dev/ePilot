@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.1.7';
+  const VERSION = '9.1.8';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -9167,16 +9167,16 @@ ${baseTag}
     ui.impTplText.innerHTML = html;
     if (ui.impContinue) ui.impContinue.style.display = showContinueBtn ? 'inline-flex' : 'none';
     if (tone === 'wait') {
-      ui.impTplBox.style.background = 'rgba(245,158,11,0.14)';
-      ui.impTplBox.style.borderColor = 'rgba(251,191,36,0.45)';
-      ui.impTplBox.style.color = '#fde68a';
+      ui.impTplBox.style.background = '#fffbeb';
+      ui.impTplBox.style.borderColor = '#f59e0b';
+      ui.impTplBox.style.color = '#92400e';
     } else if (tone === 'done') {
-      ui.impTplBox.style.background = 'rgba(16,185,129,0.14)';
-      ui.impTplBox.style.borderColor = 'rgba(52,211,153,0.35)';
+      ui.impTplBox.style.background = '#ecfdf5';
+      ui.impTplBox.style.borderColor = '#34d399';
       ui.impTplBox.style.color = '#047857';
     } else {
-      ui.impTplBox.style.background = '#262e40';
-      ui.impTplBox.style.borderColor = 'rgba(148,163,184,0.16)';
+      ui.impTplBox.style.background = '#f8fafc';
+      ui.impTplBox.style.borderColor = '#cbd5e1';
       ui.impTplBox.style.color = '#334155';
     }
   }
@@ -9697,13 +9697,33 @@ ${baseTag}
     // Wait for the Properties pane to finish mounting the Custom Attributes trigger (up to 4.5s)
     const findTrigger = () => {
       const candidates = Array.from(document.querySelectorAll('button, a, [role="button"], span, div'));
-      return candidates.find((el) => {
+      const direct = candidates.find((el) => {
         if (!isElVisible(el) || panel.contains(el)) return false;
         const txt = cleanText(el.textContent);
-        return /^\d+\s+Custom Attributes$/i.test(txt) ||
-          /^(View All|Edit|Add)\s+Custom Attributes$/i.test(txt) ||
-          (/^Custom Attributes$/i.test(txt) && (el.tagName === 'BUTTON' || el.tagName === 'A' || el.getAttribute('role') === 'button'));
-      }) || Array.from(document.querySelectorAll('[data-testid*="custom-attribute" i][role="button"], button[data-testid*="custom-attribute" i], a[data-testid*="custom-attribute" i]')).find((el) => isElVisible(el) && !panel.contains(el)) || null;
+        const attrTxt = cleanText((el.getAttribute('title') || '') + ' ' + (el.getAttribute('aria-label') || ''));
+        return /^\d+\s+Custom\s+Attrib/i.test(txt) ||
+          /^(View All|Edit|Add)\s+Custom\s+Attrib/i.test(txt) ||
+          /Custom\s+Attributes/i.test(attrTxt) ||
+          (/^Custom\s+Attributes$/i.test(txt) && (el.tagName === 'BUTTON' || el.tagName === 'A' || el.getAttribute('role') === 'button'));
+      });
+      if (direct) return direct;
+      const byTestId = Array.from(document.querySelectorAll('[data-testid*="custom-attribute" i][role="button"], button[data-testid*="custom-attribute" i], a[data-testid*="custom-attribute" i]')).find((el) => isElVisible(el) && !panel.contains(el));
+      if (byTestId) return byTestId;
+      // Fallback: find a Properties card headed "CUSTOM ATTRIBUTES" / "CUSTOM ATTRIB..." and click its inner button/link
+      const hdr = candidates.find((el) => {
+        if (!isElVisible(el) || panel.contains(el) || el.children.length > 1) return false;
+        return /^CUSTOM\s+ATTRIB/i.test(cleanText(el.textContent));
+      });
+      if (hdr) {
+        let card = hdr.parentElement;
+        for (let d = 0; d < 4 && card && card !== document.body; d++) {
+          const innerBtn = Array.from(card.querySelectorAll('button, a, [role="button"]')).find((b) => isElVisible(b) && !panel.contains(b));
+          if (innerBtn) return innerBtn;
+          card = card.parentElement;
+        }
+        return hdr;
+      }
+      return null;
     };
 
     const trigger = await waitFor(findTrigger, 4500, 120);
@@ -9711,10 +9731,13 @@ ${baseTag}
       try { trigger.scrollIntoView({ block: 'center' }); } catch (_) {}
       await sleep(120);
       trigger.click();
-      modal = await waitFor(findModal, 4000, 80);
+      modal = await waitFor(findModal, 3500, 80);
       if (!modal) {
+        // If clicking the header expanded a collapsed accordion, look again for the inner button/link!
+        await sleep(250);
         const retryTrigger = findTrigger();
         if (retryTrigger) {
+          try { retryTrigger.scrollIntoView({ block: 'center' }); } catch (_) {}
           retryTrigger.click();
           modal = await waitFor(findModal, 3500, 80);
         }
