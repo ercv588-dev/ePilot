@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.1.5';
+  const VERSION = '9.1.6';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -5776,6 +5776,7 @@ window.addEventListener('message', (e) => {
 
     try {
       const folders = canResume ? actionState.folders : await expandSubtree(rootTr);
+      if (folders[0] && !folders[0].folderId && rootFolderId) folders[0].folderId = rootFolderId;
       actionState.folders = folders;
       state.folders = folders;
       state.stats.foldersTotal = folders.length;
