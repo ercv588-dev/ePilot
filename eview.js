@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.1.7';
+  const VERSION = '2.1.8';
   const ORB_ID = 'eview-assistive-orb';
   const POS_KEY = 'eview_orb_pos_v1';
 
@@ -624,7 +624,7 @@ ${baseTag}
           <option value="checkin">Check-In</option>
           ${inZzzArchive ? '<option value="publish" disabled>Publish</option>' : '<option value="publish">Publish</option>'}
         </select>
-        <button type="button" class="pv-apply" id="pv-btn-apply" title="Push edited HTML to eGain">Apply to eGain</button>
+        <button type="button" class="pv-apply" id="pv-btn-apply" title="Apply changes to eGain (Ctrl+S)">Apply to eGain</button>
       </span>
       <button type="button" class="pv-btn" id="pv-btn-props">Properties</button>
       <button type="button" class="pv-pdf" id="pv-btn-pdf">Download PDF</button>

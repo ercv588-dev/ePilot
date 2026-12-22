@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.9.8';
+  const VERSION = '8.9.9';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3494,7 +3494,7 @@ function renderReader(a) {
             '<option value="checkin">Check-In</option>' +
             (inZzzArchive ? '<option value="publish" disabled>Publish</option>' : '<option value="publish">Publish</option>') +
           '</select>' +
-          '<button class="rep-apply" id="btn-apply" title="Push edited HTML to eGain">Apply to eGain</button>' +
+          '<button class="rep-apply" id="btn-apply" title="Apply changes to eGain (Ctrl+S)">Apply to eGain</button>' +
         '</span>' +
         '<button class="btn" id="btn-props">' + (showProps ? 'Hide Props' : 'Properties') + '</button>' +
         '<button class="btn" id="btn-print-pdf" style="background:#b91c1c;color:#ffffff;border-color:#b91c1c;">Download PDF</button>' +
@@ -3881,7 +3881,14 @@ document.getElementById('btn-toggle-tree').addEventListener('click', (e) => {
   renderTree();
 });
 document.addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT') return;
+  if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+    e.preventDefault();
+    const ab = document.getElementById('btn-apply');
+    const ag = document.getElementById('rep-apply-group');
+    if (ab && !ab.disabled && ag && ag.style.display !== 'none') ab.click();
+    return;
+  }
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
   if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
   const items = visibleArticleOrder;
   const idx = items.findIndex(a => artKeyOf(a) === selectedArticleKey);
@@ -7564,7 +7571,7 @@ ${baseTag}
           <option value="checkin">Check-In</option>
           ${inZzzArchive ? '<option value="publish" disabled>Publish</option>' : '<option value="publish">Publish</option>'}
         </select>
-        <button type="button" class="pv-apply" id="pv-btn-apply" title="Push edited HTML to eGain">Apply to eGain</button>
+        <button type="button" class="pv-apply" id="pv-btn-apply" title="Apply changes to eGain (Ctrl+S)">Apply to eGain</button>
       </span>
       <button type="button" class="pv-btn" id="pv-btn-props">Properties</button>
       <button type="button" class="pv-pdf" id="pv-btn-pdf">Download PDF</button>
