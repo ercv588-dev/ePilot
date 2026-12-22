@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.7.2';
+  const VERSION = '8.7.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6994,14 +6994,15 @@ ${baseTag}
   .pv-acts{display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
   .pv-btn{background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;border-radius:6px;padding:3.5px 9px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;}
   .pv-btn:hover{background:#f1f5f9;}
-  .pv-card:focus{outline:none;border-color:#93c5fd;box-shadow:0 0 0 2px rgba(37,99,235,0.12),0 8px 28px rgba(15,23,42,0.09);}
-  .pv-card img{cursor:zoom-in;}
+  .pv-btn.is-on{background:#eff6ff;color:#1d4ed8;border-color:#93c5fd;}
+  .pv-card.is-editing{outline:none;border-color:#93c5fd;box-shadow:0 0 0 2px rgba(37,99,235,0.14),0 8px 28px rgba(15,23,42,0.09);}
+  .pv-card:not(.is-editing) img{cursor:zoom-in;}
   .pv-pdf{background:#b91c1c;color:#ffffff;border:1px solid #b91c1c;border-radius:6px;padding:3.5px 10px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;white-space:nowrap;}
   .pv-pdf:hover{background:#991b1b;border-color:#991b1b;}
   .pv-open{background:#2563eb;color:#ffffff;border:1px solid #2563eb;border-radius:6px;padding:3.5px 10px;font-size:11px;font-weight:600;cursor:pointer;flex-shrink:0;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;gap:4px;}
   .pv-open:hover{background:#1d4ed8;border-color:#1d4ed8;}
   .pv-apply-group{display:none;align-items:center;border-radius:6px;overflow:hidden;border:1px solid #059669;}
-  .pv-apply-sel{background:#ecfdf5;color:#065f46;border:none;border-right:1px solid #a7f3d0;padding:3.5px 6px;font-size:11px;font-weight:600;cursor:pointer;outline:none;}
+  .pv-apply-sel{background:#ecfdf5;color:#065f46;border:none;border-right:1px solid #a7f3d0;padding:3.5px 4px 3.5px 7px;font-size:11px;font-weight:600;cursor:pointer;outline:none;width:auto;}
   .pv-apply{background:#059669;color:#ffffff;border:none;padding:3.5px 10px;font-size:11px;font-weight:700;cursor:pointer;flex-shrink:0;white-space:nowrap;}
   .pv-apply:hover{background:#047857;}
   .pv-apply:disabled{opacity:0.6;cursor:wait;}
@@ -7026,8 +7027,17 @@ ${baseTag}
   .pv-raw{max-width:960px;margin:0 auto;background:#ffffff;color:#0f172a;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 4px 16px rgba(15,23,42,0.06);padding:16px 20px;overflow-x:auto;font-size:12px;line-height:1.55;white-space:pre;tab-size:2;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;display:none;}
   .pv-raw.wrap{white-space:pre-wrap;word-break:break-word;}
   .pv-code-wrap{display:none;max-width:1060px;margin:0 auto;background:#1e1e1e;border:1px solid #334155;border-radius:10px;box-shadow:0 12px 32px rgba(15,23,42,0.22);overflow:hidden;}
-  .pv-code-top{display:flex;align-items:center;justify-content:space-between;background:#252526;border-bottom:1px solid #333333;padding:6px 14px;font-size:11px;color:#94a3b8;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;}
-  .pv-code-tab{display:inline-flex;align-items:center;gap:6px;color:#e2e8f0;font-weight:600;}
+  .pv-code-top{display:flex;align-items:center;justify-content:space-between;background:#252526;border-bottom:1px solid #333333;padding:5px 12px;font-size:11px;color:#94a3b8;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;gap:8px;}
+  .pv-code-tab{display:inline-flex;align-items:center;gap:7px;color:#e2e8f0;font-weight:600;}
+  .pv-ro-pill{font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:999px;background:#334155;color:#cbd5e1;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
+  .pv-ro-pill.is-edit{background:rgba(37,99,235,0.32);color:#93c5fd;}
+  .pv-code-r{display:inline-flex;align-items:center;gap:8px;}
+  .pv-wrap-btn{background:transparent;color:#94a3b8;border:1px solid #3f3f46;border-radius:4px;padding:1.5px 7px;font-size:10px;font-weight:600;cursor:pointer;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
+  .pv-wrap-btn:hover{color:#e2e8f0;border-color:#64748b;}
+  .pv-wrap-btn.is-on{background:rgba(37,99,235,0.28);color:#93c5fd;border-color:#3b82f6;}
+  .pv-code-wrap.is-wrap .pv-gutter{display:none;}
+  .pv-code-wrap.is-wrap .pv-code-hl,.pv-code-wrap.is-wrap .pv-editor{white-space:pre-wrap;word-break:break-word;overflow-x:hidden;}
+  .pv-code-wrap:not(.is-editing) .pv-editor{caret-color:transparent;}
   .pv-code-body{position:relative;display:flex;min-height:calc(100vh - 170px);max-height:calc(100vh - 145px);overflow:hidden;background:#1e1e1e;}
   .pv-gutter{width:46px;flex-shrink:0;background:#1e1e1e;border-right:1px solid #2d2d30;color:#6e7681;text-align:right;padding:14px 10px 14px 0;font-size:12.5px;line-height:1.6;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;user-select:none;overflow:hidden;white-space:pre;}
   .pv-code-stage{position:relative;flex:1;min-width:0;overflow:hidden;}
@@ -7099,6 +7109,7 @@ ${baseTag}
       <button type="button" class="pv-vtab active" id="pv-btn-mode" title="Click to toggle code pane">Live Editor</button>
     </div>
     <div class="pv-acts">
+      <button type="button" class="pv-btn" id="pv-btn-edit" title="Unlock HTML &amp; Rendered panes for editing">Edit</button>
       <button type="button" class="pv-btn pv-reset" id="pv-btn-reset" title="Revert unsaved HTML edits">Reset</button>
       <span class="pv-apply-group" id="pv-apply-group">
         <select class="pv-apply-sel" id="pv-apply-mode" title="Action after applying HTML to eGain">
@@ -7120,20 +7131,23 @@ ${baseTag}
 <div class="pv-wrap is-split" id="pv-wrap">
   <div class="pv-code-wrap" id="pv-code-wrap">
     <div class="pv-code-top">
-      <div class="pv-code-tab"><span>article.html</span></div>
-      <span id="pv-code-meta">HTML · UTF-8</span>
+      <div class="pv-code-tab"><span>article.html</span><span class="pv-ro-pill" id="pv-ro-pill">Read-Only</span></div>
+      <div class="pv-code-r">
+        <button type="button" class="pv-wrap-btn" id="pv-btn-wrap" title="Toggle word wrap">Wrap</button>
+        <span id="pv-code-meta">HTML · UTF-8</span>
+      </div>
     </div>
     <div class="pv-code-body">
       <div class="pv-gutter" id="pv-gutter">1</div>
       <div class="pv-code-stage">
         <pre class="pv-code-hl" id="pv-code-hl" aria-hidden="true"></pre>
-        <textarea class="pv-editor" id="pv-view-html" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="Editable Raw HTML"></textarea>
+        <textarea class="pv-editor" id="pv-view-html" readonly spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="Raw HTML"></textarea>
       </div>
     </div>
   </div>
   <div class="pv-split-bar" id="pv-split-bar" title="Drag to resize · Double-click to reset"></div>
   <div class="pv-rend-pane" id="pv-rend-pane">
-    <div class="pv-card" id="pv-view-rendered" contenteditable="true" spellcheck="true">${bodyHtml}</div>
+    <div class="pv-card" id="pv-view-rendered" contenteditable="false" spellcheck="true">${bodyHtml}</div>
   </div>
 </div>
 <div id="pv-lb" class="pv-lb"><div class="pv-lb-card"><div class="pv-lb-top"><span id="pv-lb-t"></span><button type="button" class="pv-lb-x" aria-label="Close">&times;</button></div><div class="pv-lb-body" id="pv-lb-b"></div></div></div>
@@ -7198,16 +7212,67 @@ ${baseTag}
     }
     if(pvCodeMeta)pvCodeMeta.textContent=lines+' lines · HTML · UTF-8';
   };
+  var editBtn=document.getElementById('pv-btn-edit');
+  var roPill=document.getElementById('pv-ro-pill');
+  var wrapBtn=document.getElementById('pv-btn-wrap');
+  var isEditMode=false;
   var resetBtn=document.getElementById('pv-btn-reset');
   var applyGroup=document.getElementById('pv-apply-group');
   var applyModeEl=document.getElementById('pv-apply-mode');
   var applyBtn=document.getElementById('pv-btn-apply');
   var inZzzArchive=${inZzzArchive ? 'true' : 'false'};
   var previewFolderPath=${JSON.stringify(folderPath || '').replace(/</g, '\\u003c')};
+  var fitApplySelectWidth=function(){
+    if(!applyModeEl)return;
+    var opt=applyModeEl.options[applyModeEl.selectedIndex];
+    var txt=opt?opt.text:'Check-In';
+    var sp=document.createElement('span');
+    sp.style.cssText='position:fixed;visibility:hidden;white-space:nowrap;font-size:11px;font-weight:600;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;';
+    sp.textContent=txt;
+    document.body.appendChild(sp);
+    var w=Math.ceil(sp.getBoundingClientRect().width)+26;
+    sp.remove();
+    applyModeEl.style.width=w+'px';
+  };
   if(applyModeEl){
     try{var sm=localStorage.getItem('epilot_pv_apply_mode');if(sm&&['checkin','publish','save','edit'].indexOf(sm)>=0&&!(inZzzArchive&&sm==='publish'))applyModeEl.value=sm;}catch(_){}
-    applyModeEl.addEventListener('change',function(){if(inZzzArchive&&applyModeEl.value==='publish'){applyModeEl.value='checkin';return;}try{localStorage.setItem('epilot_pv_apply_mode',applyModeEl.value);}catch(_){}});
+    fitApplySelectWidth();
+    applyModeEl.addEventListener('change',function(){if(inZzzArchive&&applyModeEl.value==='publish'){applyModeEl.value='checkin';return;}fitApplySelectWidth();try{localStorage.setItem('epilot_pv_apply_mode',applyModeEl.value);}catch(_){}});
   }
+  if(wrapBtn&&pvCodeWrap){
+    var applyWrap=function(on){
+      pvCodeWrap.classList.toggle('is-wrap',on);
+      wrapBtn.classList.toggle('is-on',on);
+      try{localStorage.setItem('epilot_pv_wrap',on?'1':'0');}catch(_){}
+    };
+    try{if(localStorage.getItem('epilot_pv_wrap')==='1')applyWrap(true);}catch(_){}
+    wrapBtn.addEventListener('click',function(){applyWrap(!pvCodeWrap.classList.contains('is-wrap'));});
+  }
+  var setEditMode=function(on){
+    isEditMode=Boolean(on);
+    if(pvHtmlEl)pvHtmlEl.readOnly=!isEditMode;
+    if(pvCodeWrap)pvCodeWrap.classList.toggle('is-editing',isEditMode);
+    if(pvRendEl){
+      pvRendEl.contentEditable=isEditMode?'true':'false';
+      pvRendEl.classList.toggle('is-editing',isEditMode);
+    }
+    if(editBtn){
+      editBtn.classList.toggle('is-on',isEditMode);
+      editBtn.textContent=isEditMode?'Editing \u2713':'Edit';
+    }
+    if(roPill){
+      roPill.textContent=isEditMode?'Editing':'Read-Only';
+      roPill.classList.toggle('is-edit',isEditMode);
+    }
+  };
+  if(editBtn)editBtn.addEventListener('click',function(){setEditMode(!isEditMode);});
+  window.addEventListener('beforeunload',function(e){if(isDirty){e.preventDefault();e.returnValue='';}});
+  document.addEventListener('keydown',function(e){
+    if((e.ctrlKey||e.metaKey)&&(e.key==='s'||e.key==='S')){
+      e.preventDefault();
+      if(isDirty&&applyBtn&&!applyBtn.disabled)applyBtn.click();
+    }
+  });
   var editMsgEl=document.getElementById('pv-edit-msg');
   var editMsgTimer=null;
   var showEditMsg=function(msg,kind){
@@ -7275,7 +7340,7 @@ ${baseTag}
       }
     });
     pvHtmlEl.addEventListener('keydown',function(e){
-      if(e.key==='Tab'){
+      if(e.key==='Tab'&&isEditMode){
         e.preventDefault();
         var s=pvHtmlEl.selectionStart,en=pvHtmlEl.selectionEnd;
         pvHtmlEl.value=pvHtmlEl.value.slice(0,s)+'  '+pvHtmlEl.value.slice(en);
@@ -7317,16 +7382,16 @@ ${baseTag}
       if(m.classList.contains('ref-dynamic')){
         m.setAttribute('data-pv-orig-title',m.getAttribute('title')||'');
         m.title='Click to expand/collapse figure';
-        m.addEventListener('click',function(){var t=findTarget(m,idx);if(!t)return;var open=t.classList.toggle('is-open');m.classList.toggle('is-open',open);});
+        m.addEventListener('click',function(){if(isEditMode)return;var t=findTarget(m,idx);if(!t)return;var open=t.classList.toggle('is-open');m.classList.toggle('is-open',open);});
       }else{
         m.setAttribute('data-pv-orig-title',m.getAttribute('title')||'');
         m.title='Click to view figure';
-        m.addEventListener('click',function(){var t=findTarget(m,idx);if(t)openLb(m.textContent.trim()||'Figure',t.innerHTML);});
+        m.addEventListener('click',function(){if(isEditMode)return;var t=findTarget(m,idx);if(t)openLb(m.textContent.trim()||'Figure',t.innerHTML);});
       }
     });
     pvRendEl.querySelectorAll('img').forEach(function(im){
       if(im.closest('.ref-target'))return;
-      im.addEventListener('click',function(){openLb(im.alt||'Figure',im.outerHTML);});
+      im.addEventListener('click',function(){if(isEditMode)return;openLb(im.alt||'Figure',im.outerHTML);});
     });
     pvRendEl.querySelectorAll('a[href]').forEach(function(a){
       var href=a.getAttribute('href')||'';
@@ -7335,6 +7400,7 @@ ${baseTag}
       a.setAttribute('target','_blank');
       a.setAttribute('rel','noopener');
       a.addEventListener('click',function(e){
+        if(isEditMode){e.preventDefault();return;}
         if(/\\/media-server\\/v1\\/asset\\//i.test(href)){
           e.preventDefault();
           var newTab=window.open('','_blank');
@@ -7383,6 +7449,7 @@ ${baseTag}
     return cl.innerHTML.trim();
   };
   if(pvRendEl)pvRendEl.addEventListener('input',function(){
+    if(!isEditMode)return;
     currentHtml=extractCleanHtmlFromCard();
     if(pvHtmlEl)pvHtmlEl.value=formatHtml(currentHtml);
     syncCodeEditor();
@@ -7471,6 +7538,7 @@ ${baseTag}
       }
       var res=await window.opener.__epilotApplyPreviewHtml(previewNumericId,currentHtml,mode,previewFolderPath);
       if(res&&res.ok){
+        setEditMode(false);
         origHtml=currentHtml;
         origFormatted=pvHtmlEl?pvHtmlEl.value:formatHtml(currentHtml);
         isDirty=false;
