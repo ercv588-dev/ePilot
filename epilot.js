@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.9.1';
+  const VERSION = '8.9.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2860,8 +2860,9 @@
   .rep-ro-pill.is-edit { background: rgba(37,99,235,0.34); color: #93c5fd; }
   .rep-dirty-pill { display: none; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; padding: 1.5px 7px; border-radius: 999px; background: rgba(245,158,11,0.2); color: #fcd34d; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   .rep-dirty-pill.show { display: inline-flex; }
-  .rep-fmt-btn { display: none; background: transparent; color: #cbd5e1; border: 1px solid #3f3f46; border-radius: 4px; padding: 1.5px 7px; font-size: 10px; font-weight: 600; cursor: pointer; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  .rep-fmt-btn:hover { background: #334155; color: #ffffff; border-color: #64748b; }
+  .rep-code-btn { background: transparent; color: #cbd5e1; border: 1px solid #3f3f46; border-radius: 4px; padding: 1.5px 7px; font-size: 10px; font-weight: 600; cursor: pointer; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; white-space: nowrap; }
+  .rep-code-btn:hover { background: #334155; color: #ffffff; border-color: #64748b; }
+  .rep-fmt-btn { display: none; }
   .rep-code-pane.is-editing .rep-fmt-btn { display: inline-block; }
   .rep-code-pane:not(.is-editing) .rep-editor { caret-color: transparent; }
   .rep-code-stage { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; background: #1e1e1e; }
@@ -3494,7 +3495,6 @@ function renderReader(a) {
           '<button class="rep-apply" id="btn-apply" title="Push edited HTML to eGain">Apply to eGain</button>' +
         '</span>' +
         '<button class="btn" id="btn-props">' + (showProps ? 'Hide Props' : 'Properties') + '</button>' +
-        '<button class="btn" id="btn-copy-html">Copy HTML</button>' +
         '<button class="btn" id="btn-print-pdf" style="background:#b91c1c;color:#ffffff;border-color:#b91c1c;">Download PDF</button>' +
         (a.articleUrl ? '<a class="btn primary" href="' + esc(a.articleUrl) + '" target="_blank" rel="noopener">Open in eGain &#8599;</a>' : '') +
       '</div>' +
@@ -3505,7 +3505,7 @@ function renderReader(a) {
         '<div class="rep-code-pane" id="rep-code-pane">' +
           '<div class="rep-code-top">' +
             '<div class="rep-code-l"><span class="rep-ro-pill" id="rep-ro-pill">Read-Only</span><span class="rep-dirty-pill' + (isDirty ? ' show' : '') + '" id="rep-dirty-pill">&bull; Unsaved</span></div>' +
-            '<div class="rep-code-r"><button type="button" class="rep-fmt-btn" id="rep-btn-fmt" title="Auto-indent &amp; format HTML">Format</button><span id="rep-code-meta">HTML · UTF-8</span></div>' +
+            '<div class="rep-code-r"><button type="button" class="rep-code-btn rep-fmt-btn" id="rep-btn-fmt" title="Auto-indent &amp; format HTML">Format</button><button type="button" class="rep-code-btn" id="btn-copy-html" title="Copy raw HTML">Copy HTML</button><span id="rep-code-meta">HTML · UTF-8</span></div>' +
           '</div>' +
           '<div class="rep-code-stage">' +
             '<pre class="rep-code-hl" id="rep-code-hl" aria-hidden="true"></pre>' +
@@ -7479,8 +7479,9 @@ ${baseTag}
   .pv-dirty-pill{display:none;align-items:center;gap:4px;font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:999px;background:rgba(245,158,11,0.2);color:#fcd34d;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
   .pv-dirty-pill.show{display:inline-flex;}
   .pv-code-r{display:inline-flex;align-items:center;gap:8px;}
-  .pv-fmt-btn{display:none;background:transparent;color:#cbd5e1;border:1px solid #3f3f46;border-radius:4px;padding:1.5px 7px;font-size:10px;font-weight:600;cursor:pointer;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
-  .pv-fmt-btn:hover{background:#334155;color:#ffffff;border-color:#64748b;}
+  .pv-code-btn{background:transparent;color:#cbd5e1;border:1px solid #3f3f46;border-radius:4px;padding:1.5px 7px;font-size:10px;font-weight:600;cursor:pointer;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;white-space:nowrap;}
+  .pv-code-btn:hover{background:#334155;color:#ffffff;border-color:#64748b;}
+  .pv-fmt-btn{display:none;}
   .pv-code-wrap.is-editing .pv-fmt-btn{display:inline-block;}
   .pv-code-wrap:not(.is-editing) .pv-editor{caret-color:transparent;}
   .pv-code-body{position:relative;display:flex;min-height:calc(100vh - 170px);max-height:calc(100vh - 145px);overflow:hidden;background:#1e1e1e;}
@@ -7567,7 +7568,6 @@ ${baseTag}
         <button type="button" class="pv-apply" id="pv-btn-apply" title="Push edited HTML to eGain">Apply to eGain</button>
       </span>
       <button type="button" class="pv-btn" id="pv-btn-props">Properties</button>
-      <button type="button" class="pv-btn" id="pv-btn-copy-html">Copy HTML</button>
       <button type="button" class="pv-pdf" id="pv-btn-pdf">Download PDF</button>
       ${articleUrl ? `<a class="pv-open" href="${escapeHtml(articleUrl)}" target="_blank" rel="noopener">Open in eGain &#8599;</a>` : ''}
     </div>
@@ -7579,7 +7579,8 @@ ${baseTag}
     <div class="pv-code-top">
       <div class="pv-code-tab"><span class="pv-ro-pill" id="pv-ro-pill">Read-Only</span><span class="pv-dirty-pill" id="pv-dirty-pill">&bull; Unsaved</span></div>
       <div class="pv-code-r">
-        <button type="button" class="pv-fmt-btn" id="pv-btn-fmt" title="Auto-indent &amp; format HTML">Format</button>
+        <button type="button" class="pv-code-btn pv-fmt-btn" id="pv-btn-fmt" title="Auto-indent &amp; format HTML">Format</button>
+        <button type="button" class="pv-code-btn" id="pv-btn-copy-html" title="Copy raw HTML">Copy HTML</button>
         <span id="pv-code-meta">HTML · UTF-8</span>
       </div>
     </div>
