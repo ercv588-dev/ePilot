@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.0.2';
+  const VERSION = '2.0.3';
   const ORB_ID = 'eview-assistive-orb';
   const POS_KEY = 'eview_orb_pos_v1';
 
@@ -533,13 +533,13 @@ ${baseTag}
   .pv-rend-pane{min-width:0;}
   .pv-card{max-width:960px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 8px 28px rgba(15,23,42,0.09);padding:32px 40px;font-size:14.5px;line-height:1.65;overflow:hidden;}
   .pv-code-wrap{display:none;max-width:1060px;margin:0 auto;background:#1e1e1e;border:1px solid #334155;border-radius:10px;box-shadow:0 12px 32px rgba(15,23,42,0.22);overflow:hidden;}
-  .pv-code-top{display:flex;align-items:center;justify-content:space-between;background:#252526;border-bottom:1px solid #333333;padding:5px 12px;font-size:11px;color:#94a3b8;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;gap:8px;}
-  .pv-code-tab{display:inline-flex;align-items:center;gap:7px;color:#e2e8f0;font-weight:600;}
-  .pv-ro-pill{font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:999px;background:#334155;color:#cbd5e1;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
+  .pv-code-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;row-gap:4px;column-gap:8px;background:#252526;border-bottom:1px solid #333333;padding:5px 12px;font-size:11px;color:#94a3b8;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;}
+  .pv-code-tab{display:inline-flex;align-items:center;gap:6px;color:#e2e8f0;font-weight:600;flex-shrink:0;}
+  .pv-ro-pill{font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:999px;background:#334155;color:#cbd5e1;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;white-space:nowrap;flex-shrink:0;}
   .pv-ro-pill.is-edit{background:rgba(37,99,235,0.34);color:#93c5fd;}
-  .pv-dirty-pill{display:none;align-items:center;gap:4px;font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:999px;background:rgba(245,158,11,0.2);color:#fcd34d;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
+  .pv-dirty-pill{display:none;align-items:center;gap:4px;font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:999px;background:rgba(245,158,11,0.2);color:#fcd34d;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;white-space:nowrap;flex-shrink:0;}
   .pv-dirty-pill.show{display:inline-flex;}
-  .pv-code-r{display:inline-flex;align-items:center;gap:8px;}
+  .pv-code-r{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;white-space:nowrap;}
   .pv-code-btn{background:transparent;color:#cbd5e1;border:1px solid #3f3f46;border-radius:4px;padding:1.5px 7px;font-size:10px;font-weight:600;cursor:pointer;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;white-space:nowrap;}
   .pv-code-btn:hover{background:#334155;color:#ffffff;border-color:#64748b;}
   .pv-fmt-btn{display:none;}
@@ -709,7 +709,7 @@ ${baseTag}
     var val=pvHtmlEl.value||'';
     if(pvCodeHl)pvCodeHl.innerHTML=highlightHtml(val);
     var lines=val.split('\\n').length;
-    if(pvCodeMeta)pvCodeMeta.textContent=lines+' lines · HTML · UTF-8';
+    if(pvCodeMeta)pvCodeMeta.textContent=lines+' lines';
   };
   var editBtn=document.getElementById('pv-btn-edit');
   var roPill=document.getElementById('pv-ro-pill');
