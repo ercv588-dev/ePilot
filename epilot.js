@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.9.4';
+  const VERSION = '8.9.5';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -2858,8 +2858,9 @@
   .rep-code-r { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; white-space: nowrap; }
   .rep-ro-pill { font-size: 10px; font-weight: 700; padding: 1.5px 7px; border-radius: 999px; background: #334155; color: #cbd5e1; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; white-space: nowrap; flex-shrink: 0; }
   .rep-ro-pill.is-edit { background: rgba(37,99,235,0.34); color: #93c5fd; }
-  .rep-code-btn { background: transparent; color: #cbd5e1; border: 1px solid #3f3f46; border-radius: 4px; padding: 1.5px 7px; font-size: 10px; font-weight: 600; cursor: pointer; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; white-space: nowrap; }
+  .rep-code-btn { background: transparent; color: #cbd5e1; border: 1px solid #3f3f46; border-radius: 4px; padding: 1.5px 7px; font-size: 10px; font-weight: 600; cursor: pointer; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; }
   .rep-code-btn:hover { background: #334155; color: #ffffff; border-color: #64748b; }
+  .rep-copy-icon { width: 22px; height: 20px; padding: 0; }
   .rep-fmt-btn { display: none; }
   .rep-code-pane.is-editing .rep-fmt-btn { display: inline-block; }
   .rep-code-pane:not(.is-editing) .rep-editor { caret-color: transparent; }
@@ -3208,15 +3209,18 @@ function renderTree(scrollActive = false) {
 function copyText(str, btn) {
   const flash = () => {
     if (!btn) return;
-    const orig = btn.dataset.origLabel || btn.textContent;
-    btn.dataset.origLabel = orig;
-    btn.textContent = '\u2713 Copied!';
-    btn.style.background = '#ecfdf5';
-    btn.style.color = '#047857';
-    btn.style.borderColor = '#6ee7b7';
+    const origHtml = btn.dataset.origHtml || btn.innerHTML;
+    btn.dataset.origHtml = origHtml;
+    const isIcon = btn.classList.contains('rep-copy-icon');
+    btn.innerHTML = isIcon
+      ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+      : '\u2713 Copied!';
+    btn.style.background = isIcon ? 'rgba(16,185,129,0.22)' : '#ecfdf5';
+    btn.style.color = isIcon ? '#6ee7b7' : '#047857';
+    btn.style.borderColor = isIcon ? '#10b981' : '#6ee7b7';
     clearTimeout(btn._copyTimer);
     btn._copyTimer = setTimeout(() => {
-      btn.textContent = orig;
+      btn.innerHTML = origHtml;
       btn.style.background = '';
       btn.style.color = '';
       btn.style.borderColor = '';
@@ -3503,7 +3507,7 @@ function renderReader(a) {
         '<div class="rep-code-pane" id="rep-code-pane">' +
           '<div class="rep-code-top">' +
             '<div class="rep-code-l"><span class="rep-ro-pill" id="rep-ro-pill">Read-Only</span></div>' +
-            '<div class="rep-code-r"><button type="button" class="rep-code-btn rep-fmt-btn" id="rep-btn-fmt" title="Auto-indent &amp; format HTML">Format</button><button type="button" class="rep-code-btn" id="btn-copy-html" title="Copy raw HTML">Copy HTML</button><span id="rep-code-meta">HTML · UTF-8</span></div>' +
+            '<div class="rep-code-r"><button type="button" class="rep-code-btn rep-fmt-btn" id="rep-btn-fmt" title="Auto-indent &amp; format HTML">Format</button><button type="button" class="rep-code-btn rep-copy-icon" id="btn-copy-html" title="Copy HTML" aria-label="Copy HTML"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><span id="rep-code-meta">HTML · UTF-8</span></div>' +
           '</div>' +
           '<div class="rep-code-stage">' +
             '<pre class="rep-code-hl" id="rep-code-hl" aria-hidden="true"></pre>' +
@@ -3829,7 +3833,7 @@ function renderReader(a) {
   };
 
   pane.querySelector('#btn-props').onclick = () => { showProps = !showProps; renderReader(a); };
-  pane.querySelector('#btn-copy-html').onclick = (e) => copyText(currentHtml, e.target);
+  pane.querySelector('#btn-copy-html').onclick = (e) => copyText(currentHtml, e.currentTarget);
   pane.querySelector('#btn-print-pdf').onclick = () => window.print();
   const modeBtn = pane.querySelector('#btn-mode');
   if (modeBtn) {
@@ -7473,8 +7477,9 @@ ${baseTag}
   .pv-ro-pill{font-size:10px;font-weight:700;padding:1.5px 7px;border-radius:999px;background:#334155;color:#cbd5e1;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;white-space:nowrap;flex-shrink:0;}
   .pv-ro-pill.is-edit{background:rgba(37,99,235,0.34);color:#93c5fd;}
   .pv-code-r{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;white-space:nowrap;}
-  .pv-code-btn{background:transparent;color:#cbd5e1;border:1px solid #3f3f46;border-radius:4px;padding:1.5px 7px;font-size:10px;font-weight:600;cursor:pointer;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;white-space:nowrap;}
+  .pv-code-btn{background:transparent;color:#cbd5e1;border:1px solid #3f3f46;border-radius:4px;padding:1.5px 7px;font-size:10px;font-weight:600;cursor:pointer;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;}
   .pv-code-btn:hover{background:#334155;color:#ffffff;border-color:#64748b;}
+  .pv-copy-icon{width:22px;height:20px;padding:0;}
   .pv-fmt-btn{display:none;}
   .pv-code-wrap.is-editing .pv-fmt-btn{display:inline-block;}
   .pv-code-wrap:not(.is-editing) .pv-editor{caret-color:transparent;}
@@ -7574,7 +7579,7 @@ ${baseTag}
       <div class="pv-code-tab"><span class="pv-ro-pill" id="pv-ro-pill">Read-Only</span></div>
       <div class="pv-code-r">
         <button type="button" class="pv-code-btn pv-fmt-btn" id="pv-btn-fmt" title="Auto-indent &amp; format HTML">Format</button>
-        <button type="button" class="pv-code-btn" id="pv-btn-copy-html" title="Copy raw HTML">Copy HTML</button>
+        <button type="button" class="pv-code-btn pv-copy-icon" id="pv-btn-copy-html" title="Copy HTML" aria-label="Copy HTML"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
         <span id="pv-code-meta">HTML · UTF-8</span>
       </div>
     </div>
@@ -8002,15 +8007,15 @@ ${baseTag}
     propsBtn.textContent=o?'Hide Props':'Properties';
   });
   var copyWithFlash=function(str,btn){
-    var orig=btn.getAttribute('data-orig')||btn.textContent;
-    btn.setAttribute('data-orig',orig);
+    var origHtml=btn.getAttribute('data-orig-html')||btn.innerHTML;
+    btn.setAttribute('data-orig-html',origHtml);
     var ok=function(){
-      btn.textContent='\u2713 Copied!';
-      btn.style.background='#ecfdf5';
-      btn.style.color='#047857';
-      btn.style.borderColor='#6ee7b7';
+      btn.innerHTML='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+      btn.style.background='rgba(16,185,129,0.22)';
+      btn.style.color='#6ee7b7';
+      btn.style.borderColor='#10b981';
       clearTimeout(btn._ct);
-      btn._ct=setTimeout(function(){btn.textContent=orig;btn.style.background='';btn.style.color='';btn.style.borderColor='';},1400);
+      btn._ct=setTimeout(function(){btn.innerHTML=origHtml;btn.style.background='';btn.style.color='';btn.style.borderColor='';},1400);
     };
     var fb=function(){
       var ta=document.createElement('textarea');
