@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.1.1';
+  const VERSION = '9.1.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1354,8 +1354,22 @@
   // ---------- eGain Same-Origin REST API Engine (v7.5.3 — Clean OrigFetch + Auto-Captured Auth Headers) ----------
   const capturedEgainApiHeaders = (window.__epilotCapturedApiHeaders = window.__epilotCapturedApiHeaders || {});
   const rawFetch = window.__epilotOrigFetch || (window.__epilotOrigFetch = window.fetch.bind(window));
-  if (window.__epilotNetHookVer !== 3) {
-    window.__epilotNetHookVer = 3;
+  const isEgainAuthHeaderName = (k) => /^(x-egain-session|authorization|x-xsrf-token|x-egain-csrf-token)$/i.test(String(k || '').trim());
+  const storeCapturedAuthHeader = (k, v) => {
+    const lk = String(k || '').trim().toLowerCase();
+    if (!lk || !isEgainAuthHeaderName(lk) || v == null || v === '') return;
+    // Remove any differently-cased duplicate before storing
+    for (const ek of Object.keys(capturedEgainApiHeaders)) {
+      if (ek.toLowerCase() === lk && ek !== k) delete capturedEgainApiHeaders[ek];
+    }
+    capturedEgainApiHeaders[k] = String(v);
+  };
+  if (window.__epilotNetHookVer !== 4) {
+    window.__epilotNetHookVer = 4;
+    // Purge any stale non-auth headers captured by older hook versions
+    for (const ek of Object.keys(capturedEgainApiHeaders)) {
+      if (!isEgainAuthHeaderName(ek)) delete capturedEgainApiHeaders[ek];
+    }
     try {
       const origOpen = window.__epilotOrigXhrOpen || (window.__epilotOrigXhrOpen = XMLHttpRequest.prototype.open);
       const origSetHdr = window.__epilotOrigXhrSetHdr || (window.__epilotOrigXhrSetHdr = XMLHttpRequest.prototype.setRequestHeader);
@@ -1364,11 +1378,8 @@
         return origOpen.apply(this, arguments);
       };
       XMLHttpRequest.prototype.setRequestHeader = function (k, v) {
-        if (this.__epUrl && /\/system\/ws\/v\d+\//i.test(this.__epUrl)) {
-          const lk = String(k || '').toLowerCase();
-          if (lk && lk !== 'content-type' && lk !== 'content-length') {
-            capturedEgainApiHeaders[k] = v;
-          }
+        if (this.__epUrl && /\/system\/ws\//i.test(this.__epUrl)) {
+          storeCapturedAuthHeader(k, v);
         }
         return origSetHdr.apply(this, arguments);
       };
@@ -1380,17 +1391,14 @@
           ? Array.from(hdrs.entries())
           : (Array.isArray(hdrs) ? hdrs : Object.entries(hdrs));
         for (const [k, v] of entries) {
-          const lk = String(k || '').toLowerCase();
-          if (lk && lk !== 'content-type' && lk !== 'content-length') {
-            capturedEgainApiHeaders[k] = v;
-          }
+          storeCapturedAuthHeader(k, v);
         }
       };
       window.fetch = function (input, init) {
         try {
           if (!(init && init.__epilotInternal)) {
             const url = typeof input === 'string' ? input : (input && input.url) || '';
-            if (/\/system\/ws\/v\d+\//i.test(url)) {
+            if (/\/system\/ws\//i.test(url)) {
               if (input && typeof input === 'object' && input.headers) captureHdrs(input.headers);
               if (init && init.headers) captureHdrs(init.headers);
             }
@@ -1621,28 +1629,33 @@
       return false;
     };
     if (await tryModes()) return true;
-    // Trigger a live eGain API call by clicking the selected folder row, and if already selected, clicking the first article row!
+    // Trigger a live eGain API call by clicking a different article row (guaranteed fresh XHR) or selected folder row!
     try {
-      for (const k of Object.keys(capturedEgainApiHeaders)) delete capturedEgainApiHeaders[k];
-      const liveTr = (rootTr && document.contains(rootTr)) ? rootTr : getSelectedFolderRow();
-      if (liveTr) {
-        const clickEl = liveTr.querySelector('.listViewForTree .common-ellipses') || liveTr;
-        clickEl.click();
-        await waitFor(() => hasCapturedAuthHeader(), 1500, 60);
-      }
-      if (!hasCapturedAuthHeader()) {
-        const firstArt = getArticleRows()[0];
-        if (firstArt) {
-          const meta = parseArticleRowMetadata(firstArt);
-          if (meta && meta.clickEl) {
-            meta.clickEl.click();
-            await waitFor(() => hasCapturedAuthHeader(), 2500, 60);
-          }
+      const curArtId = parseArticleIdFromUrl();
+      const rows = getArticleRows();
+      const pickRow = rows.find((tr) => {
+        const m = parseArticleRowMetadata(tr);
+        return m && m.clickEl && (!curArtId || (m.articleId !== curArtId && !String(location.pathname).includes(m.articleId || '__none__')));
+      }) || rows[0];
+      if (pickRow) {
+        const meta = parseArticleRowMetadata(pickRow);
+        if (meta && meta.clickEl) {
+          meta.clickEl.click();
+          await waitFor(() => hasCapturedAuthHeader(), 3500, 60);
         }
       }
-      await sleep(150);
+      if (!hasCapturedAuthHeader()) {
+        const liveTr = (rootTr && document.contains(rootTr)) ? rootTr : getSelectedFolderRow();
+        if (liveTr) {
+          const clickEl = liveTr.querySelector('.listViewForTree .common-ellipses') || liveTr;
+          clickEl.click();
+          await waitFor(() => hasCapturedAuthHeader(), 2000, 60);
+        }
+      }
+      await sleep(200);
       if (!fId) fId = parseFolderIdFromUrl() || '';
       if (await tryModes()) return true;
+      lastApiProbeErr = `capturedKeys=[${Object.keys(capturedEgainApiHeaders).join(',')}] · ${lastApiProbeErr}`;
     } catch (_) {}
     return false;
   }
