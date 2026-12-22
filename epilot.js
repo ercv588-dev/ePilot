@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.1.0';
+  const VERSION = '9.1.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1621,14 +1621,24 @@
       return false;
     };
     if (await tryModes()) return true;
-    // Trigger a live eGain API call by clicking the selected folder row (never clicks Folders Refresh which detaches rootTr!)
+    // Trigger a live eGain API call by clicking the selected folder row, and if already selected, clicking the first article row!
     try {
       for (const k of Object.keys(capturedEgainApiHeaders)) delete capturedEgainApiHeaders[k];
       const liveTr = (rootTr && document.contains(rootTr)) ? rootTr : getSelectedFolderRow();
       if (liveTr) {
         const clickEl = liveTr.querySelector('.listViewForTree .common-ellipses') || liveTr;
         clickEl.click();
-        await waitFor(() => hasCapturedAuthHeader(), 2000, 60);
+        await waitFor(() => hasCapturedAuthHeader(), 1500, 60);
+      }
+      if (!hasCapturedAuthHeader()) {
+        const firstArt = getArticleRows()[0];
+        if (firstArt) {
+          const meta = parseArticleRowMetadata(firstArt);
+          if (meta && meta.clickEl) {
+            meta.clickEl.click();
+            await waitFor(() => hasCapturedAuthHeader(), 2500, 60);
+          }
+        }
       }
       await sleep(150);
       if (!fId) fId = parseFolderIdFromUrl() || '';
@@ -5752,7 +5762,7 @@ window.addEventListener('message', (e) => {
 
       const actApiReady = await probeEgainApi((folders[0] && folders[0].folderId) || rootFolderId, rootTr);
       if (!actApiReady) {
-        throw new Error('eGain REST API is required to read verified linkAlias UUIDs. Click any article in eGain first, then retry Link Articles.');
+        throw new Error(`eGain REST API is required to read verified linkAlias UUIDs (${lastApiProbeErr || 'no auth header captured'}). Refresh eGain or click an article, then retry.`);
       }
 
       // Build complete verified inventory across the selected subtree
