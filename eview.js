@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.0.3';
+  const VERSION = '2.1.0';
   const ORB_ID = 'eview-assistive-orb';
   const POS_KEY = 'eview_orb_pos_v1';
 
@@ -282,12 +282,15 @@
   const styleEl = document.createElement('style');
   styleEl.id = `${ORB_ID}-style`;
   styleEl.textContent = `
-    #${ORB_ID}{position:fixed;z-index:2147483645;width:46px;height:46px;border-radius:999px;background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 100%);border:1.5px solid rgba(255,255,255,0.34);box-shadow:0 10px 26px rgba(30,58,138,0.38),0 2px 6px rgba(15,23,42,0.18);display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;touch-action:none;transition:transform 0.16s cubic-bezier(.22,.61,.36,1),box-shadow 0.16s ease,opacity 0.16s ease;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;}
-    #${ORB_ID}:hover{transform:scale(1.07);box-shadow:0 12px 30px rgba(37,99,235,0.48),0 3px 8px rgba(15,23,42,0.2);}
-    #${ORB_ID}.is-dragging{transform:scale(1.04);cursor:grabbing;transition:none;opacity:0.92;}
-    #${ORB_ID} .ev-eye{width:21px;height:21px;color:#ffffff;pointer-events:none;flex-shrink:0;}
-    #${ORB_ID} .ev-x{position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:999px;background:#0f172a;color:#ffffff;border:1.5px solid #ffffff;font-size:11px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transform:scale(0.8);transition:opacity 0.14s ease,transform 0.14s ease,background 0.12s ease;padding:0;box-shadow:0 2px 6px rgba(15,23,42,0.28);}
-    #${ORB_ID}:hover .ev-x{opacity:1;transform:scale(1);}
+    #${ORB_ID}{position:fixed;top:0;left:0;z-index:2147483645;width:46px;height:46px;border-radius:999px;background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 100%);border:1.5px solid rgba(255,255,255,0.38);box-shadow:0 8px 22px rgba(30,58,138,0.34),0 2px 6px rgba(15,23,42,0.16),inset 0 1px 1px rgba(255,255,255,0.3);display:flex;align-items:center;justify-content:center;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;opacity:0.84;will-change:transform;transition:opacity 0.18s ease,box-shadow 0.18s ease,filter 0.18s ease;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;}
+    #${ORB_ID}:hover{opacity:1;box-shadow:0 12px 30px rgba(37,99,235,0.48),0 3px 8px rgba(15,23,42,0.2),inset 0 1px 1px rgba(255,255,255,0.4);filter:brightness(1.05);}
+    #${ORB_ID}.is-down{opacity:1;cursor:grabbing;}
+    #${ORB_ID}.is-dragging{opacity:0.96;cursor:grabbing;box-shadow:0 16px 36px rgba(30,58,138,0.48),0 4px 12px rgba(15,23,42,0.22),inset 0 1px 1px rgba(255,255,255,0.45);}
+    #${ORB_ID} .ev-eye{width:21px;height:21px;color:#ffffff;pointer-events:none;flex-shrink:0;transition:transform 0.14s ease;}
+    #${ORB_ID}.is-down:not(.is-dragging) .ev-eye{transform:scale(0.9);}
+    #${ORB_ID}.is-dragging .ev-eye{transform:scale(1.06);}
+    #${ORB_ID} .ev-x{position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:999px;background:#0f172a;color:#ffffff;border:1.5px solid #ffffff;font-size:11px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transform:scale(0.75);transition:opacity 0.14s ease,transform 0.14s ease,background 0.12s ease;padding:0;box-shadow:0 2px 6px rgba(15,23,42,0.28);}
+    #${ORB_ID}:hover:not(.is-dragging) .ev-x{opacity:1;transform:scale(1);}
     #${ORB_ID} .ev-x:hover{background:#dc2626;}
     #${ORB_ID} .ev-toast{position:absolute;top:50%;transform:translateY(-50%);background:#0f172a;color:#f8fafc;font-size:11.5px;font-weight:600;padding:6px 11px;border-radius:8px;white-space:nowrap;box-shadow:0 8px 20px rgba(15,23,42,0.28);pointer-events:none;opacity:0;transition:opacity 0.18s ease;}
     #${ORB_ID} .ev-toast.show{opacity:1;}
@@ -331,30 +334,31 @@
     };
   }
 
+  let orbX = window.innerWidth - 68;
+  let orbY = window.innerHeight - 86;
+
   function applyPos(x, y) {
     const p = clampPos(x, y);
-    orb.style.left = `${p.x}px`;
-    orb.style.top = `${p.y}px`;
+    orbX = p.x;
+    orbY = p.y;
+    orb.style.transform = `translate3d(${p.x}px, ${p.y}px, 0)`;
     return p;
   }
 
-  let initX = window.innerWidth - 68;
-  let initY = window.innerHeight - 86;
   try {
     const raw = localStorage.getItem(POS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
-        initX = parsed.x;
-        initY = parsed.y;
+        orbX = parsed.x;
+        orbY = parsed.y;
       }
     }
   } catch (_) {}
-  applyPos(initX, initY);
+  applyPos(orbX, orbY);
 
   window.addEventListener('resize', () => {
-    const r = orb.getBoundingClientRect();
-    applyPos(r.left, r.top);
+    applyPos(orbX, orbY);
   });
 
   window.__eviewApplyPreviewHtml = async (expectedNumericId, newHtml, afterAction = 'checkin', expectedFolderPath = '') => {
@@ -1085,52 +1089,73 @@ ${baseTag}
     setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_) {} }, 60000);
   }
 
-  // Drag vs click handling
-  let down = false;
+  // Ultra-smooth pointer-captured drag vs click handling (never drops over iframes!)
+  let activePointerId = null;
   let dragged = false;
   let startX = 0;
   let startY = 0;
   let offX = 0;
   let offY = 0;
+  let rafPending = false;
+  let nextX = orbX;
+  let nextY = orbY;
 
+  closeBtn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+  });
   closeBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     orb.remove();
     styleEl.remove();
   });
 
-  orb.addEventListener('mousedown', (e) => {
+  orb.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || e.target.closest('.ev-x')) return;
     e.preventDefault();
-    down = true;
+    activePointerId = e.pointerId;
     dragged = false;
-    const r = orb.getBoundingClientRect();
     startX = e.clientX;
     startY = e.clientY;
-    offX = e.clientX - r.left;
-    offY = e.clientY - r.top;
+    offX = e.clientX - orbX;
+    offY = e.clientY - orbY;
+    orb.classList.add('is-down');
+    document.body.style.userSelect = 'none';
+    try { orb.setPointerCapture(e.pointerId); } catch (_) {}
   });
 
-  window.addEventListener('mousemove', (e) => {
-    if (!down) return;
-    if (!dragged && Math.hypot(e.clientX - startX, e.clientY - startY) > 5) {
+  orb.addEventListener('pointermove', (e) => {
+    if (activePointerId === null || e.pointerId !== activePointerId) return;
+    if (!dragged && Math.hypot(e.clientX - startX, e.clientY - startY) > 4) {
       dragged = true;
       orb.classList.add('is-dragging');
     }
     if (dragged) {
-      applyPos(e.clientX - offX, e.clientY - offY);
+      nextX = e.clientX - offX;
+      nextY = e.clientY - offY;
+      if (!rafPending) {
+        rafPending = true;
+        requestAnimationFrame(() => {
+          rafPending = false;
+          applyPos(nextX, nextY);
+        });
+      }
     }
   });
 
-  window.addEventListener('mouseup', () => {
-    if (!down) return;
-    down = false;
+  const finishPointer = (e, cancelled) => {
+    if (activePointerId === null || e.pointerId !== activePointerId) return;
+    try { if (orb.hasPointerCapture(e.pointerId)) orb.releasePointerCapture(e.pointerId); } catch (_) {}
+    activePointerId = null;
+    orb.classList.remove('is-down', 'is-dragging');
+    document.body.style.userSelect = '';
     if (dragged) {
-      orb.classList.remove('is-dragging');
-      const r = orb.getBoundingClientRect();
-      try { localStorage.setItem(POS_KEY, JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top) })); } catch (_) {}
-    } else {
+      applyPos(nextX, nextY);
+      try { localStorage.setItem(POS_KEY, JSON.stringify({ x: orbX, y: orbY })); } catch (_) {}
+    } else if (!cancelled) {
       openArticlePreview();
     }
-  });
+  };
+
+  orb.addEventListener('pointerup', (e) => finishPointer(e, false));
+  orb.addEventListener('pointercancel', (e) => finishPointer(e, true));
 })();
