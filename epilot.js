@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.9.5';
+  const VERSION = '8.9.6';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3833,7 +3833,7 @@ function renderReader(a) {
   };
 
   pane.querySelector('#btn-props').onclick = () => { showProps = !showProps; renderReader(a); };
-  pane.querySelector('#btn-copy-html').onclick = (e) => copyText(currentHtml, e.currentTarget);
+  pane.querySelector('#btn-copy-html').onclick = (e) => copyText(repEditor ? repEditor.value : formatHtml(currentHtml), e.currentTarget);
   pane.querySelector('#btn-print-pdf').onclick = () => window.print();
   const modeBtn = pane.querySelector('#btn-mode');
   if (modeBtn) {
@@ -8031,7 +8031,7 @@ ${baseTag}
     else{fb();}
   };
   var cHtml=document.getElementById('pv-btn-copy-html');
-  if(cHtml)cHtml.addEventListener('click',function(){copyWithFlash(currentHtml,cHtml);});
+  if(cHtml)cHtml.addEventListener('click',function(){copyWithFlash(pvHtmlEl?pvHtmlEl.value:formatHtml(currentHtml),cHtml);});
   var pdfBtn=document.getElementById('pv-btn-pdf');
   if(pdfBtn)pdfBtn.addEventListener('click',function(){if(isDirty)rerenderFromCurrentHtml();window.print();});
 })();

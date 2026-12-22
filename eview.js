@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.1.3';
+  const VERSION = '2.1.4';
   const ORB_ID = 'eview-assistive-orb';
   const POS_KEY = 'eview_orb_pos_v1';
 
@@ -1062,7 +1062,7 @@ ${baseTag}
     else{fb();}
   };
   var cHtml=document.getElementById('pv-btn-copy-html');
-  if(cHtml)cHtml.addEventListener('click',function(){copyWithFlash(currentHtml,cHtml);});
+  if(cHtml)cHtml.addEventListener('click',function(){copyWithFlash(pvHtmlEl?pvHtmlEl.value:formatHtml(currentHtml),cHtml);});
   var pdfBtn=document.getElementById('pv-btn-pdf');
   if(pdfBtn)pdfBtn.addEventListener('click',function(){if(isDirty)rerenderFromCurrentHtml();window.print();});
 })();
