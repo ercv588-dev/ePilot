@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.0.1';
+  const VERSION = '9.0.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -7355,14 +7355,34 @@ window.addEventListener('message', (e) => {
 
     let targetRow = findMatchingRow();
     if (!targetRow && expectedFolderPath) {
-      const wantPath = cleanText(expectedFolderPath).toLowerCase();
-      const folderRows = getFolderRows();
-      const targetFolder = folderRows.find((tr) => cleanText(computeFolderPath(tr) || '').toLowerCase() === wantPath);
+      const segs = expectedFolderPath.split(/\s*>\s*/).map((s) => cleanText(s)).filter(Boolean);
+      let targetFolder = null;
+      for (let i = 0; i < segs.length; i++) {
+        const prefix = segs.slice(0, i + 1).join(' > ').toLowerCase();
+        const findFolderByPrefix = () => getFolderRows().find((tr) => cleanText(computeFolderPath(tr) || '').toLowerCase() === prefix) || null;
+        let fRow = findFolderByPrefix();
+        if (!fRow) {
+          // Wait briefly in case parent expansion is still rendering children
+          fRow = await waitFor(findFolderByPrefix, 4500, 100);
+        }
+        if (!fRow) break;
+        fRow.scrollIntoView({ block: 'nearest' });
+        if (i < segs.length - 1) {
+          const expBtn = fRow.querySelector('[role="button"].expand-icon');
+          if (expBtn && /expand/i.test(expBtn.getAttribute('title') || '')) {
+            expBtn.click();
+            await sleep(250);
+          }
+        } else {
+          targetFolder = fRow;
+        }
+      }
       if (targetFolder) {
         const clickTarget = targetFolder.querySelector('.listViewForTree .common-ellipses') || targetFolder;
         targetFolder.scrollIntoView({ block: 'nearest' });
         clickTarget.click();
-        await waitFor(() => Boolean(findMatchingRow()), 6000, 100);
+        await handleModifiedFormDialog(1200);
+        await waitFor(() => Boolean(findMatchingRow()), 7000, 100);
         await sleep(250);
         targetRow = findMatchingRow();
       }

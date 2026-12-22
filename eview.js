@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.2.0';
+  const VERSION = '2.2.1';
   const ORB_ID = 'eview-assistive-orb';
   const POS_KEY = 'eview_orb_pos_v1';
 
@@ -384,14 +384,33 @@
 
     let targetRow = findMatchingRow();
     if (!targetRow && expectedFolderPath) {
-      const wantPath = cleanText(expectedFolderPath).toLowerCase();
-      const folderRows = getFolderRows();
-      const targetFolder = folderRows.find((tr) => cleanText(computeFolderPath(tr) || '').toLowerCase() === wantPath);
+      const segs = expectedFolderPath.split(/\s*>\s*/).map((s) => cleanText(s)).filter(Boolean);
+      let targetFolder = null;
+      for (let i = 0; i < segs.length; i++) {
+        const prefix = segs.slice(0, i + 1).join(' > ').toLowerCase();
+        const findFolderByPrefix = () => getFolderRows().find((tr) => cleanText(computeFolderPath(tr) || '').toLowerCase() === prefix) || null;
+        let fRow = findFolderByPrefix();
+        if (!fRow) {
+          fRow = await waitFor(findFolderByPrefix, 4500, 100);
+        }
+        if (!fRow) break;
+        fRow.scrollIntoView({ block: 'nearest' });
+        if (i < segs.length - 1) {
+          const expBtn = fRow.querySelector('[role="button"].expand-icon');
+          if (expBtn && /expand/i.test(expBtn.getAttribute('title') || '')) {
+            expBtn.click();
+            await sleep(250);
+          }
+        } else {
+          targetFolder = fRow;
+        }
+      }
       if (targetFolder) {
         const clickTarget = targetFolder.querySelector('.listViewForTree .common-ellipses') || targetFolder;
         targetFolder.scrollIntoView({ block: 'nearest' });
         clickTarget.click();
-        await waitFor(() => Boolean(findMatchingRow()), 6000, 100);
+        await handleModifiedFormDialog(1200);
+        await waitFor(() => Boolean(findMatchingRow()), 7000, 100);
         await sleep(250);
         targetRow = findMatchingRow();
       }
