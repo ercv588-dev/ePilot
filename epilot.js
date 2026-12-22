@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.1.2';
+  const VERSION = '9.1.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1364,8 +1364,8 @@
     }
     capturedEgainApiHeaders[k] = String(v);
   };
-  if (window.__epilotNetHookVer !== 4) {
-    window.__epilotNetHookVer = 4;
+  if (window.__epilotNetHookVer !== 5) {
+    window.__epilotNetHookVer = 5;
     // Purge any stale non-auth headers captured by older hook versions
     for (const ek of Object.keys(capturedEgainApiHeaders)) {
       if (!isEgainAuthHeaderName(ek)) delete capturedEgainApiHeaders[ek];
@@ -1378,7 +1378,8 @@
         return origOpen.apply(this, arguments);
       };
       XMLHttpRequest.prototype.setRequestHeader = function (k, v) {
-        if (this.__epUrl && /\/system\/ws\//i.test(this.__epUrl)) {
+        // Capture eGain auth headers regardless of relative vs absolute URL (e.g., ../../../ws/v20/...)
+        if (isEgainAuthHeaderName(k)) {
           storeCapturedAuthHeader(k, v);
         }
         return origSetHdr.apply(this, arguments);
@@ -1397,11 +1398,8 @@
       window.fetch = function (input, init) {
         try {
           if (!(init && init.__epilotInternal)) {
-            const url = typeof input === 'string' ? input : (input && input.url) || '';
-            if (/\/system\/ws\//i.test(url)) {
-              if (input && typeof input === 'object' && input.headers) captureHdrs(input.headers);
-              if (init && init.headers) captureHdrs(init.headers);
-            }
+            if (input && typeof input === 'object' && input.headers) captureHdrs(input.headers);
+            if (init && init.headers) captureHdrs(init.headers);
           }
         } catch (_) {}
         return rawFetch(input, init);
