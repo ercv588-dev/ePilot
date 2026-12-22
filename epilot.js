@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.2.3';
+  const VERSION = '9.2.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -645,8 +645,70 @@
     return found;
   }
 
-  // ---------- Helpers ----------
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // ---------- Helpers (Background-Proof Web Worker Timer + Web Lock) ----------
+  let bgTimerWorker = null;
+  let bgTimerFailed = false;
+  let bgTimerSeq = 1;
+  const bgTimerCbs = new Map();
+  function getBgTimerWorker() {
+    if (bgTimerFailed) return null;
+    if (bgTimerWorker) return bgTimerWorker;
+    try {
+      const code = 'self.onmessage=function(e){var d=e.data;setTimeout(function(){self.postMessage(d.id);},d.ms);};';
+      const blob = new Blob([code], { type: 'application/javascript' });
+      const url = URL.createObjectURL(blob);
+      const w = new Worker(url);
+      w.onmessage = (e) => {
+        const cb = bgTimerCbs.get(e.data);
+        if (cb) { bgTimerCbs.delete(e.data); cb(); }
+      };
+      w.onerror = () => {
+        bgTimerFailed = true;
+        try { w.terminate(); } catch (_) {}
+        bgTimerWorker = null;
+        for (const cb of bgTimerCbs.values()) { try { cb(); } catch (_) {} }
+        bgTimerCbs.clear();
+      };
+      setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_) {} }, 5000);
+      bgTimerWorker = w;
+      return w;
+    } catch (_) {
+      bgTimerFailed = true;
+      return null;
+    }
+  }
+  const sleep = (ms) => new Promise((resolve) => {
+    const delay = Math.max(0, Number(ms) || 0);
+    const w = getBgTimerWorker();
+    if (!w) { setTimeout(resolve, delay); return; }
+    let settled = false;
+    const id = bgTimerSeq++;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      bgTimerCbs.delete(id);
+      resolve();
+    };
+    bgTimerCbs.set(id, done);
+    // Fallback main-thread timer in case worker is ever terminated externally
+    setTimeout(done, delay + 2500);
+    try { w.postMessage({ id, ms: delay }); } catch (_) { done(); }
+  });
+  let bgLockRelease = null;
+  function acquireRunKeepAlive() {
+    if (bgLockRelease) return;
+    try {
+      if (navigator.locks && typeof navigator.locks.request === 'function') {
+        navigator.locks.request('epilot-active-run-lock', () => new Promise((r) => { bgLockRelease = r; })).catch(() => {});
+      }
+    } catch (_) {}
+  }
+  function releaseRunKeepAlive() {
+    if (bgLockRelease) {
+      try { bgLockRelease(); } catch (_) {}
+      bgLockRelease = null;
+    }
+  }
 
   function cleanText(str) {
     return (str || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
@@ -4723,6 +4785,7 @@ window.addEventListener('message', (e) => {
   function startRunTimer(tab, resume = false) {
     if (!resume) tabElapsedMs[tab] = 0;
     activeRunSegmentStart = Date.now();
+    acquireRunKeepAlive();
     updateHeaderProgress();
   }
 
@@ -4731,6 +4794,7 @@ window.addEventListener('message', (e) => {
       tabElapsedMs[tab] = (tabElapsedMs[tab] || 0) + Math.max(0, Date.now() - activeRunSegmentStart);
     }
     activeRunSegmentStart = 0;
+    releaseRunKeepAlive();
   }
 
   function getRunElapsedMs(tab) {
