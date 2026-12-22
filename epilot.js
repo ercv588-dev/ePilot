@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '8.7.4';
+  const VERSION = '8.7.5';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -7108,7 +7108,7 @@ ${baseTag}
       <span class="pv-apply-group" id="pv-apply-group">
         <select class="pv-apply-sel" id="pv-apply-mode" title="Action after applying HTML to eGain">
           <option value="checkin">Check-In</option>
-          ${inZzzArchive ? '<option value="publish" disabled>Publish (Blocked)</option>' : '<option value="publish">Publish</option>'}
+          ${inZzzArchive ? '<option value="publish" disabled>Publish</option>' : '<option value="publish">Publish</option>'}
           <option value="save">Save Only</option>
           <option value="edit">Draft Only</option>
         </select>
@@ -7213,22 +7213,9 @@ ${baseTag}
   var applyBtn=document.getElementById('pv-btn-apply');
   var inZzzArchive=${inZzzArchive ? 'true' : 'false'};
   var previewFolderPath=${JSON.stringify(folderPath || '').replace(/</g, '\\u003c')};
-  var fitApplySelectWidth=function(){
-    if(!applyModeEl)return;
-    var opt=applyModeEl.options[applyModeEl.selectedIndex];
-    var txt=opt?opt.text:'Check-In';
-    var sp=document.createElement('span');
-    sp.style.cssText='position:fixed;visibility:hidden;white-space:nowrap;font-size:11px;font-weight:600;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;';
-    sp.textContent=txt;
-    document.body.appendChild(sp);
-    var w=Math.ceil(sp.getBoundingClientRect().width)+26;
-    sp.remove();
-    applyModeEl.style.width=w+'px';
-  };
   if(applyModeEl){
     try{var sm=localStorage.getItem('epilot_pv_apply_mode');if(sm&&['checkin','publish','save','edit'].indexOf(sm)>=0&&!(inZzzArchive&&sm==='publish'))applyModeEl.value=sm;}catch(_){}
-    fitApplySelectWidth();
-    applyModeEl.addEventListener('change',function(){if(inZzzArchive&&applyModeEl.value==='publish'){applyModeEl.value='checkin';return;}fitApplySelectWidth();try{localStorage.setItem('epilot_pv_apply_mode',applyModeEl.value);}catch(_){}});
+    applyModeEl.addEventListener('change',function(){if(inZzzArchive&&applyModeEl.value==='publish'){applyModeEl.value='checkin';return;}try{localStorage.setItem('epilot_pv_apply_mode',applyModeEl.value);}catch(_){}});
   }
   var setEditMode=function(on){
     isEditMode=Boolean(on);
