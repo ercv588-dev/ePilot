@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.1.11';
+  const VERSION = '9.1.12';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -9697,9 +9697,9 @@ ${baseTag}
     // Wait for eGain's Properties pane to mount the exact Custom Attributes Edit control (up to 5s)
     const findTrigger = () => {
       // 1. Exact eGain testid verified from DOM: <div data-testid="button-article-custom-attribute-edit" class="... edit-summary">
-      //    Click this element directly (never climb up to an outer accordion [role="button"] wrapper!)
+      //    IMPORTANT: eGain hides .edit-summary via CSS (opacity:0 / display:none) until hover, so DO NOT require isElVisible()!
       const exactEdit = document.querySelector('[data-testid="button-article-custom-attribute-edit"], [data-testid="button-article-custom-attributes-edit"]');
-      if (exactEdit && isElVisible(exactEdit) && !panel.contains(exactEdit)) return exactEdit;
+      if (exactEdit && !panel.contains(exactEdit)) return exactEdit;
 
       // 2. Direct "N Custom Attributes" / "View All Custom Attributes" / "Edit Custom Attributes" link (when 3+ attributes exist)
       const candidates = Array.from(document.querySelectorAll('button, a, [role="button"], span, div'));
@@ -9714,32 +9714,41 @@ ${baseTag}
       if (direct) return direct;
 
       // 3. Fallback: find .edit-summary inside the Custom Attributes card anchored by label-article-custom-attribute-title
-      const anchor = document.querySelector('[data-testid="label-article-custom-attribute-title"]');
+      const anchor = document.querySelector('[data-testid="label-article-custom-attribute-title"], [data-testid="label-article-custom-attribute"]');
       if (anchor) {
         let card = anchor.parentElement;
         for (let d = 0; d < 7 && card && card !== document.body; d++) {
           const cardTxt = cleanText(card.textContent);
           if (/\b(PUBLISHING\s+DA|ARTICLE\s+TYPE|QUESTIONS)\b/i.test(cardTxt)) break;
           const editBtn = card.querySelector('.edit-summary, [data-testid*="edit" i]');
-          if (editBtn && isElVisible(editBtn) && !panel.contains(editBtn)) return editBtn;
+          if (editBtn && !panel.contains(editBtn)) return editBtn;
           card = card.parentElement;
         }
       }
       return null;
     };
 
+    const clickTriggerWithHover = (el) => {
+      if (!el) return;
+      try { el.scrollIntoView({ block: 'center' }); } catch (_) {}
+      // Hover card & element in case React/CSS reveals Edit on mouseenter
+      let p = el;
+      for (let d = 0; d < 4 && p && p !== document.body; d++, p = p.parentElement) {
+        try { p.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true, view: window })); } catch (_) {}
+        try { p.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, view: window })); } catch (_) {}
+      }
+      el.click();
+    };
+
     const trigger = await waitFor(findTrigger, 5000, 120);
     if (trigger) {
-      try { trigger.scrollIntoView({ block: 'center' }); } catch (_) {}
-      await sleep(150);
-      trigger.click();
+      clickTriggerWithHover(trigger);
       modal = await waitFor(findModal, 3500, 80);
       if (!modal) {
         await sleep(250);
         const retryTrigger = findTrigger();
         if (retryTrigger) {
-          try { retryTrigger.scrollIntoView({ block: 'center' }); } catch (_) {}
-          retryTrigger.click();
+          clickTriggerWithHover(retryTrigger);
           modal = await waitFor(findModal, 3500, 80);
         }
       }
