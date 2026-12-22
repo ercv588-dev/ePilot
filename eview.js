@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.1.0';
+  const VERSION = '2.1.1';
   const ORB_ID = 'eview-assistive-orb';
   const POS_KEY = 'eview_orb_pos_v1';
 
@@ -289,9 +289,6 @@
     #${ORB_ID} .ev-eye{width:21px;height:21px;color:#ffffff;pointer-events:none;flex-shrink:0;transition:transform 0.14s ease;}
     #${ORB_ID}.is-down:not(.is-dragging) .ev-eye{transform:scale(0.9);}
     #${ORB_ID}.is-dragging .ev-eye{transform:scale(1.06);}
-    #${ORB_ID} .ev-x{position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:999px;background:#0f172a;color:#ffffff;border:1.5px solid #ffffff;font-size:11px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transform:scale(0.75);transition:opacity 0.14s ease,transform 0.14s ease,background 0.12s ease;padding:0;box-shadow:0 2px 6px rgba(15,23,42,0.28);}
-    #${ORB_ID}:hover:not(.is-dragging) .ev-x{opacity:1;transform:scale(1);}
-    #${ORB_ID} .ev-x:hover{background:#dc2626;}
     #${ORB_ID} .ev-toast{position:absolute;top:50%;transform:translateY(-50%);background:#0f172a;color:#f8fafc;font-size:11.5px;font-weight:600;padding:6px 11px;border-radius:8px;white-space:nowrap;box-shadow:0 8px 20px rgba(15,23,42,0.28);pointer-events:none;opacity:0;transition:opacity 0.18s ease;}
     #${ORB_ID} .ev-toast.show{opacity:1;}
     #${ORB_ID} .ev-toast.left{right:54px;}
@@ -304,12 +301,10 @@
   orb.title = 'Article Preview';
   orb.innerHTML = `
     <svg class="ev-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
-    <button type="button" class="ev-x" title="Hide eView" aria-label="Hide eView">&times;</button>
     <div class="ev-toast left"></div>
   `;
   document.body.appendChild(orb);
 
-  const closeBtn = orb.querySelector('.ev-x');
   const toastEl = orb.querySelector('.ev-toast');
   let toastTimer = null;
 
@@ -1100,17 +1095,8 @@ ${baseTag}
   let nextX = orbX;
   let nextY = orbY;
 
-  closeBtn.addEventListener('pointerdown', (e) => {
-    e.stopPropagation();
-  });
-  closeBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    orb.remove();
-    styleEl.remove();
-  });
-
   orb.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.target.closest('.ev-x')) return;
+    if (e.button !== 0) return;
     e.preventDefault();
     activePointerId = e.pointerId;
     dragged = false;
