@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.1.9';
+  const VERSION = '9.1.10';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -9694,58 +9694,105 @@ ${baseTag}
     let modal = findModal();
     if (modal) return modal;
 
-    // Wait for the Properties pane to finish mounting the Custom Attributes trigger (up to 4.5s)
+    const resolveClickable = (el, boundary) => {
+      if (!el) return null;
+      const up = el.closest('button, a, [role="button"]');
+      if (up && (!boundary || boundary.contains(up)) && !panel.contains(up)) return up;
+      const down = el.querySelector('button, a, [role="button"]');
+      if (down && isElVisible(down) && !panel.contains(down)) return down;
+      // Pick innermost visible leaf matching "Edit" so click bubbles up through all wrappers
+      const leaves = Array.from(el.querySelectorAll('*')).filter((c) => c.children.length === 0 && isElVisible(c) && /edit/i.test(cleanText(c.textContent)));
+      return leaves[0] || el;
+    };
+
+    const fireRealClick = (el) => {
+      if (!el) return;
+      for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) {
+        try { el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window })); } catch (_) {}
+      }
+      el.click();
+    };
+
+    // Wait for the Properties pane to finish mounting the Custom Attributes trigger (up to 5s)
     const findTrigger = () => {
-      const candidates = Array.from(document.querySelectorAll('button, a, [role="button"], span, div'));
-      // 1. Direct "N Custom Attributes" / "View All Custom Attributes" / "Edit Custom Attributes" link
-      const direct = candidates.find((el) => {
+      // 1. Any element with a custom-attribute data-testid that looks like an edit/open action (any tag!)
+      const testIdEdit = Array.from(document.querySelectorAll('[data-testid*="custom-attribute" i]')).find((el) => {
         if (!isElVisible(el) || panel.contains(el)) return false;
+        const tid = (el.getAttribute('data-testid') || '').toLowerCase();
+        const txt = cleanText(el.textContent);
+        return tid.includes('edit') || tid.includes('button') || tid.includes('view') || /^edit$/i.test(txt) || /^\d+\s+custom\s+attrib/i.test(txt);
+      });
+      if (testIdEdit) return resolveClickable(testIdEdit, document.body);
+
+      const allEls = Array.from(document.querySelectorAll('*'));
+      // 2. Direct "N Custom Attributes" / "View All Custom Attributes" / "Edit Custom Attributes" link
+      const direct = allEls.find((el) => {
+        if (!isElVisible(el) || panel.contains(el) || el.children.length > 2) return false;
         const txt = cleanText(el.textContent);
         const attrTxt = cleanText((el.getAttribute('title') || '') + ' ' + (el.getAttribute('aria-label') || ''));
         return /^\d+\s+Custom\s+Attrib/i.test(txt) ||
           /^(View All|Edit|Add)\s+Custom\s+Attrib/i.test(txt) ||
           /Edit\s+Custom\s+Attributes/i.test(attrTxt);
       });
-      if (direct) return direct;
-      // 2. Find the Properties card headed "CUSTOM ATTRIBUTES" / "CUSTOM ATTRIB..." and specifically pick its "Edit" control (never the collapse chevron!)
-      const hdr = candidates.find((el) => {
-        if (!isElVisible(el) || panel.contains(el) || el.children.length > 0) return false;
-        const t = cleanText(el.textContent);
-        return /^CUSTOM\s+ATTRIB/i.test(t) && t.length <= 24;
-      });
-      if (hdr) {
-        let card = hdr.parentElement;
-        for (let d = 0; d < 5 && card && card !== document.body; d++) {
-          const editCtrl = Array.from(card.querySelectorAll('button, a, [role="button"], span, div')).find((b) => {
-            if (!isElVisible(b) || panel.contains(b) || b === hdr) return false;
+      if (direct) return resolveClickable(direct, document.body);
+
+      // 3. Locate the Custom Attributes card via either its known inner label testid OR its "CUSTOM ATTRIB..." heading (any HTML tag!)
+      const anchors = [
+        document.querySelector('[data-testid="label-article-custom-attribute-title"], [data-testid*="custom-attribute" i]'),
+        allEls.find((el) => {
+          if (!isElVisible(el) || panel.contains(el) || el.children.length > 2) return false;
+          const t = cleanText(el.textContent);
+          return /^CUSTOM\s+ATTRIB/i.test(t) && t.length <= 30;
+        }),
+      ].filter(Boolean);
+
+      for (const anchor of anchors) {
+        let card = anchor.parentElement;
+        for (let d = 0; d < 7 && card && card !== document.body; d++) {
+          const cardTxt = cleanText(card.textContent);
+          // Stop climbing if we hit the outer Properties wrapper containing adjacent cards
+          if (/\b(PUBLISHING\s+DA|ARTICLE\s+TYPE|QUESTIONS)\b/i.test(cardTxt)) break;
+          // Prefer real buttons/links first, then any element saying "Edit"
+          const btnCandidates = [
+            ...Array.from(card.querySelectorAll('button, a, [role="button"]')),
+            ...Array.from(card.querySelectorAll('*')).filter((x) => x.children.length === 0),
+          ];
+          const editMatch = btnCandidates.find((b) => {
+            if (!isElVisible(b) || panel.contains(b) || b === anchor) return false;
             const bt = cleanText(b.textContent);
-            const ba = cleanText((b.getAttribute('title') || '') + ' ' + (b.getAttribute('aria-label') || ''));
-            return /^Edit$/i.test(bt) || /^Edit$/i.test(ba) || /Edit\s+Custom/i.test(ba);
+            const ba = cleanText((b.getAttribute('title') || '') + ' ' + (b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('data-testid') || ''));
+            return /^Edit$/i.test(bt) || /\bedit\b/i.test(ba);
           });
-          if (editCtrl) return editCtrl;
+          if (editMatch) return resolveClickable(editMatch, card);
           card = card.parentElement;
         }
       }
-      const byTestId = Array.from(document.querySelectorAll('[data-testid*="custom-attribute" i][role="button"], button[data-testid*="custom-attribute" i], a[data-testid*="custom-attribute" i]')).find((el) => isElVisible(el) && !panel.contains(el));
-      return byTestId || null;
+      return null;
     };
 
-    const trigger = await waitFor(findTrigger, 4500, 120);
+    const trigger = await waitFor(findTrigger, 5000, 120);
     if (trigger) {
       try { trigger.scrollIntoView({ block: 'center' }); } catch (_) {}
-      await sleep(120);
-      trigger.click();
+      await sleep(150);
+      fireRealClick(trigger);
       modal = await waitFor(findModal, 3500, 80);
       if (!modal) {
-        // If clicking the header expanded a collapsed accordion, look again for the inner button/link!
         await sleep(250);
         const retryTrigger = findTrigger();
         if (retryTrigger) {
           try { retryTrigger.scrollIntoView({ block: 'center' }); } catch (_) {}
-          retryTrigger.click();
+          await sleep(100);
+          fireRealClick(retryTrigger);
           modal = await waitFor(findModal, 3500, 80);
         }
       }
+    }
+    if (!modal) {
+      const diagTids = Array.from(document.querySelectorAll('[data-testid*="custom" i], [data-testid*="attrib" i]'))
+        .slice(0, 8)
+        .map((e) => `${e.tagName.toLowerCase()}[${e.getAttribute('data-testid')}]`)
+        .join(', ');
+      addImportLog('🔎', `Custom Attributes auto-open diagnostic: trigger=${trigger ? `${trigger.tagName.toLowerCase()}(${cleanText(trigger.textContent).slice(0, 20)})` : 'none'} · testids=[${diagTids || 'none'}]`, '#b45309');
     }
     return modal || null;
   }
