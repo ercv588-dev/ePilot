@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.1.6';
+  const VERSION = '9.1.7';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -9694,17 +9694,31 @@ ${baseTag}
     let modal = findModal();
     if (modal) return modal;
 
-    // Click the "N Custom Attributes" link or "CUSTOM ATTRIB..." card/edit trigger in the right panel
-    const candidates = Array.from(document.querySelectorAll('button, a, [role="button"], span, div'));
-    const trigger = candidates.find((el) => {
-      if (!isElVisible(el) || panel.contains(el)) return false;
-      const txt = cleanText(el.textContent);
-      return /^\d+\s+Custom Attributes$/i.test(txt) || /^View All Custom Attributes$/i.test(txt) || /^Edit Custom Attributes$/i.test(txt);
-    }) || document.querySelector('[data-testid*="custom-attribute" i][role="button"], button[data-testid*="custom-attribute" i]');
+    // Wait for the Properties pane to finish mounting the Custom Attributes trigger (up to 4.5s)
+    const findTrigger = () => {
+      const candidates = Array.from(document.querySelectorAll('button, a, [role="button"], span, div'));
+      return candidates.find((el) => {
+        if (!isElVisible(el) || panel.contains(el)) return false;
+        const txt = cleanText(el.textContent);
+        return /^\d+\s+Custom Attributes$/i.test(txt) ||
+          /^(View All|Edit|Add)\s+Custom Attributes$/i.test(txt) ||
+          (/^Custom Attributes$/i.test(txt) && (el.tagName === 'BUTTON' || el.tagName === 'A' || el.getAttribute('role') === 'button'));
+      }) || Array.from(document.querySelectorAll('[data-testid*="custom-attribute" i][role="button"], button[data-testid*="custom-attribute" i], a[data-testid*="custom-attribute" i]')).find((el) => isElVisible(el) && !panel.contains(el)) || null;
+    };
 
+    const trigger = await waitFor(findTrigger, 4500, 120);
     if (trigger) {
+      try { trigger.scrollIntoView({ block: 'center' }); } catch (_) {}
+      await sleep(120);
       trigger.click();
       modal = await waitFor(findModal, 4000, 80);
+      if (!modal) {
+        const retryTrigger = findTrigger();
+        if (retryTrigger) {
+          retryTrigger.click();
+          modal = await waitFor(findModal, 3500, 80);
+        }
+      }
     }
     return modal || null;
   }
