@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.1.8';
+  const VERSION = '9.1.9';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -9697,33 +9697,37 @@ ${baseTag}
     // Wait for the Properties pane to finish mounting the Custom Attributes trigger (up to 4.5s)
     const findTrigger = () => {
       const candidates = Array.from(document.querySelectorAll('button, a, [role="button"], span, div'));
+      // 1. Direct "N Custom Attributes" / "View All Custom Attributes" / "Edit Custom Attributes" link
       const direct = candidates.find((el) => {
         if (!isElVisible(el) || panel.contains(el)) return false;
         const txt = cleanText(el.textContent);
         const attrTxt = cleanText((el.getAttribute('title') || '') + ' ' + (el.getAttribute('aria-label') || ''));
         return /^\d+\s+Custom\s+Attrib/i.test(txt) ||
           /^(View All|Edit|Add)\s+Custom\s+Attrib/i.test(txt) ||
-          /Custom\s+Attributes/i.test(attrTxt) ||
-          (/^Custom\s+Attributes$/i.test(txt) && (el.tagName === 'BUTTON' || el.tagName === 'A' || el.getAttribute('role') === 'button'));
+          /Edit\s+Custom\s+Attributes/i.test(attrTxt);
       });
       if (direct) return direct;
-      const byTestId = Array.from(document.querySelectorAll('[data-testid*="custom-attribute" i][role="button"], button[data-testid*="custom-attribute" i], a[data-testid*="custom-attribute" i]')).find((el) => isElVisible(el) && !panel.contains(el));
-      if (byTestId) return byTestId;
-      // Fallback: find a Properties card headed "CUSTOM ATTRIBUTES" / "CUSTOM ATTRIB..." and click its inner button/link
+      // 2. Find the Properties card headed "CUSTOM ATTRIBUTES" / "CUSTOM ATTRIB..." and specifically pick its "Edit" control (never the collapse chevron!)
       const hdr = candidates.find((el) => {
-        if (!isElVisible(el) || panel.contains(el) || el.children.length > 1) return false;
-        return /^CUSTOM\s+ATTRIB/i.test(cleanText(el.textContent));
+        if (!isElVisible(el) || panel.contains(el) || el.children.length > 0) return false;
+        const t = cleanText(el.textContent);
+        return /^CUSTOM\s+ATTRIB/i.test(t) && t.length <= 24;
       });
       if (hdr) {
         let card = hdr.parentElement;
-        for (let d = 0; d < 4 && card && card !== document.body; d++) {
-          const innerBtn = Array.from(card.querySelectorAll('button, a, [role="button"]')).find((b) => isElVisible(b) && !panel.contains(b));
-          if (innerBtn) return innerBtn;
+        for (let d = 0; d < 5 && card && card !== document.body; d++) {
+          const editCtrl = Array.from(card.querySelectorAll('button, a, [role="button"], span, div')).find((b) => {
+            if (!isElVisible(b) || panel.contains(b) || b === hdr) return false;
+            const bt = cleanText(b.textContent);
+            const ba = cleanText((b.getAttribute('title') || '') + ' ' + (b.getAttribute('aria-label') || ''));
+            return /^Edit$/i.test(bt) || /^Edit$/i.test(ba) || /Edit\s+Custom/i.test(ba);
+          });
+          if (editCtrl) return editCtrl;
           card = card.parentElement;
         }
-        return hdr;
       }
-      return null;
+      const byTestId = Array.from(document.querySelectorAll('[data-testid*="custom-attribute" i][role="button"], button[data-testid*="custom-attribute" i], a[data-testid*="custom-attribute" i]')).find((el) => isElVisible(el) && !panel.contains(el));
+      return byTestId || null;
     };
 
     const trigger = await waitFor(findTrigger, 4500, 120);
