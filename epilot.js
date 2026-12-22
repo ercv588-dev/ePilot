@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.1.3';
+  const VERSION = '9.1.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1364,12 +1364,18 @@
     }
     capturedEgainApiHeaders[k] = String(v);
   };
-  if (window.__epilotNetHookVer !== 5) {
-    window.__epilotNetHookVer = 5;
-    // Purge any stale non-auth headers captured by older hook versions
+  if (window.__epilotNetHookVer !== 6) {
+    window.__epilotNetHookVer = 6;
+    // Purge any stale non-auth or cross-origin Authorization headers from older hook versions
     for (const ek of Object.keys(capturedEgainApiHeaders)) {
-      if (!isEgainAuthHeaderName(ek)) delete capturedEgainApiHeaders[ek];
+      if (!/^(x-egain-session|x-xsrf-token|x-egain-csrf-token)$/i.test(ek)) delete capturedEgainApiHeaders[ek];
     }
+    const isSameOriginWsUrl = (u) => {
+      const s = String(u || '').trim();
+      if (!s) return true;
+      if (/^https?:\/\//i.test(s)) return s.startsWith(location.origin + '/');
+      return true;
+    };
     try {
       const origOpen = window.__epilotOrigXhrOpen || (window.__epilotOrigXhrOpen = XMLHttpRequest.prototype.open);
       const origSetHdr = window.__epilotOrigXhrSetHdr || (window.__epilotOrigXhrSetHdr = XMLHttpRequest.prototype.setRequestHeader);
@@ -1378,28 +1384,36 @@
         return origOpen.apply(this, arguments);
       };
       XMLHttpRequest.prototype.setRequestHeader = function (k, v) {
-        // Capture eGain auth headers regardless of relative vs absolute URL (e.g., ../../../ws/v20/...)
-        if (isEgainAuthHeaderName(k)) {
+        const lk = String(k || '').trim().toLowerCase();
+        if (lk === 'x-egain-session' || lk === 'x-xsrf-token' || lk === 'x-egain-csrf-token') {
+          storeCapturedAuthHeader(k, v);
+        } else if (lk === 'authorization' && isSameOriginWsUrl(this.__epUrl)) {
           storeCapturedAuthHeader(k, v);
         }
         return origSetHdr.apply(this, arguments);
       };
     } catch (_) {}
     try {
-      const captureHdrs = (hdrs) => {
+      const captureHdrs = (hdrs, url) => {
         if (!hdrs) return;
         const entries = hdrs instanceof Headers
           ? Array.from(hdrs.entries())
           : (Array.isArray(hdrs) ? hdrs : Object.entries(hdrs));
         for (const [k, v] of entries) {
-          storeCapturedAuthHeader(k, v);
+          const lk = String(k || '').trim().toLowerCase();
+          if (lk === 'x-egain-session' || lk === 'x-xsrf-token' || lk === 'x-egain-csrf-token') {
+            storeCapturedAuthHeader(k, v);
+          } else if (lk === 'authorization' && isSameOriginWsUrl(url)) {
+            storeCapturedAuthHeader(k, v);
+          }
         }
       };
       window.fetch = function (input, init) {
         try {
           if (!(init && init.__epilotInternal)) {
-            if (input && typeof input === 'object' && input.headers) captureHdrs(input.headers);
-            if (init && init.headers) captureHdrs(init.headers);
+            const url = typeof input === 'string' ? input : (input && input.url) || '';
+            if (input && typeof input === 'object' && input.headers) captureHdrs(input.headers, url);
+            if (init && init.headers) captureHdrs(init.headers, url);
           }
         } catch (_) {}
         return rawFetch(input, init);
@@ -1416,7 +1430,7 @@
   }
 
   function hasCapturedAuthHeader() {
-    return Object.keys(capturedEgainApiHeaders).some((k) => /^(x-egain-session|authorization|x-xsrf-token|x-egain-csrf-token)$/i.test(k));
+    return Object.keys(capturedEgainApiHeaders).some((k) => /^x-egain-session$/i.test(k));
   }
 
   let activeApiAuthMode = 'auto';
