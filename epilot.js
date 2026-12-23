@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.2.10';
+  const VERSION = '9.2.11';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -9371,6 +9371,9 @@ ${baseTag}
   function verifySavedBodyMatchesInput(expectedHtml, actualHtml) {
     const expTrim = String(expectedHtml || '').trim();
     const actTrim = String(actualHtml || '').trim();
+    if (!expTrim) {
+      return { ok: true, reason: 'intentionally empty article verified' };
+    }
     if (!actTrim) {
       return { ok: false, reason: 'Saved body is BLANK after check-in/save' };
     }
@@ -10750,11 +10753,15 @@ ${baseTag}
           }
 
           const rawText = item.rawText !== undefined ? item.rawText : await item.file.text();
-          if (!rawText || !rawText.trim()) {
+          const isEmptyBlank = Boolean(item.isEmptySource) && (!rawText || !rawText.trim());
+          if (!isEmptyBlank && (!rawText || !rawText.trim())) {
             throw new Error(`Empty/unreadable source file (${itemKey}) — refusing to create blank draft`);
           }
-          const { title, bodyHtml } = parseHtmFileContent(rawText, item.fileName, titleSrc);
-          if (!bodyHtml || !bodyHtml.trim()) {
+          const parsedDoc = isEmptyBlank
+            ? { title: item.fileName.replace(/\.(html?|xhtml)$/i, ''), bodyHtml: '' }
+            : parseHtmFileContent(rawText, item.fileName, titleSrc);
+          const { title, bodyHtml } = parsedDoc;
+          if (!isEmptyBlank && (!bodyHtml || !bodyHtml.trim())) {
             throw new Error(`Parsed body HTML is empty for (${itemKey}) — refusing to create blank draft`);
           }
           setImportStatus(`Importing (${i + 1}/${importState.items.length}): ${title}`, 'info');
@@ -10962,7 +10969,9 @@ ${baseTag}
                 mediaMatchNote = ` · assets: ${medRes.linkedCount} matched` + (medRes.missingFiles.length ? `, ${medRes.missingFiles.length} missing (${medRes.missingFiles.join(', ')})` : '');
               }
             }
-            await setEditorBodyHtml(finalBodyHtml);
+            if (finalBodyHtml || existingTr) {
+              await setEditorBodyHtml(finalBodyHtml);
+            }
             let chosenCtype = '';
             if (!importState.capturedTemplate) {
               const firstCtype = autoCtype ? inferContentType(targetFolderObj.path, title, 'General') : 'General';
@@ -10980,7 +10989,9 @@ ${baseTag}
                     finalBodyHtml = medRes.html;
                     await sleep(300);
                     await ensureEditModeFor(postMode === 'publish' ? 'Publish' : 'Check-In');
-                    await setEditorBodyHtml(finalBodyHtml);
+                    if (finalBodyHtml || existingTr) {
+              await setEditorBodyHtml(finalBodyHtml);
+            }
                     await sleep(250);
                   }
                   if (medRes.linkedCount > 0 || medRes.missingFiles.length > 0) {
@@ -11041,7 +11052,9 @@ ${baseTag}
                 try {
                   const targetBtn = postMode === 'publish' ? 'Publish' : 'Check-In';
                   await ensureEditModeFor(targetBtn);
-                  await setEditorBodyHtml(finalBodyHtml);
+                  if (finalBodyHtml || existingTr) {
+              await setEditorBodyHtml(finalBodyHtml);
+            }
                   await performSave();
                   if (retryActionFn) {
                     let rr = await retryActionFn();
@@ -11581,14 +11594,16 @@ ${baseTag}
           let rawText = '';
           let readErr = '';
           try { rawText = await readZipEntryText(bytes, dv, ent); } catch (err) { readErr = (err && err.message) ? err.message : String(err); }
+          let isEmptySource = false;
           if (readErr) {
             preflightErrors.push(`${fileName} — ZIP extract failed (${readErr})`);
           } else if (!rawText || !rawText.trim()) {
-            preflightErrors.push(`${fileName} — File inside ZIP is empty`);
+            isEmptySource = true;
+            preflightWarnings.push(`${fileName} — Empty file (will be created as a blank article)`);
           } else if (!/id\s*=\s*["']custom-article-div["']/i.test(rawText)) {
             preflightErrors.push(`${fileName} — Missing expected eGain wrapper (#custom-article-div)`);
           }
-          items.push({ relFolderParts, relFolderKey, fileName, file: null, rawText });
+          items.push({ relFolderParts, relFolderKey, fileName, file: null, rawText, isEmptySource });
           let acc = [];
           for (const seg of relFolderParts) {
             acc.push(seg);
@@ -11698,16 +11713,22 @@ ${baseTag}
       } catch (err) {
         readErr = (err && err.message) ? err.message : String(err || 'File read failed');
       }
+      let isEmptySource = false;
       if (readErr) {
         preflightErrors.push(`${fileName} — Read failed (${readErr}). If on Windows, move folder to a shorter path like C:\\ePilotTest\\`);
       } else if (!rawText || !rawText.trim()) {
-        preflightErrors.push(`${fileName} — File is empty or unreadable (0 readable chars). If on Windows, check 260-char MAX_PATH`);
+        if (f.size === 0) {
+          isEmptySource = true;
+          preflightWarnings.push(`${fileName} — Empty file (will be created as a blank article)`);
+        } else {
+          preflightErrors.push(`${fileName} — File is unreadable (0 readable chars of ${f.size} bytes). If on Windows, check 260-char MAX_PATH`);
+        }
       } else {
         if (!/id\s*=\s*["']custom-article-div["']/i.test(rawText)) {
           preflightErrors.push(`${fileName} — Missing expected eGain wrapper (#custom-article-div)`);
         }
       }
-      items.push({ relFolderParts, relFolderKey, fileName, file: f, rawText });
+      items.push({ relFolderParts, relFolderKey, fileName, file: f, rawText, isEmptySource });
       let acc = [];
       for (const p of relFolderParts) {
         acc.push(p);
@@ -12151,7 +12172,7 @@ ${baseTag}
         const alreadyMedia = /egain\.services\/media-server\//i.test(rawHref);
         const isPdfUrl = /\.pdf(\?|#|$)/i.test(rawHref) || /mimeType=application(%2F|\/)pdf/i.test(rawHref);
         const isDwgUrl = /\.(dwg|dxf)(\?|#|$)/i.test(rawHref) || /\/dwg\//i.test(rawHref);
-        const isMediaPath = isPdfUrl || isDwgUrl || /\/(media|pdf|dwg|graphic|schematic)\//i.test(rawHref) || /\.(zip|docx?|xlsx?|pptx?|mp4|png|jpe?g|gif|svg|webp)(\?|#|$)/i.test(rawHref);
+        const isMediaPath = isPdfUrl || isDwgUrl || /\/(media|pdf|dwg|graphic|schematic|misc)\//i.test(rawHref) || /\.(zip|docx?|xlsx?|xlsm|pptx?|mp4|png|jpe?g|gif|svg|webp)(\?|#|$)/i.test(rawHref);
 
         if (alreadyMedia) {
           if (isPdfUrl && !a.classList.contains('pdf')) { a.classList.add('pdf'); classesAdded++; }
