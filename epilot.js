@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.2.13';
+  const VERSION = '9.2.14';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -326,6 +326,18 @@
       msLog.appendChild(row);
       msLog.scrollTop = msLog.scrollHeight;
     };
+    const setMsUpStatus = (msg, tone = 'info') => {
+      msUpStatus.textContent = msg;
+      if (tone === 'done') {
+        msUpStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:#ecfdf5;border:1px solid #34d399;color:#047857;';
+      } else if (tone === 'warn') {
+        msUpStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:#fffbeb;border:1px solid #f59e0b;color:#b45309;';
+      } else if (tone === 'error') {
+        msUpStatus.style.cssText = 'font-size:12px;font-weight:700;line-height:1.4;padding:8px 10px;border-radius:9px;background:#fff1f2;border:1px solid #fb7185;color:#be123c;';
+      } else {
+        msUpStatus.style.cssText = 'font-size:11.5px;font-weight:500;line-height:1.4;padding:0;border-radius:0;background:transparent;border:none;color:#334155;';
+      }
+    };
     const updateMsBtns = () => {
       const hasItems = msState.items.length > 0;
       msUploadBtn.disabled = msState.running || !hasItems;
@@ -333,6 +345,9 @@
       msPauseBtn.disabled = !msState.running;
       msPauseBtn.style.opacity = msState.running ? '1' : '0.45';
       msPauseBtn.textContent = msState.paused ? 'Resume' : 'Pause';
+      msPauseBtn.style.background = msState.paused ? '#dcfce7' : '#fef3c7';
+      msPauseBtn.style.borderColor = msState.paused ? '#34d399' : '#f59e0b';
+      msPauseBtn.style.color = msState.paused ? '#047857' : '#b45309';
       msStopBtn.disabled = !msState.running;
       msStopBtn.style.opacity = msState.running ? '1' : '0.45';
       msPick.disabled = msState.running;
@@ -346,7 +361,7 @@
       if (!files.length) {
         msState.items = [];
         msInfo.style.display = 'none';
-        msUpStatus.textContent = 'No uploadable files found in that folder.';
+        setMsUpStatus('No uploadable files found in that folder.', 'error');
         updateMsBtns();
         e.target.value = '';
         return;
@@ -375,7 +390,7 @@
       const mb = (totalBytes / (1024 * 1024)).toFixed(1);
       msInfo.style.display = 'block';
       msInfo.innerHTML = `<div style="font-weight:700;">&#9989; ${msState.rootName}</div><div style="opacity:0.9;">${msState.folderOrder.length} folder(s) · ${items.length} file(s) · ${mb} MB</div>`;
-      msUpStatus.textContent = `Ready! Click Upload Folder to upload "${msState.rootName}" to Media Server.`;
+      setMsUpStatus(`Ready! Click Upload Folder to upload "${msState.rootName}" to Media Server.`, 'info');
       msBar.style.width = '0%';
       msReload.style.display = 'none';
       updateMsBtns();
@@ -385,12 +400,12 @@
     msPauseBtn.addEventListener('click', () => {
       msState.paused = !msState.paused;
       updateMsBtns();
-      msUpStatus.textContent = msState.paused ? 'Paused. Click Resume to continue.' : 'Resuming upload...';
+      setMsUpStatus(msState.paused ? '⏸ Paused. Click Resume to continue.' : 'Resuming upload...', msState.paused ? 'warn' : 'info');
     });
     msStopBtn.addEventListener('click', () => {
       msState.stopReq = true;
       msState.paused = false;
-      msUpStatus.textContent = 'Stopping after current file...';
+      setMsUpStatus('Stopping after current file...', 'warn');
     });
     msReload.addEventListener('click', () => location.reload());
 
@@ -398,7 +413,7 @@
       if (msState.running || !msState.items.length) return;
       const sess = getMediaServerSession();
       if (!sess.token) {
-        msUpStatus.textContent = '⚠️ Media Server session token not found. Refresh the page and try again.';
+        setMsUpStatus('⚠️ Media Server session token not found. Refresh the page and try again.', 'error');
         return;
       }
       const incRoot = true;
@@ -473,7 +488,7 @@
             .filter(Boolean)
         )).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b, undefined, { numeric: true }));
 
-        msUpStatus.textContent = `Phase 1/2: Creating ${folderPaths.length} folder(s)...`;
+        setMsUpStatus(`Phase 1/2: Creating ${folderPaths.length} folder(s)...`, 'info');
         for (let i = 0; i < folderPaths.length; i++) {
           if (msState.stopReq) break;
           await waitMsPaused();
@@ -508,7 +523,7 @@
           await waitMsPaused();
           if (msState.stopReq) break;
           const batch = msState.items.slice(bStart, bStart + MS_UPLOAD_BATCH);
-          msUpStatus.textContent = `Uploading (${bStart + 1}–${Math.min(msState.items.length, bStart + batch.length)}/${msState.items.length}): ${batch[0].fileName}`;
+          setMsUpStatus(`Uploading (${bStart + 1}–${Math.min(msState.items.length, bStart + batch.length)}/${msState.items.length}): ${batch[0].fileName}`, 'info');
           await Promise.all(batch.map(async (item) => {
             const targetParts = incRoot ? item.relFolderParts : item.relFolderParts.slice(1);
             const folderKey = targetParts.join('/');
@@ -558,10 +573,10 @@
               if (!putResp.ok) throw new Error(`S3 PUT failed (${putResp.status})`);
 
               cUp++;
-              addMsLog('✅', `Uploaded: ${folderKey ? folderKey + '/' : ''}${item.fileName}`, '#6ee7b7');
+              addMsLog('✅', `Uploaded: ${folderKey ? folderKey + '/' : ''}${item.fileName}`, '#047857');
             } catch (err) {
               cErr++;
-              addMsLog('⚠️', `Error on ${item.fileName}: ${err.message || err}`, '#fda4af');
+              addMsLog('⚠️', `Error on ${item.fileName}: ${err.message || err}`, '#be123c');
             } finally {
               doneCount++;
               syncStats();
@@ -570,13 +585,15 @@
           }));
         }
 
-        msUpStatus.textContent = msState.stopReq
-          ? `⏸ Stopped · Folders: ${cFold} · Uploaded: ${cUp} · Skipped: ${cSkip} · Errors: ${cErr}`
-          : `${cErr ? '⚠️' : '✅'} Done! Folders: ${cFold} · Uploaded: ${cUp} · Skipped: ${cSkip} · Errors: ${cErr}`;
+        if (msState.stopReq) {
+          setMsUpStatus(`⏸ Stopped · Folders: ${cFold} · Uploaded: ${cUp} · Skipped: ${cSkip} · Errors: ${cErr}`, 'warn');
+        } else {
+          setMsUpStatus(`${cErr ? '⚠️' : '✅'} Done! Folders: ${cFold} · Uploaded: ${cUp} · Skipped: ${cSkip} · Errors: ${cErr}`, cErr ? 'warn' : 'done');
+        }
         msReload.style.display = (cUp > 0 || cFoldCreated > 0) ? 'block' : 'none';
         copySessionKey(false);
       } catch (err) {
-        msUpStatus.textContent = `⚠️ Error: ${err.message || err}`;
+        setMsUpStatus(`⚠️ Error: ${err.message || err}`, 'error');
       } finally {
         msState.running = false;
         msState.paused = false;
