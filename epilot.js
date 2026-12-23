@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.2.11';
+  const VERSION = '9.2.12';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -755,18 +755,18 @@
         if (info.folderId && info.folderId === folderObj.folderId) return tr;
       }
     }
-    // 2. Exact full path match
+    // Pre-filter by exact folder name so we ONLY compute full paths for the 1-2 matching rows (O(N) instead of O(N^2) in huge folders like Power Management!)
+    const targetName = folderObj.name || (folderObj.path ? folderObj.path.split(' > ').pop() : '');
+    // 2. Exact full path match + 2b. Virtual-scroll suffix match (single pass over name-matched candidates)
     if (folderObj.path) {
-      for (const tr of rows) {
-        if (computeFolderPath(tr) === folderObj.path) return tr;
-      }
-      // 2b. Virtual-scroll suffix match: when top ancestors (e.g. root folder) scroll out of the virtualized grid,
-      // computeFolderPath(tr) returns the visible suffix (e.g. "Parent > Child"). Match unique suffix (>=2 segments or exact single-segment tail when path starts with scrolled ancestor).
       const suffixHits = [];
-      for (const tr of rows) {
-        const trPath = computeFolderPath(tr);
-        if (!trPath || trPath === folderObj.path) continue;
-        if (folderObj.path.endsWith(' > ' + trPath)) {
+      for (let i = 0; i < rows.length; i++) {
+        const tr = rows[i];
+        const info = getFolderInfo(tr);
+        if (targetName && info.name !== targetName) continue;
+        const trPath = computeFolderPath(tr, rows, i);
+        if (trPath === folderObj.path) return tr;
+        if (trPath && folderObj.path.endsWith(' > ' + trPath)) {
           suffixHits.push({ tr, segs: trPath.split(' > ').length });
         }
       }
@@ -793,9 +793,9 @@
     return document.querySelector('table[data-testid="grid-folders"] tbody tr.selected-table-row');
   }
 
-  function computeFolderPath(targetTr) {
-    const rows = getFolderRows();
-    const idx = rows.indexOf(targetTr);
+  function computeFolderPath(targetTr, cachedRows = null, cachedIdx = -1) {
+    const rows = cachedRows || getFolderRows();
+    const idx = cachedIdx >= 0 ? cachedIdx : rows.indexOf(targetTr);
     if (idx === -1) return '';
     const info = getFolderInfo(targetTr);
     const parts = [info.name];
