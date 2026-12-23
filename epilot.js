@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.2.12';
+  const VERSION = '9.2.13';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -10862,6 +10862,27 @@ ${baseTag}
                   return isDis ? null : b;
                 };
 
+                const triggerReactPropsOnChange = (el, val) => {
+                  try {
+                    const pKey = Object.keys(el).find((k) => k.startsWith('__reactProps$') || k.startsWith('__reactEventHandlers$'));
+                    const props = pKey && el[pKey];
+                    if (props && typeof props.onChange === 'function') {
+                      props.onChange({
+                        target: el,
+                        currentTarget: el,
+                        type: 'change',
+                        bubbles: true,
+                        nativeEvent: new Event('input', { bubbles: true }),
+                        preventDefault: () => {},
+                        stopPropagation: () => {},
+                        persist: () => {},
+                      });
+                      return true;
+                    }
+                  } catch (_) {}
+                  return false;
+                };
+
                 const fillTitle = async (attempt) => {
                   if (!titleInput) return;
                   titleInput.focus();
@@ -10869,13 +10890,15 @@ ${baseTag}
                     setReactInputValue(titleInput, title);
                     titleInput.dispatchEvent(new KeyboardEvent('keyup', { key: 'a', bubbles: true }));
                   } else {
-                    // Fallback: clear, execCommand insertText, then force React tracker sync + blur
+                    // Fallback: clear, execCommand insertText, force React tracker sync + direct React onChange + blur
                     setReactInputValue(titleInput, '');
                     await sleep(100);
                     titleInput.focus();
                     titleInput.select();
                     try { document.execCommand('insertText', false, title); } catch (_) {}
                     setReactInputValue(titleInput, title);
+                    triggerReactPropsOnChange(titleInput, title);
+                    titleInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
                     titleInput.dispatchEvent(new KeyboardEvent('keyup', { key: 'a', bubbles: true }));
                     titleInput.dispatchEvent(new Event('blur', { bubbles: true }));
                   }
@@ -10890,10 +10913,21 @@ ${baseTag}
                 }
                 if (!doneBtn) {
                   const allInps = Array.from(newArtModal.querySelectorAll('input')).map((i) => `${i.readOnly || i.disabled ? 'ro' : 'ed'}="${cleanText(i.value)}"`).join(', ');
+                  const rawDone = findVisibleButton('Done', newArtModal) || findVisibleButton('Create', newArtModal);
+                  const doneInfo = rawDone ? `done[dis=${rawDone.disabled},aria=${rawDone.getAttribute('aria-disabled') || ''},cls=${String(rawDone.className || '').slice(0, 40)}]` : 'done=missing';
+                  const errTxt = Array.from(newArtModal.querySelectorAll('[class*="error" i], [class*="invalid" i], [role="alert"]')).map((e) => cleanText(e.textContent)).filter(Boolean).join(' | ');
                   const cancelBtn = findVisibleButton('Cancel', newArtModal);
-                  if (cancelBtn) cancelBtn.click();
+                  if (cancelBtn) {
+                    cancelBtn.click();
+                    await sleep(300);
+                    const confirmYes = Array.from(document.querySelectorAll('[role="dialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i]')).find((m) => isElVisible(m) && !panel.contains(m) && /Are you sure/i.test(m.textContent || '') && findVisibleButton('Yes', m));
+                    if (confirmYes) {
+                      const yb = findVisibleButton('Yes', confirmYes);
+                      if (yb) { yb.click(); await sleep(300); }
+                    }
+                  }
                   await sleep(350);
-                  return { status: 'done_disabled', diag: `inputs=[${allInps}]` };
+                  return { status: 'done_disabled', diag: `inputs=[${allInps}] ${doneInfo}${errTxt ? ` err="${errTxt}"` : ''}` };
                 }
                 doneBtn.click();
                 await waitFor(() => !isElVisible(newArtModal), 8000, 80);
