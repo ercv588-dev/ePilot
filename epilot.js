@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.2.9';
+  const VERSION = '9.2.10';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -756,13 +756,35 @@
       }
     }
     // 2. Exact full path match
-    for (const tr of rows) {
-      if (computeFolderPath(tr) === folderObj.path) return tr;
+    if (folderObj.path) {
+      for (const tr of rows) {
+        if (computeFolderPath(tr) === folderObj.path) return tr;
+      }
+      // 2b. Virtual-scroll suffix match: when top ancestors (e.g. root folder) scroll out of the virtualized grid,
+      // computeFolderPath(tr) returns the visible suffix (e.g. "Parent > Child"). Match unique suffix (>=2 segments or exact single-segment tail when path starts with scrolled ancestor).
+      const suffixHits = [];
+      for (const tr of rows) {
+        const trPath = computeFolderPath(tr);
+        if (!trPath || trPath === folderObj.path) continue;
+        if (folderObj.path.endsWith(' > ' + trPath)) {
+          suffixHits.push({ tr, segs: trPath.split(' > ').length });
+        }
+      }
+      if (suffixHits.length > 0) {
+        suffixHits.sort((a, b) => b.segs - a.segs);
+        const bestSegs = suffixHits[0].segs;
+        const bestMatches = suffixHits.filter((h) => h.segs === bestSegs);
+        if (bestMatches.length === 1 && (bestSegs >= 2 || folderObj.path.split(' > ').length <= 2)) {
+          return bestMatches[0].tr;
+        }
+      }
     }
     // 3. Fallback: level + name match
-    for (const tr of rows) {
-      const info = getFolderInfo(tr);
-      if (info.level === folderObj.level && info.name === folderObj.name) return tr;
+    if (typeof folderObj.level === 'number' && folderObj.level >= 0) {
+      for (const tr of rows) {
+        const info = getFolderInfo(tr);
+        if (info.level === folderObj.level && info.name === folderObj.name) return tr;
+      }
     }
     return null;
   }
@@ -9610,10 +9632,22 @@ ${baseTag}
   async function ensureAncestorChainExpanded(fullPath) {
     if (!fullPath) return;
     const ancestors = fullPath.split(' > ');
-    let accPath = '';
-    for (let idx = 0; idx < ancestors.length; idx++) {
+    // Fast-path: if the deepest target row is already in the DOM, no need to wait on off-screen upper ancestors
+    const targetName = ancestors[ancestors.length - 1];
+    if (findLiveFolderRow({ name: targetName, path: fullPath, level: -1, folderId: '' })) return;
+
+    // Start from the deepest ancestor already visible in the DOM so virtual-scrolled top ancestors never stall for 6s
+    let startIdx = 0;
+    for (let k = ancestors.length - 1; k >= 0; k--) {
+      const subPath = ancestors.slice(0, k + 1).join(' > ');
+      if (findLiveFolderRow({ name: ancestors[k], path: subPath, level: -1, folderId: '' })) {
+        startIdx = k;
+        break;
+      }
+    }
+    for (let idx = startIdx; idx < ancestors.length; idx++) {
       const part = ancestors[idx];
-      accPath = accPath ? `${accPath} > ${part}` : part;
+      const accPath = ancestors.slice(0, idx + 1).join(' > ');
       // Wait for this ancestor row to appear in the DOM (0ms if already visible; waits if parent just expanded asynchronously!)
       const row = findLiveFolderRow({ name: part, path: accPath, level: -1, folderId: '' }) ||
         await waitFor(() => findLiveFolderRow({ name: part, path: accPath, level: -1, folderId: '' }), 6000, 80);
@@ -10729,13 +10763,15 @@ ${baseTag}
           const existingTr = getArticleRows().find((tr) => cleanText(parseArticleRowMetadata(tr).title).toLowerCase() === cleanText(title).toLowerCase());
           if (existingTr && skipExisting) {
             const exMeta = parseArticleRowMetadata(existingTr);
+            const liveUrlFolderId = parseFolderIdFromUrl() || '';
+            if (liveUrlFolderId && !targetFolderObj.folderId) targetFolderObj.folderId = liveUrlFolderId;
             recordManifestEntry({
               relPath: itemRelPath,
               relFolder: itemRelFolder,
               fileName: item.fileName,
               title,
               folderPath: targetFolderObj.path,
-              folderId: targetFolderObj.folderId || '',
+              folderId: targetFolderObj.folderId || liveUrlFolderId || '',
               articleId: exMeta.articleId || '',
               numericId: /^\d+$/.test(exMeta.articleId || '') ? exMeta.articleId : '',
               skipped: true,
@@ -10967,13 +11003,15 @@ ${baseTag}
             const ctypeTag = chosenCtype ? ` [${chosenCtype}]` : '';
             const savedArtId = parseArticleIdFromUrl() || (existingTr ? parseArticleRowMetadata(existingTr).articleId : '') || 'unknown-id';
             const needsPass2Link = Boolean(autoLinkArticles && hasEligibleArticleLinksInHtml(finalBodyHtml, itemRelFolder));
+            const liveUrlFolderId = parseFolderIdFromUrl() || '';
+            if (liveUrlFolderId && !targetFolderObj.folderId) targetFolderObj.folderId = liveUrlFolderId;
             recordManifestEntry({
               relPath: itemRelPath,
               relFolder: itemRelFolder,
               fileName: item.fileName,
               title,
               folderPath: targetFolderObj.path,
-              folderId: targetFolderObj.folderId || '',
+              folderId: targetFolderObj.folderId || liveUrlFolderId || '',
               articleId: savedArtId !== 'unknown-id' ? savedArtId : '',
               numericId: /^\d+$/.test(savedArtId) ? savedArtId : '',
               skipped: false,
