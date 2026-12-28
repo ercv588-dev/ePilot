@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.3.5';
+  const VERSION = '9.3.6';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -9463,15 +9463,21 @@ ${baseTag}
     if (!keepAliveOn) return;
     keepAliveLastPingAt = Date.now();
     try {
-      // Harmless client activity signal to reset SPA idle timers
-      document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 1, clientY: 1 }));
+      // Harmless client activity signals to reset eGain SPA idle timers
+      const x = 1 + (keepAliveLastPingAt % 5);
+      document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: x }));
+      window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: x }));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
     } catch (_) {}
     try {
-      // Lightweight same-origin session refresh (API if headers captured + web app root)
-      if (egainApiHeaders && Object.keys(egainApiHeaders).length > 0) {
-        fetch('/system/ws/v20/internal/kb/folder?limit=1', { method: 'GET', credentials: 'include', headers: egainApiHeaders, cache: 'no-store' }).catch(() => {});
-      }
-      fetch('/system/web/apps/kb/work/', { method: 'HEAD', credentials: 'include', cache: 'no-store' }).catch(() => {});
+      // Real authenticated eGain ws/v20 API ping to keep the server session alive
+      const hdrs = getEgainApiHeaders();
+      const fId = parseFolderIdFromUrl();
+      const pingUrl = fId
+        ? `/system/ws/v20/internal/kb/folder?fetchChildrenCount&parent=${encodeURIComponent(fId)}&$pagesize=1&$pagenum=1&$lang=en-us`
+        : '/system/ws/v20/internal/kb/folder?$pagesize=1&$pagenum=1&$lang=en-us';
+      rawFetch(pingUrl, { method: 'GET', credentials: 'include', headers: hdrs, cache: 'no-store' }).catch(() => {});
+      rawFetch('/system/web/apps/kb/work/', { method: 'HEAD', credentials: 'include', cache: 'no-store' }).catch(() => {});
     } catch (_) {}
     updateKeepAliveBtnUI();
   }
