@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.4.1';
+  const VERSION = '9.4.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -323,9 +323,30 @@
       const row = document.createElement('div');
       row.style.cssText = `color:${color};line-height:1.3;word-break:break-word;`;
       row.textContent = `${icon} ${txt}`;
+      const nearBottom = (msLog.scrollHeight - msLog.scrollTop - msLog.clientHeight) <= 28;
       msLog.appendChild(row);
-      msLog.scrollTop = msLog.scrollHeight;
+      if (nearBottom) msLog.scrollTop = msLog.scrollHeight;
+      if (msLog.__syncMsJump) msLog.__syncMsJump();
     };
+    (() => {
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'position:relative;';
+      msLog.parentNode.insertBefore(wrap, msLog);
+      wrap.appendChild(msLog);
+      const jb = document.createElement('button');
+      jb.type = 'button';
+      jb.title = 'Jump to latest log';
+      jb.style.cssText = 'display:none;position:absolute;right:12px;bottom:8px;width:26px;height:26px;align-items:center;justify-content:center;background:#2563eb;color:#ffffff;border:none;border-radius:999px;cursor:pointer;box-shadow:0 4px 12px rgba(37,99,235,0.38);padding:0;z-index:5;';
+      jb.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>';
+      wrap.appendChild(jb);
+      const sync = () => {
+        const near = (msLog.scrollHeight - msLog.scrollTop - msLog.clientHeight) <= 28;
+        jb.style.display = (msLog.scrollHeight > msLog.clientHeight + 24 && !near) ? 'inline-flex' : 'none';
+      };
+      msLog.__syncMsJump = sync;
+      msLog.addEventListener('scroll', sync, { passive: true });
+      jb.addEventListener('click', () => { msLog.scrollTo({ top: msLog.scrollHeight, behavior: 'smooth' }); setTimeout(sync, 120); });
+    })();
     const setMsUpStatus = (msg, tone = 'info') => {
       msUpStatus.textContent = msg;
       if (tone === 'done') {
@@ -4839,6 +4860,42 @@ window.addEventListener('message', (e) => {
     medExportLog: panel.querySelector('#egs-med-export-log'),
   };
 
+  function attachSmartLogScroll(logEl) {
+    if (!logEl || !logEl.parentNode || logEl.__smartLogReady) return;
+    logEl.__smartLogReady = true;
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:relative;';
+    logEl.parentNode.insertBefore(wrap, logEl);
+    wrap.appendChild(logEl);
+    const jumpBtn = document.createElement('button');
+    jumpBtn.type = 'button';
+    jumpBtn.title = 'Jump to latest log';
+    jumpBtn.style.cssText = 'display:none;position:absolute;right:12px;bottom:8px;width:26px;height:26px;align-items:center;justify-content:center;background:#2563eb;color:#ffffff;border:none;border-radius:999px;cursor:pointer;box-shadow:0 4px 12px rgba(37,99,235,0.38);padding:0;z-index:5;';
+    jumpBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>';
+    wrap.appendChild(jumpBtn);
+
+    let pinned = true;
+    const isNearBottom = () => (logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight) <= 28;
+    const syncJump = () => {
+      const scrollable = logEl.scrollHeight > logEl.clientHeight + 24;
+      jumpBtn.style.display = (scrollable && !pinned) ? 'inline-flex' : 'none';
+    };
+    logEl.addEventListener('scroll', () => {
+      pinned = isNearBottom();
+      syncJump();
+    }, { passive: true });
+    jumpBtn.addEventListener('click', () => {
+      pinned = true;
+      logEl.scrollTo({ top: logEl.scrollHeight, behavior: 'smooth' });
+      syncJump();
+    });
+    logEl.__smartScrollAfterAppend = () => {
+      if (pinned) logEl.scrollTop = logEl.scrollHeight;
+      syncJump();
+    };
+  }
+  [ui.revLog, ui.impLog, ui.medLog, ui.actLog, ui.upLog].forEach(attachSmartLogScroll);
+
   let currentTab = 'import';
   let lastToolTab = 'import';
   let activeRunTab = '';
@@ -5236,7 +5293,7 @@ window.addEventListener('message', (e) => {
     row.style.cssText = `display:flex;gap:6px;align-items:flex-start;color:${darkMap[color] || color};line-height:1.35;word-break:break-word;`;
     row.innerHTML = `<span style="display:inline-flex;margin-top:1px;flex-shrink:0;">${logIconHtml(icon)}</span><span>${escapeHtml(text)}</span>`;
     ui.actLog.appendChild(row);
-    ui.actLog.scrollTop = ui.actLog.scrollHeight;
+    if (ui.actLog.__smartScrollAfterAppend) ui.actLog.__smartScrollAfterAppend(); else ui.actLog.scrollTop = ui.actLog.scrollHeight;
     actionState.logEntries.push({ time: new Date().toISOString(), status: icon, text });
   }
 
@@ -7083,7 +7140,7 @@ window.addEventListener('message', (e) => {
     row.style.cssText = `display:flex;gap:6px;align-items:flex-start;color:${darkMap[color] || color};line-height:1.35;word-break:break-word;`;
     row.innerHTML = `<span style="display:inline-flex;margin-top:1px;flex-shrink:0;">${logIconHtml(icon)}</span><span>${escapeHtml(text)}</span>`;
     ui.upLog.appendChild(row);
-    ui.upLog.scrollTop = ui.upLog.scrollHeight;
+    if (ui.upLog.__smartScrollAfterAppend) ui.upLog.__smartScrollAfterAppend(); else ui.upLog.scrollTop = ui.upLog.scrollHeight;
     uploadState.logEntries.push({ time: new Date().toISOString(), status: icon, text });
   }
 
@@ -9851,7 +9908,7 @@ ${baseTag}
     row.style.cssText = `display:flex;gap:6px;align-items:flex-start;color:${darkMap[color] || color};line-height:1.35;word-break:break-word;`;
     row.innerHTML = `<span style="display:inline-flex;margin-top:1px;flex-shrink:0;">${logIconHtml(icon)}</span><span>${escapeHtml(text)}</span>`;
     ui.impLog.appendChild(row);
-    ui.impLog.scrollTop = ui.impLog.scrollHeight;
+    if (ui.impLog.__smartScrollAfterAppend) ui.impLog.__smartScrollAfterAppend(); else ui.impLog.scrollTop = ui.impLog.scrollHeight;
     importState.logEntries.push({ time: new Date().toISOString(), status: icon, text });
   }
 
@@ -12367,7 +12424,7 @@ ${baseTag}
     row.style.cssText = `display:flex;gap:6px;align-items:flex-start;color:${fg};line-height:1.35;word-break:break-word;`;
     row.innerHTML = `<span style="display:inline-flex;margin-top:1px;flex-shrink:0;">${logIconHtml(icon)}</span><span>${escapeHtml(text)}</span>`;
     ui.medLog.appendChild(row);
-    ui.medLog.scrollTop = ui.medLog.scrollHeight;
+    if (ui.medLog.__smartScrollAfterAppend) ui.medLog.__smartScrollAfterAppend(); else ui.medLog.scrollTop = ui.medLog.scrollHeight;
   }
 
   function updateMediaConnUI() {
@@ -13368,7 +13425,7 @@ ${baseTag}
     row.innerHTML = `<span style="display:inline-flex;margin-top:1px;flex-shrink:0;">${logIconHtml(icon)}</span><span>${escapeHtml(text)}</span>`;
     ui.revLog.appendChild(row);
     if (revLogFilter !== 'all') applyReviewLogFilter();
-    ui.revLog.scrollTop = ui.revLog.scrollHeight;
+    if (ui.revLog.__smartScrollAfterAppend) ui.revLog.__smartScrollAfterAppend(); else ui.revLog.scrollTop = ui.revLog.scrollHeight;
   }
 
   const mediaCheckInFlight = new Map();
