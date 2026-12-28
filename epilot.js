@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.4.0';
+  const VERSION = '9.4.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -13650,11 +13650,22 @@ ${baseTag}
 
     for (const a of links) {
       const href = (a.getAttribute('href') || '').trim();
+      const dataUrl = (a.getAttribute('data-url') || '').trim();
       const txt = cleanText(a.textContent);
       const cls = (a.getAttribute('class') || '').toLowerCase();
 
       if (a.closest('em, strong, b, i') || a.querySelector('em, strong, b, i')) {
         styledLinks.push(txt || href);
+      }
+
+      // Valid native eGain article link (eGainArticleLink + DO_NOT_MODIFY:ARTICLE_LINK_<UUID>)
+      if (a.classList.contains('eGainArticleLink') && /^DO_NOT_MODIFY:ARTICLE_LINK_[0-9A-Za-z-]{8,}$/i.test(dataUrl)) {
+        continue;
+      }
+      // Malformed native eGainArticleLink (missing or invalid data-url token)
+      if (a.classList.contains('eGainArticleLink') || /^DO_NOT_MODIFY:ARTICLE_LINK_/i.test(dataUrl)) {
+        badArticleLinks.push(`"${txt.slice(0, 50)}" (missing/invalid data-url="${dataUrl}")`);
+        continue;
       }
 
       if (!href || href === '#' || /^javascript:/i.test(href)) {
@@ -13672,14 +13683,20 @@ ${baseTag}
 
       if (/^mailto:|^tel:/i.test(href)) continue;
 
+      // Flag authoring-console /system/web/apps/kb/work/ URLs (broken for reader-portal users)
+      if (/\/system\/web\/apps\/kb\/work\//i.test(href)) {
+        badArticleLinks.push(`"${txt.slice(0, 50)}" -> authoring-only URL (${href.slice(0, 60)})`);
+        continue;
+      }
+
       const isHttp = /^https?:\/\//i.test(href);
       const isMediaServerHref = /egain\.services\/media-server\//i.test(href);
       const isMediaServerPdf = isMediaServerHref && /mimeType=application(%2F|\/)pdf/i.test(href);
       const isMediaServerDwg = isMediaServerHref && (/mimeType=application(%2F|\/)(acad|dxf|dwg)/i.test(href) || /\.(dwg|dxf)(\?|#|$)/i.test(href));
-      const isPdfOrDwgExt = /\.(pdf|dwg|dxf|docx?|xlsx?)(\?|#|$)/i.test(href);
+      const isPdfOrDwgExt = /\.(pdf|dwg|dxf|docx?|xlsx?|xlsm)(\?|#|$)/i.test(href);
       const isMediaFileLink = isPdfOrDwgExt || isMediaServerHref;
       const isHtmLink = /\.html?(\?|#|$)/i.test(href);
-      const looksSchematic = isMediaServerDwg || /\.(dwg|dxf)(\?|#|$)/i.test(href) || /schematic|wiring\s+diagram|drawing|dwg/i.test(txt + ' ' + href);
+      const looksSchematic = isMediaServerDwg || /\.(dwg|dxf)(\?|#|$)/i.test(href) || /\bdwg\b/.test(cls) || /schematic|wiring\s+diagram|drawing|dwg/i.test(txt + ' ' + href);
       const isPdfLink = isMediaServerPdf || /\.pdf(\?|#|$)/i.test(href);
       const isEgainArticleHref = /\/article\//i.test(href) || Boolean(a.getAttribute('data-egain-article-id')) || (isHttp && href.toLowerCase().includes(location.hostname.toLowerCase()));
 
