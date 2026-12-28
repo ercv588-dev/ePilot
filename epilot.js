@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.5.2';
+  const VERSION = '9.5.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6320,6 +6320,22 @@ window.addEventListener('message', (e) => {
     return false;
   }
 
+  function formatLinkAuditLog(ar, isFlag = false) {
+    const rawSrc = cleanText(ar && ar.sourceArticle || '');
+    const srcTitle = rawSrc.replace(/^\S+\s+[—-]\s+/, '') || rawSrc;
+    const rawHref = cleanText(ar && ar.originalHref || '');
+    const targetId = cleanText(ar && ar.resolvedTargetId || '');
+    if (isFlag) {
+      return `${srcTitle} — unresolved "${rawHref}" (${cleanText(ar && ar.outcome || 'not found')})`;
+    }
+    let cleanHref = rawHref.replace(/^.*\//, '').replace(/\.(html?|xhtml)$/i, '').replace(/#.*$/, '').trim();
+    try { cleanHref = decodeURIComponent(cleanHref); } catch (_) {}
+    if (cleanHref && targetId && cleanHref.toLowerCase() !== targetId.toLowerCase()) {
+      return `${srcTitle} → ${cleanHref} (${targetId})`;
+    }
+    return `${srcTitle} → ${targetId || cleanHref || rawHref}`;
+  }
+
   async function runLinkArticlesBulkAction(resume = false, skipConfirm = false) {
     if (state.running) return;
     const isSingleArticle = !resume && mediaState.scope === 'article';
@@ -6435,7 +6451,7 @@ window.addEventListener('message', (e) => {
             if (ar.action === 'flag') {
               totalFlagged++;
               c.missing++;
-              addMediaLog('🚩', `${ar.sourceArticle} | href="${ar.originalHref}" | ${ar.outcome}`, '#b45309');
+              addMediaLog('🚩', formatLinkAuditLog(ar, true), '#b45309');
             }
           }
           if (!rw.changed) {
@@ -6481,7 +6497,7 @@ window.addEventListener('message', (e) => {
             c.linked += rw.linkedCount;
             for (const ar of rw.auditRows) {
               if (ar.action !== 'flag') {
-                addMediaLog('🔗', `${ar.sourceArticle} | href="${ar.originalHref}" -> ${ar.resolvedTargetId} | ${ar.action} | ${ar.outcome}`, '#047857');
+                addMediaLog('🔗', formatLinkAuditLog(ar, false), '#047857');
               }
             }
             setTabProgress('media', 100);
@@ -6584,7 +6600,7 @@ window.addEventListener('message', (e) => {
               if (ar.action === 'flag') {
                 totalFlagged++;
                 c.missing++;
-                addMediaLog('🚩', `${ar.sourceArticle} | href="${ar.originalHref}" | ${ar.outcome}`, '#b45309');
+                addMediaLog('🚩', formatLinkAuditLog(ar, true), '#b45309');
               }
             }
             if (!rw.changed) {
@@ -6676,7 +6692,7 @@ window.addEventListener('message', (e) => {
               setTreeArticleStatus(folder, item.altId || item.title, item.title, item.rw.unresolved.length ? 'error' : 'done');
               for (const ar of item.rw.auditRows) {
                 if (ar.action !== 'flag') {
-                  addMediaLog('🔗', `${ar.sourceArticle} | href="${ar.originalHref}" -> ${ar.resolvedTargetId} | ${ar.action} | ${ar.outcome}`, '#047857');
+                  addMediaLog('🔗', formatLinkAuditLog(ar, false), '#047857');
                 }
               }
             } catch (err) {
@@ -12105,7 +12121,7 @@ ${baseTag}
               }
               for (const ar of rw.auditRows) {
                 if (ar.action === 'flag') {
-                  addImportLog('🚩', `${ar.sourceArticle} | href="${ar.originalHref}" | ${ar.outcome}`, '#b45309');
+                  addImportLog('🚩', formatLinkAuditLog(ar, true), '#b45309');
                 }
               }
 
@@ -12163,7 +12179,7 @@ ${baseTag}
                   } else {
                     for (const ar of rw.auditRows) {
                       if (ar.action !== 'flag') {
-                        addImportLog('🔗', `${ar.sourceArticle} | href="${ar.originalHref}" -> ${ar.resolvedTargetId} | ${ar.action} | ${ar.outcome}`, '#047857');
+                        addImportLog('🔗', formatLinkAuditLog(ar, false), '#047857');
                       }
                     }
                   }
