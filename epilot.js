@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.3.4';
+  const VERSION = '9.3.5';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -5714,7 +5714,8 @@ window.addEventListener('message', (e) => {
     const resolvedRelFolder = stack.slice(0, -1).join('/');
     const resolvedRelPath = stack.join('/');
     const stem = fileName.replace(/\.html?$/i, '');
-    return { eligible: true, error: '', resolvedRelPath, resolvedRelFolder, fileName, stem };
+    const isBareFileName = !norm.includes('/');
+    return { eligible: true, error: '', resolvedRelPath, resolvedRelFolder, fileName, stem, isBareFileName };
   }
 
   function parseBareArticleIdHref(rawHref) {
@@ -5729,6 +5730,8 @@ window.addEventListener('message', (e) => {
   function buildVerifiedArticleIndex(manifestEntries, inventoryEntries) {
     const manExact = new Map();
     const manLower = new Map();
+    const manByFile = new Map();
+    const manByFileLower = new Map();
     const byAltId = new Map();
     const byNumericId = new Map();
     const registerIds = (e) => {
@@ -5751,9 +5754,19 @@ window.addEventListener('message', (e) => {
       const lk = key.toLowerCase();
       if (!manLower.has(lk)) manLower.set(lk, []);
       manLower.get(lk).push(e);
+      const fName = e.fileName || key.split('/').pop() || '';
+      if (fName) {
+        if (!manByFile.has(fName)) manByFile.set(fName, []);
+        manByFile.get(fName).push(e);
+        const flk = fName.toLowerCase();
+        if (!manByFileLower.has(flk)) manByFileLower.set(flk, []);
+        manByFileLower.get(flk).push(e);
+      }
     }
     const invExact = new Map();
     const invLower = new Map();
+    const invByTitle = new Map();
+    const invByTitleLower = new Map();
     for (const e of (inventoryEntries || [])) {
       registerIds(e);
       if (!e || !e.title) continue;
@@ -5764,8 +5777,16 @@ window.addEventListener('message', (e) => {
       const lk = key.toLowerCase();
       if (!invLower.has(lk)) invLower.set(lk, []);
       invLower.get(lk).push(e);
+      const tKey = cleanText(e.title);
+      if (tKey) {
+        if (!invByTitle.has(tKey)) invByTitle.set(tKey, []);
+        invByTitle.get(tKey).push(e);
+        const tlk = tKey.toLowerCase();
+        if (!invByTitleLower.has(tlk)) invByTitleLower.set(tlk, []);
+        invByTitleLower.get(tlk).push(e);
+      }
     }
-    return { manExact, manLower, invExact, invLower, byAltId, byNumericId };
+    return { manExact, manLower, manByFile, manByFileLower, invExact, invLower, invByTitle, invByTitleLower, byAltId, byNumericId };
   }
 
   function lookupVerifiedArticleTarget(resolved, index) {
@@ -5801,24 +5822,70 @@ window.addEventListener('message', (e) => {
     if (invHits.length === 1 && invLowHits.length > 1) {
       return { ok: false, reason: 'case_collision_or_mismatch', detail: `Case-only collision for "${invKey}"` };
     }
+
+    // Priority 3: Bare "article name.htm" unique match across all subfolders in the imported package / inventory
+    if (resolved.isBareFileName) {
+      const bfHits = (index.manByFile && index.manByFile.get(resolved.fileName)) || [];
+      const bfLowHits = (index.manByFileLower && index.manByFileLower.get(resolved.fileName.toLowerCase())) || [];
+      if (bfHits.length === 1 && bfLowHits.length === 1) {
+        return { ok: true, target: bfHits[0], matchType: 'manifest_unique_name' };
+      }
+      if (bfHits.length > 1) {
+        return { ok: false, reason: 'ambiguous_duplicate_target', detail: `Multiple articles share filename "${resolved.fileName}" — use a relative folder path` };
+      }
+      if ((bfHits.length === 0 && bfLowHits.length >= 1) || (bfHits.length === 1 && bfLowHits.length > 1)) {
+        return { ok: false, reason: 'case_collision_or_mismatch', detail: `Case mismatch/collision for "${resolved.fileName}"` };
+      }
+      const tHits = (index.invByTitle && index.invByTitle.get(resolved.stem)) || [];
+      const tLowHits = (index.invByTitleLower && index.invByTitleLower.get(resolved.stem.toLowerCase())) || [];
+      if (tHits.length === 1 && tLowHits.length === 1) {
+        return { ok: true, target: tHits[0], matchType: 'inventory_unique_name' };
+      }
+      if (tHits.length > 1) {
+        return { ok: false, reason: 'ambiguous_duplicate_target', detail: `Multiple articles share title "${resolved.stem}" — use a relative folder path` };
+      }
+      if ((tHits.length === 0 && tLowHits.length >= 1) || (tHits.length === 1 && tLowHits.length > 1)) {
+        return { ok: false, reason: 'case_collision_or_mismatch', detail: `Case mismatch/collision for "${resolved.stem}"` };
+      }
+    }
     return { ok: false, reason: 'unresolved_target', detail: `No verified target found for "${resolved.resolvedRelPath}"` };
   }
 
-  async function fetchArticleLinkAlias(target, aliasCache) {
+  async function fetchArticleLinkAlias(target, aliasCache, sampleNumericId = '') {
     if (target.linkAlias) return target.linkAlias;
-    const lookupId = target.numericId || target.articleId || '';
+    let lookupId = target.numericId || '';
+    const wantAltId = cleanText(target.articleId || '');
+    // Derive candidate numeric ID from tenant numeric prefix when resolving a cross-folder bare Article ID (e.g. PREFIX-117140)
+    if (!lookupId && wantAltId) {
+      const refNum = String(sampleNumericId || parseArticleIdFromUrl() || parseFolderIdFromUrl() || '').trim();
+      const digitsM = wantAltId.match(/-(\d{4,})$/);
+      if (/^\d{10,}$/.test(refNum) && digitsM) {
+        const suffix = digitsM[1];
+        const prefixLen = refNum.length - suffix.length;
+        if (prefixLen >= 4) {
+          lookupId = refNum.slice(0, prefixLen) + suffix;
+        }
+      }
+    }
+    if (!lookupId) lookupId = wantAltId;
     if (!lookupId) return '';
-    if (aliasCache.has(lookupId)) return aliasCache.get(lookupId);
+    const cacheKey = wantAltId ? `${lookupId}::${wantAltId.toLowerCase()}` : lookupId;
+    if (aliasCache.has(cacheKey)) return aliasCache.get(cacheKey);
     try {
       const data = await egainApiGet(`/system/ws/v20/internal/kb/article/${encodeURIComponent(lookupId)}/latest?$attribute=all&$lang=en-us&expandMacros=no`);
       const dArt = Array.isArray(data.article) ? data.article[0] : (data.article || {});
       const dVer = dArt && dArt.versions && Array.isArray(dArt.versions.version) ? dArt.versions.version[0] : {};
       const alias = cleanText(dArt.linkAlias || dVer.linkAlias || '');
       const altId = extractAltIdFromApiArticle(dArt);
+      // Strict safety check: if we derived a candidate numeric ID from a bare Article ID, verify the returned altId matches 100%!
+      if (!target.numericId && wantAltId && altId && altId.toLowerCase() !== wantAltId.toLowerCase()) {
+        return '';
+      }
       if (altId && !target.articleId) target.articleId = altId;
+      if (dArt && dArt.id && !target.numericId) target.numericId = String(dArt.id);
       if (alias) {
         target.linkAlias = alias;
-        aliasCache.set(lookupId, alias);
+        aliasCache.set(cacheKey, alias);
       }
       return alias;
     } catch (_) {
@@ -5826,7 +5893,8 @@ window.addEventListener('message', (e) => {
     }
   }
 
-  async function rewriteArticleLinksInHtml(html, sourceInfo, index, aliasCache) {
+  async function rewriteArticleLinksInHtml(html, sourceInfo, index, aliasCache, opts = {}) {
+    const articleIdOnly = Boolean(opts && opts.articleIdOnly);
     const container = document.createElement('div');
     container.innerHTML = String(html || '');
     const anchors = Array.from(container.querySelectorAll('a[href], a[data-cke-saved-href]'));
@@ -5835,6 +5903,7 @@ window.addEventListener('message', (e) => {
     const unresolved = [];
     const auditRows = [];
     const srcLabel = sourceInfo.articleId ? `${sourceInfo.articleId} — ${sourceInfo.title}` : sourceInfo.title;
+    const sampleNumId = sourceInfo.numericId || parseArticleIdFromUrl() || '';
 
     for (const a of anchors) {
       // Idempotency guard: preserve existing native eGainArticleLink elements untouched
@@ -5844,43 +5913,11 @@ window.addEventListener('message', (e) => {
       }
 
       const rawHref = a.getAttribute('href') || a.getAttribute('data-cke-saved-href') || '';
-      const authParsed = parseSameOriginAuthoringArticleUrl(rawHref);
-      if (authParsed.eligible) {
-        if (authParsed.error) {
-          unresolved.push({ href: rawHref, reason: authParsed.error, detail: authParsed.detail });
-          auditRows.push({ sourceArticle: srcLabel, originalHref: rawHref, resolvedTargetId: '', action: 'flag', outcome: `${authParsed.error}: ${authParsed.detail}` });
-          continue;
-        }
-        const authTarget = { numericId: authParsed.numericId, articleId: '', title: authParsed.numericId, linkAlias: '' };
-        const linkAlias = await fetchArticleLinkAlias(authTarget, aliasCache);
-        if (!linkAlias) {
-          const detail = `Authoring URL target article "${authParsed.numericId}" could not be verified or is missing linkAlias UUID`;
-          unresolved.push({ href: rawHref, reason: 'unresolved_authoring_url', detail });
-          auditRows.push({ sourceArticle: srcLabel, originalHref: rawHref, resolvedTargetId: authParsed.numericId, action: 'flag', outcome: `unresolved_authoring_url: ${detail}` });
-          continue;
-        }
-        const token = `DO_NOT_MODIFY:ARTICLE_LINK_${linkAlias}`;
-        a.classList.add('eGainArticleLink');
-        a.setAttribute('data-url', token);
-        a.setAttribute('href', 'void(0)');
-        a.setAttribute('data-cke-saved-href', 'void(0)');
-        linkedCount++;
-        expectedTokens.push(token);
-        auditRows.push({
-          sourceArticle: srcLabel,
-          originalHref: rawHref,
-          resolvedTargetId: authTarget.articleId || authParsed.numericId,
-          action: 'upgraded (authoring_url)',
-          outcome: `ok (${token})`,
-        });
-        continue;
-      }
-
       const bareIdParsed = parseBareArticleIdHref(rawHref);
       if (bareIdParsed.eligible) {
         const altKey = bareIdParsed.altId.toLowerCase();
         const idTarget = (index && index.byAltId && index.byAltId.get(altKey)) || { articleId: bareIdParsed.altId, numericId: '', title: bareIdParsed.altId, linkAlias: '' };
-        const linkAlias = await fetchArticleLinkAlias(idTarget, aliasCache);
+        const linkAlias = await fetchArticleLinkAlias(idTarget, aliasCache, sampleNumId);
         if (!linkAlias) {
           const detail = `Article ID "${bareIdParsed.altId}" could not be verified or is missing linkAlias UUID`;
           unresolved.push({ href: rawHref, reason: 'unresolved_article_id', detail });
@@ -5904,6 +5941,40 @@ window.addEventListener('message', (e) => {
         continue;
       }
 
+      if (articleIdOnly) continue;
+
+      const authParsed = parseSameOriginAuthoringArticleUrl(rawHref);
+      if (authParsed.eligible) {
+        if (authParsed.error) {
+          unresolved.push({ href: rawHref, reason: authParsed.error, detail: authParsed.detail });
+          auditRows.push({ sourceArticle: srcLabel, originalHref: rawHref, resolvedTargetId: '', action: 'flag', outcome: `${authParsed.error}: ${authParsed.detail}` });
+          continue;
+        }
+        const authTarget = { numericId: authParsed.numericId, articleId: '', title: authParsed.numericId, linkAlias: '' };
+        const linkAlias = await fetchArticleLinkAlias(authTarget, aliasCache, sampleNumId);
+        if (!linkAlias) {
+          const detail = `Authoring URL target article "${authParsed.numericId}" could not be verified or is missing linkAlias UUID`;
+          unresolved.push({ href: rawHref, reason: 'unresolved_authoring_url', detail });
+          auditRows.push({ sourceArticle: srcLabel, originalHref: rawHref, resolvedTargetId: authParsed.numericId, action: 'flag', outcome: `unresolved_authoring_url: ${detail}` });
+          continue;
+        }
+        const token = `DO_NOT_MODIFY:ARTICLE_LINK_${linkAlias}`;
+        a.classList.add('eGainArticleLink');
+        a.setAttribute('data-url', token);
+        a.setAttribute('href', 'void(0)');
+        a.setAttribute('data-cke-saved-href', 'void(0)');
+        linkedCount++;
+        expectedTokens.push(token);
+        auditRows.push({
+          sourceArticle: srcLabel,
+          originalHref: rawHref,
+          resolvedTargetId: authTarget.articleId || authParsed.numericId,
+          action: 'upgraded (authoring_url)',
+          outcome: `ok (${token})`,
+        });
+        continue;
+      }
+
       const resolved = resolveRelativeHtmHref(rawHref, sourceInfo.relFolder || '');
       if (!resolved.eligible) continue;
 
@@ -5920,7 +5991,7 @@ window.addEventListener('message', (e) => {
         continue;
       }
 
-      const linkAlias = await fetchArticleLinkAlias(match.target, aliasCache);
+      const linkAlias = await fetchArticleLinkAlias(match.target, aliasCache, sampleNumId);
       if (!linkAlias) {
         const detail = `Verified target "${match.target.articleId || match.target.title}" is missing linkAlias UUID from eGain API`;
         unresolved.push({ href: rawHref, reason: 'missing_link_alias', detail });
@@ -6001,7 +6072,7 @@ window.addEventListener('message', (e) => {
         ? `Current Open Article (ID: ${openArtId})`
         : `${rootPath} (and all subfolders)`;
       if (!window.confirm(
-        `ePilot: Link Articles in:\n\n${scopeDesc}\n\n• Resolves verified relative .htm links, bare Article IDs, & same-origin /kb/work/ URLs to native eGainArticleLink markup.\n• Preserves link text, media links, and existing native links.\n• Flags unresolved, ambiguous, case-collision, or out-of-scope links without guessing.\n• Save & Check-In ONLY (never auto-publishes).\n• Never overwrites another author's checkout.\n\nClick OK to proceed.`
+        `ePilot: Link Articles (by Article ID) in:\n\n${scopeDesc}\n\n• Resolves href="<Article ID>" links to native eGainArticleLink markup (works across any folder in eGain).\n• Preserves link text, media links, and existing native links.\n• Flags unresolved Article IDs without guessing.\n• Save & Check-In ONLY (never auto-publishes).\n• Never overwrites another author's checkout.\n\nClick OK to proceed.`
       )) {
         return;
       }
@@ -6089,7 +6160,7 @@ window.addEventListener('message', (e) => {
           addMediaLog('🔒', `Skipped (checked out by ${lockInfo.owner}): ${label}`, '#b45309');
           setMediaStatus(`⚠️ Cannot link — checked out by ${lockInfo.owner}.`, 'warn');
         } else {
-          const rw = await rewriteArticleLinksInHtml(liveHtml, { articleId: altId, numericId: openArtId, title, relFolder }, verifiedIndex, aliasCache);
+          const rw = await rewriteArticleLinksInHtml(liveHtml, { articleId: altId, numericId: openArtId, title, relFolder }, verifiedIndex, aliasCache, { articleIdOnly: true });
           for (const ar of rw.auditRows) {
             if (ar.action === 'flag') {
               totalFlagged++;
@@ -6222,7 +6293,7 @@ window.addEventListener('message', (e) => {
             const dVer = dArt && dArt.versions && Array.isArray(dArt.versions.version) ? dArt.versions.version[0] : {};
             const liveHtml = String((dVer && dVer.content) || '').trim();
             const bareIdHrefRe2 = new RegExp('href\\s*=\\s*["\'][A-Za-z][A-Za-z0-9]{1,7}-\\d{4,}["\']', 'i');
-            if (!liveHtml || (!/\.html?/i.test(liveHtml) && !/\/system\/web\/apps\/kb\/work\//i.test(liveHtml) && !bareIdHrefRe2.test(liveHtml))) {
+            if (!liveHtml || !bareIdHrefRe2.test(liveHtml)) {
               mediaState.doneKeys.add(artKey);
               setTreeArticleStatus(folder, altId || title, title, 'skipped');
               continue;
@@ -6238,7 +6309,7 @@ window.addEventListener('message', (e) => {
               continue;
             }
 
-            const rw = await rewriteArticleLinksInHtml(liveHtml, { articleId: altId, numericId, title, relFolder }, verifiedIndex, aliasCache);
+            const rw = await rewriteArticleLinksInHtml(liveHtml, { articleId: altId, numericId, title, relFolder }, verifiedIndex, aliasCache, { articleIdOnly: true });
             for (const ar of rw.auditRows) {
               if (ar.action === 'flag') {
                 totalFlagged++;
