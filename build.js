@@ -69,7 +69,7 @@ function compactJs(src) {
       continue;
     }
     // Regex literal heuristic
-    if (ch === '/' && (!lastNonWs || '(=,[!&|?:;{}\n'.includes(lastNonWs))) {
+    if (ch === '/' && (!lastNonWs || '(=,[!&|?:;{}\n>'.includes(lastNonWs))) {
       out += ch;
       i++;
       let inClass = false;

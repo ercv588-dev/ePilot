@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.2.14';
+  const VERSION = '9.3.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4301,7 +4301,7 @@ window.addEventListener('message', (e) => {
         <div id="egs-tab-menu" class="egs-tab-menu" role="listbox" aria-label="ePilot tools">
           <div id="egs-tab-list" class="egs-tab-list">
             <button type="button" class="egs-tab-opt is-active" role="option" data-tab="import"><span class="egs-tab-opt-label">Import Flow</span><span class="egs-tab-opt-chk">✓</span></button>
-            <button type="button" class="egs-tab-opt" role="option" data-tab="media"><span class="egs-tab-opt-label">Media Linker</span><span class="egs-tab-opt-chk">✓</span></button>
+            <button type="button" class="egs-tab-opt" role="option" data-tab="media"><span class="egs-tab-opt-label">Media &amp; Article Linker</span><span class="egs-tab-opt-chk">✓</span></button>
             <button type="button" class="egs-tab-opt" role="option" data-tab="actions"><span class="egs-tab-opt-label">Bulk Actions</span><span class="egs-tab-opt-chk">✓</span></button>
             <button type="button" class="egs-tab-opt" role="option" data-tab="upload"><span class="egs-tab-opt-label">Excel Update</span><span class="egs-tab-opt-chk">✓</span></button>
             <button type="button" class="egs-tab-opt" role="option" data-tab="overview"><span class="egs-tab-opt-label">Scan &amp; Review</span><span class="egs-tab-opt-chk">✓</span></button>
@@ -4414,7 +4414,6 @@ window.addEventListener('message', (e) => {
           <button id="egs-act-checkin" class="egs-btn egs-btn-sky">${SVG.checkin}<span>Check-In All</span></button>
           <button id="egs-act-publish" class="egs-btn egs-btn-emerald">${SVG.publish}<span>Publish All</span></button>
         </div>
-        <button id="egs-act-link-articles" class="egs-btn egs-btn-primary" style="width:100%;" title="Resolve relative .htm article links to native eGainArticleLink (Save &amp; Check-In only — never auto-publishes)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Link Articles</span></button>
         <div id="egs-act-pub-note" style="display:none;font-size:11px;line-height:1.35;padding:5px 8px;border-radius:7px;font-weight:600;background:#fff1f2;border:1px solid #fecdd3;color:#be123c;">🛑 Publish All is permanently disabled inside Zzz Archive.</div>
         <div style="display:flex;gap:6px;">
           <button id="egs-act-resume" class="egs-btn egs-btn-emerald" style="display:none;flex:1;">Resume Action</button>
@@ -4604,9 +4603,16 @@ window.addEventListener('message', (e) => {
 
         <div id="egs-med-info" style="display:none;border-radius:9px;padding:7px 10px;font-size:11.5px;line-height:1.35;border:1px solid #34d399;background:#ecfdf5;color:#047857;"></div>
 
-        <div class="egs-card" style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:#1e293b;">
+        <div class="egs-card" style="display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:#1e293b;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span style="color:#475569;">Scope</span>
+            <div style="display:inline-flex;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:2px;gap:2px;">
+              <button type="button" id="egs-med-scope-folder" class="egs-tr-pill is-on" style="border-radius:6px;padding:2px 9px;font-size:11px;">Folder</button>
+              <button type="button" id="egs-med-scope-article" class="egs-tr-pill" style="border-radius:6px;padding:2px 9px;font-size:11px;">This Article</button>
+            </div>
+          </div>
           <label style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-            <span style="color:#475569;">After link</span>
+            <span style="color:#475569;">After media link</span>
             <select id="egs-med-mode">
               <option value="checkin" selected>Save &amp; Check-In</option>
               <option value="publish">Save &amp; Publish</option>
@@ -4616,11 +4622,14 @@ window.addEventListener('message', (e) => {
           <div id="egs-med-pub-note" style="display:none;font-size:11px;line-height:1.35;padding:5px 8px;border-radius:7px;font-weight:600;"></div>
         </div>
 
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <button id="egs-med-start" disabled class="egs-btn egs-btn-primary" style="opacity:0.45;" title="Link images, PDFs, DWGs, &amp; docs to Media Server">${SVG.apply}<span>Link Media</span></button>
+          <button id="egs-med-link-articles" class="egs-btn egs-btn-sky" title="Resolve .htm links, Article IDs, &amp; authoring URLs to native eGainArticleLink (Save &amp; Check-In only — never auto-publishes)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Link Articles</span></button>
+        </div>
         <div style="display:flex;gap:6px;">
-          <button id="egs-med-start" disabled class="egs-btn egs-btn-primary" style="flex:1;opacity:0.45;">${SVG.apply}<span>Link Media to eGain</span></button>
           <button id="egs-med-reset" class="egs-btn egs-btn-soft" style="display:none;" title="Clear stopped progress">Reset</button>
-          <button id="egs-med-pause" disabled class="egs-btn egs-btn-warn" style="opacity:0.45;">Pause</button>
-          <button id="egs-med-stop" disabled class="egs-btn egs-btn-danger" style="opacity:0.45;">Stop</button>
+          <button id="egs-med-pause" disabled class="egs-btn egs-btn-warn" style="flex:1;opacity:0.45;">Pause</button>
+          <button id="egs-med-stop" disabled class="egs-btn egs-btn-danger" style="flex:1;opacity:0.45;">Stop</button>
         </div>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center;">
@@ -4646,7 +4655,8 @@ window.addEventListener('message', (e) => {
         <div id="egs-med-log" style="max-height:165px;overflow-y:auto;border:1px solid #cbd5e1;border-radius:10px;padding:7px;background:#f8fafc;font-size:11px;display:flex;flex-direction:column;gap:4px;">
           <div style="color:#64748b;text-align:center;padding:10px;">Media linking log will appear here.</div>
         </div>
-        <button id="egs-med-export-log" class="egs-btn egs-btn-soft" style="display:none;padding:6px 10px;font-size:11.5px;">${SVG.download}<span>Download Media Log (.csv)</span></button>
+        <button id="egs-med-export-log" class="egs-btn egs-btn-soft" style="display:none;padding:6px 10px;font-size:11.5px;">${SVG.download}<span>Download Linker Log (.csv)</span></button>
+        <button id="egs-med-export-backup" class="egs-btn egs-btn-soft" style="display:none;padding:6px 10px;font-size:11.5px;">${SVG.download}<span>Download Pre-Change Backup (.json)</span></button>
       </div>
     </div>
   `;
@@ -4787,6 +4797,10 @@ window.addEventListener('message', (e) => {
     impExportLog: panel.querySelector('#egs-imp-export-log'),
     medConnBadge: panel.querySelector('#egs-med-conn-badge'),
     medConnActions: panel.querySelector('#egs-med-conn-actions'),
+    medScopeFolder: panel.querySelector('#egs-med-scope-folder'),
+    medScopeArticle: panel.querySelector('#egs-med-scope-article'),
+    medLinkArticles: panel.querySelector('#egs-med-link-articles'),
+    medExportBackup: panel.querySelector('#egs-med-export-backup'),
     medOpen: panel.querySelector('#egs-med-open'),
     medPaste: panel.querySelector('#egs-med-paste'),
     medPasteBox: panel.querySelector('#egs-med-paste-box'),
@@ -4883,11 +4897,11 @@ window.addEventListener('message', (e) => {
     },
     {
       key: 'media',
-      label: 'Media Linker',
+      label: 'Media & Article Linker',
       bullets: [
-        'Links images, PDFs (class="pdf"), & DWGs (class="dwg") to Media Server',
-        'Uses REST API to skip already-linked articles in milliseconds',
-        'Connects to Media Server for direct lookup & standalone folder upload',
+        'Links images, PDFs, DWGs, & docs to Media Server (respects existing classes)',
+        'Links relative .htm, bare Article IDs, & authoring URLs to native eGainArticleLink',
+        'Supports whole Folder or This Article only scope',
       ],
     },
     {
@@ -5699,10 +5713,33 @@ window.addEventListener('message', (e) => {
     return { eligible: true, error: '', resolvedRelPath, resolvedRelFolder, fileName, stem };
   }
 
+  function parseBareArticleIdHref(rawHref) {
+    const raw = cleanText(rawHref || '');
+    if (!raw || raw.includes('/') || raw.includes('\\') || /[?#:\s.]/.test(raw)) return { eligible: false };
+    if (/^[A-Za-z][A-Za-z0-9]{1,7}-\d{4,}$/.test(raw)) {
+      return { eligible: true, altId: raw };
+    }
+    return { eligible: false };
+  }
+
   function buildVerifiedArticleIndex(manifestEntries, inventoryEntries) {
     const manExact = new Map();
     const manLower = new Map();
+    const byAltId = new Map();
+    const byNumericId = new Map();
+    const registerIds = (e) => {
+      if (!e) return;
+      if (e.articleId) {
+        const ak = cleanText(e.articleId).toLowerCase();
+        if (ak && !byAltId.has(ak)) byAltId.set(ak, e);
+      }
+      if (e.numericId) {
+        const nk = String(e.numericId).trim();
+        if (nk && !byNumericId.has(nk)) byNumericId.set(nk, e);
+      }
+    };
     for (const e of (manifestEntries || [])) {
+      registerIds(e);
       if (!e || !e.relPath) continue;
       const key = String(e.relPath).replace(/\\/g, '/').replace(/^\/+/, '');
       if (!manExact.has(key)) manExact.set(key, []);
@@ -5714,6 +5751,7 @@ window.addEventListener('message', (e) => {
     const invExact = new Map();
     const invLower = new Map();
     for (const e of (inventoryEntries || [])) {
+      registerIds(e);
       if (!e || !e.title) continue;
       const rf = String(e.relFolder || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
       const key = rf ? `${rf}/${e.title}` : e.title;
@@ -5723,7 +5761,7 @@ window.addEventListener('message', (e) => {
       if (!invLower.has(lk)) invLower.set(lk, []);
       invLower.get(lk).push(e);
     }
-    return { manExact, manLower, invExact, invLower };
+    return { manExact, manLower, invExact, invLower, byAltId, byNumericId };
   }
 
   function lookupVerifiedArticleTarget(resolved, index) {
@@ -5834,6 +5872,34 @@ window.addEventListener('message', (e) => {
         continue;
       }
 
+      const bareIdParsed = parseBareArticleIdHref(rawHref);
+      if (bareIdParsed.eligible) {
+        const altKey = bareIdParsed.altId.toLowerCase();
+        const idTarget = (index && index.byAltId && index.byAltId.get(altKey)) || { articleId: bareIdParsed.altId, numericId: '', title: bareIdParsed.altId, linkAlias: '' };
+        const linkAlias = await fetchArticleLinkAlias(idTarget, aliasCache);
+        if (!linkAlias) {
+          const detail = `Article ID "${bareIdParsed.altId}" could not be verified or is missing linkAlias UUID`;
+          unresolved.push({ href: rawHref, reason: 'unresolved_article_id', detail });
+          auditRows.push({ sourceArticle: srcLabel, originalHref: rawHref, resolvedTargetId: bareIdParsed.altId, action: 'flag', outcome: `unresolved_article_id: ${detail}` });
+          continue;
+        }
+        const token = `DO_NOT_MODIFY:ARTICLE_LINK_${linkAlias}`;
+        a.classList.add('eGainArticleLink');
+        a.setAttribute('data-url', token);
+        a.setAttribute('href', 'void(0)');
+        a.setAttribute('data-cke-saved-href', 'void(0)');
+        linkedCount++;
+        expectedTokens.push(token);
+        auditRows.push({
+          sourceArticle: srcLabel,
+          originalHref: rawHref,
+          resolvedTargetId: idTarget.articleId || idTarget.numericId || bareIdParsed.altId,
+          action: 'linked (article_id)',
+          outcome: `ok (${token})`,
+        });
+        continue;
+      }
+
       const resolved = resolveRelativeHtmHref(rawHref, sourceInfo.relFolder || '');
       if (!resolved.eligible) continue;
 
@@ -5893,7 +5959,8 @@ window.addEventListener('message', (e) => {
 
   function hasEligibleArticleLinksInHtml(html, relFolder) {
     const raw = String(html || '');
-    if (!raw || (!/\.html?/i.test(raw) && !/\/system\/web\/apps\/kb\/work\//i.test(raw))) return false;
+    const bareIdHrefRe = new RegExp('href\\s*=\\s*["\'][A-Za-z][A-Za-z0-9]{1,7}-\\d{4,}["\']', 'i');
+    if (!raw || (!/\.html?/i.test(raw) && !/\/system\/web\/apps\/kb\/work\//i.test(raw) && !bareIdHrefRe.test(raw))) return false;
     const div = document.createElement('div');
     div.innerHTML = raw;
     const anchors = Array.from(div.querySelectorAll('a[href], a[data-cke-saved-href]'));
@@ -5902,6 +5969,7 @@ window.addEventListener('message', (e) => {
       if (a.classList.contains('eGainArticleLink') || /^DO_NOT_MODIFY:ARTICLE_LINK_/i.test(existingDataUrl)) continue;
       const href = a.getAttribute('href') || a.getAttribute('data-cke-saved-href') || '';
       if (parseSameOriginAuthoringArticleUrl(href).eligible) return true;
+      if (parseBareArticleIdHref(href).eligible) return true;
       if (resolveRelativeHtmHref(href, relFolder || '').eligible) return true;
     }
     return false;
@@ -5909,68 +5977,184 @@ window.addEventListener('message', (e) => {
 
   async function runLinkArticlesBulkAction(resume = false) {
     if (state.running) return;
-    const canResume = resume && actionState.stoppedMidRun && actionState.mode === 'link-articles' && actionState.folders.length > 0 && actionState.resumeIndex < actionState.folders.length;
+    const isSingleArticle = !resume && mediaState.scope === 'article';
+    const canResume = !isSingleArticle && resume && mediaState.stoppedMidRun && mediaState.activeMode === 'articles' && mediaState.folders.length > 0 && mediaState.resumeIndex < mediaState.folders.length;
     const rootTr = getSelectedFolderRow();
-    if (!canResume && !rootTr) {
-      setActionStatus('Please click a folder in eGain first.', 'error');
+    const openArtId = parseArticleIdFromUrl();
+    if (isSingleArticle && !openArtId) {
+      setMediaStatus('Open an article in eGain first (or switch Scope to Folder).', 'warn');
+      return;
+    }
+    if (!isSingleArticle && !canResume && !rootTr) {
+      setMediaStatus('Please click a folder in eGain first.', 'error');
       return;
     }
     const rootPath = rootTr ? (computeFolderPath(rootTr) || getFolderInfo(rootTr).name) : '';
-    const rootFolderId = rootTr ? (getFolderInfo(rootTr).folderId || parseFolderIdFromUrl() || '') : '';
+    const rootFolderId = (rootTr ? getFolderInfo(rootTr).folderId : '') || parseFolderIdFromUrl() || '';
 
     if (!canResume) {
+      const scopeDesc = isSingleArticle
+        ? `Current Open Article (ID: ${openArtId})`
+        : `${rootPath} (and all subfolders)`;
       if (!window.confirm(
-        `ePilot: Link Articles in:\n\n${rootPath} (and all subfolders)\n\n• Resolves verified relative .htm links & upgrades same-origin /kb/work/ authoring URLs to native eGainArticleLink markup.\n• Preserves link text, media links, and existing native links.\n• Flags unresolved, ambiguous, case-collision, or out-of-scope links without guessing.\n• Save & Check-In ONLY (never auto-publishes).\n• Never overwrites another author's checkout.\n\nClick OK to proceed.`
+        `ePilot: Link Articles in:\n\n${scopeDesc}\n\n• Resolves verified relative .htm links, bare Article IDs, & same-origin /kb/work/ URLs to native eGainArticleLink markup.\n• Preserves link text, media links, and existing native links.\n• Flags unresolved, ambiguous, case-collision, or out-of-scope links without guessing.\n• Save & Check-In ONLY (never auto-publishes).\n• Never overwrites another author's checkout.\n\nClick OK to proceed.`
       )) {
         return;
       }
-      actionState.stoppedMidRun = false;
-      actionState.mode = 'link-articles';
-      actionState.startedAt = Date.now();
-      actionState.folders = [];
-      actionState.resumeIndex = 0;
-      actionState.doneKeys = new Set();
-      actionState.logEntries = [];
-      actionState.counts = { checkedIn: 0, published: 0, skipped: 0, errors: 0 };
-      actionState.preChangeBackup = { savedAt: new Date().toISOString(), mode: 'bulk-link-articles', rootPath, articles: [] };
-      updateActionStatsUI();
-      setTabProgress('actions', 0);
-      ui.actLog.innerHTML = '';
-      if (ui.actExportLog) ui.actExportLog.style.display = 'none';
-      if (ui.actExportBackup) ui.actExportBackup.style.display = 'none';
-      setActionStatus('Inventorying folders & articles for verified link matching...', 'info');
+      mediaState.stoppedMidRun = false;
+      mediaState.activeMode = 'articles';
+      mediaState.startedAt = Date.now();
+      mediaState.folders = [];
+      mediaState.resumeIndex = 0;
+      mediaState.doneKeys = new Set();
+      mediaState.logEntries = [];
+      mediaState.counts = { updated: 0, linked: 0, missing: 0, errors: 0 };
+      mediaState.preChangeBackup = { savedAt: new Date().toISOString(), mode: isSingleArticle ? 'single-link-articles' : 'bulk-link-articles', rootPath: rootPath || openArtId, articles: [] };
+      updateMediaStatsUI();
+      setTabProgress('media', 0);
+      ui.medLog.innerHTML = '';
+      if (ui.medExportLog) ui.medExportLog.style.display = 'none';
+      if (ui.medExportBackup) ui.medExportBackup.style.display = 'none';
+      setMediaStatus(isSingleArticle ? 'Inspecting current article for link targets...' : 'Inventorying folders & articles for verified link matching...', 'info');
     } else {
-      actionState.stoppedMidRun = false;
-      setActionStatus(`Resuming Link Articles from folder ${actionState.resumeIndex + 1}/${actionState.folders.length}...`, 'info');
+      mediaState.stoppedMidRun = false;
+      setMediaStatus(`Resuming Link Articles from folder ${mediaState.resumeIndex + 1}/${mediaState.folders.length}...`, 'info');
     }
 
     state.running = true;
     state.paused = false;
     state.stopRequested = false;
-    activeRunTab = 'actions';
-    startRunTimer('actions', canResume);
+    activeRunTab = 'media';
+    startRunTimer('media', canResume);
     renderTabRunIndicators();
     updateButtons();
     updateActionButtons();
+    updateUploadButtons();
+    updateImportButtons();
+    updateMediaButtons();
 
-    const c = actionState.counts;
+    const c = mediaState.counts;
     const aliasCache = new Map();
-    let totalLinksApplied = 0;
     let totalFlagged = 0;
 
     try {
-      const folders = canResume ? actionState.folders : await expandSubtree(rootTr);
+      const actApiReady = await probeEgainApi(rootFolderId, rootTr);
+      if (!actApiReady) {
+        throw new Error(`eGain REST API is required to read verified linkAlias UUIDs (${lastApiProbeErr || 'no auth header captured'}). Refresh eGain or click an article, then retry.`);
+      }
+
+      // Single-article fast path: read-only target lookup (current folder + manifest), edit ONLY the open article!
+      if (isSingleArticle) {
+        const curFolderId = parseFolderIdFromUrl() || rootFolderId;
+        const inventoryEntries = [];
+        if (curFolderId) {
+          try {
+            const apiArts = await apiListArticlesInFolder(curFolderId);
+            for (const a of apiArts) {
+              const v0 = a.versions && Array.isArray(a.versions.version) ? a.versions.version[0] : {};
+              const altId = extractAltIdFromApiArticle(a);
+              const numericId = a.id ? String(a.id) : '';
+              const title = cleanText((v0 && v0.name) || a.name || altId || 'Untitled');
+              const linkAlias = cleanText(a.linkAlias || (v0 && v0.linkAlias) || '');
+              inventoryEntries.push({ relFolder: '', folderPath: rootPath, folderId: curFolderId, title, articleId: altId, numericId, linkAlias });
+            }
+          } catch (_) {}
+        }
+        // Also check saved import manifests for this folder or any ancestor path so cross-folder ../ links resolve!
+        const manifestKeys = [curFolderId, rootFolderId].filter(Boolean);
+        if (rootPath) {
+          const segs = rootPath.split(' > ');
+          for (let k = segs.length; k >= 1; k--) manifestKeys.push(segs.slice(0, k).join(' > '));
+        }
+        const manifestEntries = loadImportManifest(manifestKeys);
+        const verifiedIndex = buildVerifiedArticleIndex(manifestEntries, inventoryEntries);
+
+        const detailData = await egainApiGet(`/system/ws/v20/internal/kb/article/${encodeURIComponent(openArtId)}/latest?$attribute=all&$lang=en-us&expandMacros=no`);
+        const dArt = Array.isArray(detailData.article) ? detailData.article[0] : (detailData.article || {});
+        const dVer = dArt && dArt.versions && Array.isArray(dArt.versions.version) ? dArt.versions.version[0] : {};
+        const altId = extractAltIdFromApiArticle(dArt) || openArtId;
+        const title = cleanText((dVer && dVer.name) || dArt.name || altId);
+        const label = altId !== title ? `${altId} — ${title}` : title;
+        const liveHtml = String((dVer && dVer.content) || readOpenArticleBodyHtml() || '').trim();
+        const manMatch = manifestEntries.find((m) => (m.numericId && String(m.numericId) === String(openArtId)) || (m.articleId && m.articleId === altId) || cleanText(m.title) === title);
+        const relFolder = manMatch ? (manMatch.relFolder || '') : '';
+
+        const lockInfo = isCheckedOutByOtherAuthor(dArt, dVer);
+        if (lockInfo.locked) {
+          c.errors++;
+          addMediaLog('🔒', `Skipped (checked out by ${lockInfo.owner}): ${label}`, '#b45309');
+          setMediaStatus(`⚠️ Cannot link — checked out by ${lockInfo.owner}.`, 'warn');
+        } else {
+          const rw = await rewriteArticleLinksInHtml(liveHtml, { articleId: altId, numericId: openArtId, title, relFolder }, verifiedIndex, aliasCache);
+          for (const ar of rw.auditRows) {
+            if (ar.action === 'flag') {
+              totalFlagged++;
+              c.missing++;
+              addMediaLog('🚩', `${ar.sourceArticle} | href="${ar.originalHref}" | ${ar.outcome}`, '#b45309');
+            }
+          }
+          if (!rw.changed) {
+            if (rw.unresolved.length > 0) {
+              c.errors++;
+              setMediaStatus(`⚠️ 0 link(s) applied · ${rw.unresolved.length} flagged on ${label}.`, 'warn');
+            } else {
+              addMediaLog('⏭️', `No unlinked article links: ${label}`, '#6b7280');
+              setMediaStatus(`✅ Done! No unlinked article links found on ${label}.`, 'done');
+            }
+          } else {
+            mediaState.preChangeBackup.articles.push({ articleId: altId, numericId: openArtId, title, folderPath: rootPath, preHtml: liveHtml });
+            savePreLinkBackupToStorage(mediaState.preChangeBackup);
+            const editReady = await ensureEditModeFor('Check-In');
+            if (!editReady) throw new Error('Could not enter Edit mode');
+            await setEditorBodyHtml(rw.html);
+            await performSave();
+            const pollLinkVerify = async (timeoutMs = 6000) => {
+              let lastVer = { ok: false, missing: rw.expectedTokens.slice() };
+              await waitFor(() => {
+                const sHtml = readOpenArticleBodyHtml();
+                const v = verifyArticleLinksInSavedHtml(sHtml, rw.expectedTokens);
+                lastVer = v;
+                return v.ok;
+              }, timeoutMs, 150);
+              return lastVer;
+            };
+            let ver = await pollLinkVerify(6000);
+            if (!ver.ok && !state.stopRequested) {
+              await ensureEditModeFor('Check-In');
+              await setEditorBodyHtml(rw.html);
+              await performSave();
+              ver = await pollLinkVerify(6000);
+            }
+            if (!ver.ok) throw new Error(`Read-back verification failed — missing ${ver.missing.length} link token(s)`);
+            let chkRes = await performCheckIn();
+            for (let rTry = 0; chkRes !== 'done' && rTry < 2; rTry++) {
+              await sleep(1000 + rTry * 700);
+              chkRes = await performCheckIn();
+            }
+            if (chkRes !== 'done') throw new Error('Saved & verified, but Check-In failed');
+            c.updated++;
+            c.linked += rw.linkedCount;
+            for (const ar of rw.auditRows) {
+              if (ar.action !== 'flag') {
+                addMediaLog('🔗', `${ar.sourceArticle} | href="${ar.originalHref}" -> ${ar.resolvedTargetId} | ${ar.action} | ${ar.outcome}`, '#047857');
+              }
+            }
+            setTabProgress('media', 100);
+            const elapsed = formatDuration(getRunElapsedMs('media'));
+            setMediaStatus(`${totalFlagged ? '⚠️' : '✅'} Linked ${rw.linkedCount} article link(s) & Checked In in ${elapsed}!${totalFlagged ? ` (${totalFlagged} flagged)` : ''}`, totalFlagged ? 'warn' : 'done');
+          }
+        }
+        updateMediaStatsUI();
+        return;
+      }
+
+      const folders = canResume ? mediaState.folders : await expandSubtree(rootTr);
       if (folders[0] && !folders[0].folderId && rootFolderId) folders[0].folderId = rootFolderId;
-      actionState.folders = folders;
+      mediaState.folders = folders;
       state.folders = folders;
       state.stats.foldersTotal = folders.length;
       if (!canResume) state.stats.foldersDone = 0;
       renderLiveTree(true);
-
-      const actApiReady = await probeEgainApi((folders[0] && folders[0].folderId) || rootFolderId, rootTr);
-      if (!actApiReady) {
-        throw new Error(`eGain REST API is required to read verified linkAlias UUIDs (${lastApiProbeErr || 'no auth header captured'}). Refresh eGain or click an article, then retry.`);
-      }
 
       // Build complete verified inventory across the selected subtree
       const inventoryEntries = [];
@@ -5980,7 +6164,7 @@ window.addEventListener('message', (e) => {
         if (state.stopRequested) break;
         const f = folders[i];
         if (!f.folderId) continue;
-        setActionStatus(`Indexing folder ${i + 1}/${folders.length}: ${f.name}...`, 'info');
+        setMediaStatus(`Indexing folder ${i + 1}/${folders.length}: ${f.name}...`, 'info');
         const apiArts = await apiListArticlesInFolder(f.folderId);
         folderArticlesMap.set(f.folderId, apiArts);
         f.articleTotal = apiArts.length;
@@ -5999,18 +6183,18 @@ window.addEventListener('message', (e) => {
 
       const manifestEntries = loadImportManifest([effectiveRootPath, rootFolderId, folders[0] && folders[0].folderId].filter(Boolean));
       const verifiedIndex = buildVerifiedArticleIndex(manifestEntries, inventoryEntries);
-      addActionLog('🧭', `Indexed ${inventoryEntries.length} article(s) across ${folders.length} folder(s)` + (manifestEntries.length ? ` + ${manifestEntries.length} manifest entry(s)` : ''), '#0369a1');
+      addMediaLog('🧭', `Indexed ${inventoryEntries.length} article(s) across ${folders.length} folder(s)` + (manifestEntries.length ? ` + ${manifestEntries.length} manifest entry(s)` : ''), '#0369a1');
 
-      for (let fIdx = canResume ? actionState.resumeIndex : 0; fIdx < folders.length; fIdx++) {
-        if (state.stopRequested) { actionState.resumeIndex = fIdx; break; }
+      for (let fIdx = canResume ? mediaState.resumeIndex : 0; fIdx < folders.length; fIdx++) {
+        if (state.stopRequested) { mediaState.resumeIndex = fIdx; break; }
         await waitWhilePaused();
-        if (state.stopRequested) { actionState.resumeIndex = fIdx; break; }
+        if (state.stopRequested) { mediaState.resumeIndex = fIdx; break; }
         const folder = folders[fIdx];
         folder.status = 'scanning';
         folder.currentArticle = '';
         renderLiveTree(true);
-        setTabProgress('actions', Math.round((fIdx / Math.max(1, folders.length)) * 100));
-        setActionStatus(`Link Articles · Folder ${fIdx + 1}/${folders.length}: ${folder.name}`, 'info');
+        setTabProgress('media', Math.round((fIdx / Math.max(1, folders.length)) * 100));
+        setMediaStatus(`Link Articles · Folder ${fIdx + 1}/${folders.length}: ${folder.name}`, 'info');
 
         const apiArts = folderArticlesMap.get(folder.folderId) || [];
         const relFolder = normalizeRelFolderFromRoot(folder.path, effectiveRootPath);
@@ -6026,16 +6210,16 @@ window.addEventListener('message', (e) => {
           const title = cleanText((v0 && v0.name) || a.name || altId || 'Untitled');
           const artKey = altId || `${folder.folderId}::${title}`;
           const label = altId ? `${altId} — ${title}` : title;
-          if (actionState.doneKeys.has(artKey)) continue;
+          if (mediaState.doneKeys.has(artKey)) continue;
 
           try {
             const detailData = await egainApiGet(`/system/ws/v20/internal/kb/article/${encodeURIComponent(numericId || altId)}/latest?$attribute=all&$lang=en-us&expandMacros=no`);
             const dArt = Array.isArray(detailData.article) ? detailData.article[0] : (detailData.article || {});
             const dVer = dArt && dArt.versions && Array.isArray(dArt.versions.version) ? dArt.versions.version[0] : {};
             const liveHtml = String((dVer && dVer.content) || '').trim();
-            if (!liveHtml || (!/\.html?/i.test(liveHtml) && !/\/system\/web\/apps\/kb\/work\//i.test(liveHtml))) {
-              c.skipped++;
-              actionState.doneKeys.add(artKey);
+            const bareIdHrefRe2 = new RegExp('href\\s*=\\s*["\'][A-Za-z][A-Za-z0-9]{1,7}-\\d{4,}["\']', 'i');
+            if (!liveHtml || (!/\.html?/i.test(liveHtml) && !/\/system\/web\/apps\/kb\/work\//i.test(liveHtml) && !bareIdHrefRe2.test(liveHtml))) {
+              mediaState.doneKeys.add(artKey);
               setTreeArticleStatus(folder, altId || title, title, 'skipped');
               continue;
             }
@@ -6044,9 +6228,9 @@ window.addEventListener('message', (e) => {
             if (lockInfo.locked) {
               c.errors++;
               totalFlagged++;
-              actionState.doneKeys.add(artKey);
+              mediaState.doneKeys.add(artKey);
               setTreeArticleStatus(folder, altId || title, title, 'error');
-              addActionLog('🔒', `Skipped (checked out by ${lockInfo.owner}): ${label}`, '#b45309');
+              addMediaLog('🔒', `Skipped (checked out by ${lockInfo.owner}): ${label}`, '#b45309');
               continue;
             }
 
@@ -6054,7 +6238,8 @@ window.addEventListener('message', (e) => {
             for (const ar of rw.auditRows) {
               if (ar.action === 'flag') {
                 totalFlagged++;
-                addActionLog('🚩', `${ar.sourceArticle} | href="${ar.originalHref}" | ${ar.outcome}`, '#b45309');
+                c.missing++;
+                addMediaLog('🚩', `${ar.sourceArticle} | href="${ar.originalHref}" | ${ar.outcome}`, '#b45309');
               }
             }
             if (!rw.changed) {
@@ -6062,10 +6247,9 @@ window.addEventListener('message', (e) => {
                 c.errors++;
                 setTreeArticleStatus(folder, altId || title, title, 'error');
               } else {
-                c.skipped++;
                 setTreeArticleStatus(folder, altId || title, title, 'skipped');
               }
-              actionState.doneKeys.add(artKey);
+              mediaState.doneKeys.add(artKey);
               continue;
             }
 
@@ -6073,7 +6257,7 @@ window.addEventListener('message', (e) => {
           } catch (err) {
             c.errors++;
             setTreeArticleStatus(folder, altId || title, title, 'error');
-            addActionLog('⚠️', `Inspect failed (${label}): ${err.message || err}`, '#b91c1c');
+            addMediaLog('⚠️', `Inspect failed (${label}): ${err.message || err}`, '#b91c1c');
           }
         }
 
@@ -6095,14 +6279,14 @@ window.addEventListener('message', (e) => {
               if (!rowTr) throw new Error('Article row not found in folder list');
 
               // Save recoverable pre-change HTML backup before mutating
-              actionState.preChangeBackup.articles.push({
+              mediaState.preChangeBackup.articles.push({
                 articleId: item.altId,
                 numericId: item.numericId,
                 title: item.title,
                 folderPath: folder.path,
                 preHtml: item.preHtml,
               });
-              savePreLinkBackupToStorage(actionState.preChangeBackup);
+              savePreLinkBackupToStorage(mediaState.preChangeBackup);
 
               const rowMeta = parseArticleRowMetadata(rowTr);
               await openArticleForAction(rowMeta);
@@ -6141,21 +6325,21 @@ window.addEventListener('message', (e) => {
               }
               if (chkRes !== 'done') throw new Error('Saved & verified, but Check-In failed');
 
-              c.checkedIn++;
-              totalLinksApplied += item.rw.linkedCount;
-              actionState.doneKeys.add(item.artKey);
+              c.updated++;
+              c.linked += item.rw.linkedCount;
+              mediaState.doneKeys.add(item.artKey);
               setTreeArticleStatus(folder, item.altId || item.title, item.title, item.rw.unresolved.length ? 'error' : 'done');
               for (const ar of item.rw.auditRows) {
                 if (ar.action !== 'flag') {
-                  addActionLog('🔗', `${ar.sourceArticle} | href="${ar.originalHref}" -> ${ar.resolvedTargetId} | ${ar.action} | ${ar.outcome}`, '#047857');
+                  addMediaLog('🔗', `${ar.sourceArticle} | href="${ar.originalHref}" -> ${ar.resolvedTargetId} | ${ar.action} | ${ar.outcome}`, '#047857');
                 }
               }
             } catch (err) {
               c.errors++;
               setTreeArticleStatus(folder, item.altId || item.title, item.title, 'error');
-              addActionLog('⚠️', `Link failed (${item.label}): ${err.message || err}`, '#b91c1c');
+              addMediaLog('⚠️', `Link failed (${item.label}): ${err.message || err}`, '#b91c1c');
             }
-            updateActionStatsUI();
+            updateMediaStatsUI();
             renderLiveTree(false);
           }
         }
@@ -6163,28 +6347,28 @@ window.addEventListener('message', (e) => {
         folder.status = 'done';
         folder.currentArticle = '';
         state.stats.foldersDone = fIdx + 1;
-        actionState.resumeIndex = fIdx + 1;
-        updateActionStatsUI();
+        mediaState.resumeIndex = fIdx + 1;
+        updateMediaStatsUI();
         renderLiveTree(false);
       }
 
-      const elapsed = formatDuration(getRunElapsedMs('actions'));
-      if (state.stopRequested && actionState.resumeIndex < folders.length) {
-        actionState.stoppedMidRun = true;
-        setActionStatus(`⏸ Stopped Link Articles at folder ${actionState.resumeIndex}/${folders.length} · Linked articles: ${c.checkedIn} · Links: ${totalLinksApplied} · Flagged/Err: ${c.errors}`, 'warn');
+      const elapsed = formatDuration(getRunElapsedMs('media'));
+      if (state.stopRequested && mediaState.resumeIndex < folders.length) {
+        mediaState.stoppedMidRun = true;
+        setMediaStatus(`⏸ Stopped Link Articles at folder ${mediaState.resumeIndex}/${folders.length} · Articles: ${c.updated} · Links: ${c.linked} · Flagged: ${c.missing} · Errors: ${c.errors}`, 'warn');
       } else {
-        actionState.stoppedMidRun = false;
-        setTabProgress('actions', 100);
+        mediaState.stoppedMidRun = false;
+        setTabProgress('media', 100);
         const hasIssues = c.errors > 0 || totalFlagged > 0;
-        setActionStatus(
-          `${hasIssues ? '⚠️' : '✅'} Link Articles done in ${elapsed}! Articles linked & checked-in: ${c.checkedIn} (${totalLinksApplied} link(s)) · Skipped: ${c.skipped} · Flagged/Err: ${c.errors}`,
+        setMediaStatus(
+          `${hasIssues ? '⚠️' : '✅'} Link Articles done in ${elapsed}! Articles: ${c.updated} · Links: ${c.linked} · Flagged: ${c.missing} · Errors: ${c.errors}`,
           hasIssues ? 'warn' : 'done'
         );
       }
     } catch (err) {
-      setActionStatus(`⚠️ Error: ${err.message || err}`, 'error');
+      setMediaStatus(`⚠️ Error: ${err.message || err}`, 'error');
     } finally {
-      pauseRunTimer('actions');
+      pauseRunTimer('media');
       state.running = false;
       state.paused = false;
       activeRunTab = '';
@@ -6194,6 +6378,7 @@ window.addEventListener('message', (e) => {
       updateActionButtons();
       updateUploadButtons();
       updateImportButtons();
+      updateMediaButtons();
     }
   }
 
@@ -11820,12 +12005,15 @@ ${baseTag}
   const mediaState = {
     auth: null,
     map: null,
+    scope: 'folder', // 'folder' | 'article'
+    activeMode: 'media', // 'media' | 'articles'
     stoppedMidRun: false,
     startedAt: 0,
     folders: [],
     resumeIndex: 0,
     doneKeys: new Set(),
     logEntries: [],
+    preChangeBackup: null,
     counts: { updated: 0, linked: 0, missing: 0, errors: 0 },
   };
 
@@ -11946,23 +12134,47 @@ ${baseTag}
     const hasFolderName = Boolean(ui.medFolder && cleanText(ui.medFolder.value));
     const hasMap = Boolean(mediaState.map && mediaState.map.files && Object.keys(mediaState.map.files).length > 0);
     const canStart = hasFolderName || hasMap;
-    const canResume = mediaState.stoppedMidRun && mediaState.resumeIndex < mediaState.folders.length;
-    const runningHere = state.running && activeRunTab === 'media';
+    const canResumeMedia = mediaState.stoppedMidRun && mediaState.activeMode === 'media' && mediaState.resumeIndex < mediaState.folders.length;
+    const canResumeArts = mediaState.stoppedMidRun && mediaState.activeMode === 'articles' && mediaState.resumeIndex < mediaState.folders.length;
+    const runningMedia = state.running && activeRunTab === 'media' && mediaState.activeMode === 'media';
+    const runningArts = state.running && activeRunTab === 'media' && mediaState.activeMode === 'articles';
     ui.medStart.disabled = state.running || !canStart;
-    ui.medStart.style.opacity = runningHere ? '0.94' : ((state.running || !canStart) ? '0.45' : '1');
-    ui.medStart.style.boxShadow = runningHere ? '0 0 0 2.5px rgba(37,99,235,0.35)' : '';
-    ui.medStart.innerHTML = runningHere
-      ? `${state.paused ? SVG.apply : SVG.spinWhite}<span>${state.paused ? 'Media Link (Paused)' : 'Linking Media...'}</span>`
-      : (canResume
-        ? `${SVG.play}<span>Resume Link (${mediaState.resumeIndex}/${mediaState.folders.length})</span>`
-        : `${SVG.apply}<span>Link Media to eGain</span>`);
-    ui.medReset.style.display = (!state.running && canResume) ? 'inline-flex' : 'none';
+    ui.medStart.style.opacity = runningMedia ? '0.94' : ((state.running || !canStart) ? '0.45' : '1');
+    ui.medStart.style.boxShadow = runningMedia ? '0 0 0 2.5px rgba(37,99,235,0.35)' : '';
+    ui.medStart.innerHTML = runningMedia
+      ? `${state.paused ? SVG.apply : SVG.spinWhite}<span>${state.paused ? 'Paused' : 'Linking Media...'}</span>`
+      : (canResumeMedia
+        ? `${SVG.play}<span>Resume (${mediaState.resumeIndex}/${mediaState.folders.length})</span>`
+        : `${SVG.apply}<span>Link Media</span>`);
+    if (ui.medLinkArticles) {
+      ui.medLinkArticles.disabled = state.running;
+      ui.medLinkArticles.style.opacity = runningArts ? '0.94' : (state.running ? '0.45' : '1');
+      ui.medLinkArticles.style.boxShadow = runningArts ? '0 0 0 2.5px rgba(3,105,161,0.35)' : '';
+      ui.medLinkArticles.innerHTML = runningArts
+        ? `${state.paused ? SVG.apply : SVG.spinWhite}<span>${state.paused ? 'Paused' : 'Linking...'}</span>`
+        : (canResumeArts
+          ? `${SVG.play}<span>Resume (${mediaState.resumeIndex}/${mediaState.folders.length})</span>`
+          : `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Link Articles</span>`);
+    }
+    if (ui.medScopeFolder) {
+      ui.medScopeFolder.disabled = state.running;
+      ui.medScopeFolder.classList.toggle('is-on', mediaState.scope !== 'article');
+    }
+    if (ui.medScopeArticle) {
+      ui.medScopeArticle.disabled = state.running;
+      ui.medScopeArticle.classList.toggle('is-on', mediaState.scope === 'article');
+    }
+    ui.medReset.style.display = (!state.running && (canResumeMedia || canResumeArts)) ? 'inline-flex' : 'none';
     ui.medPause.disabled = !state.running;
     ui.medPause.style.opacity = state.running ? '1' : '0.45';
     ui.medPause.textContent = state.paused ? 'Resume' : 'Pause';
     ui.medStop.disabled = !state.running;
     ui.medStop.style.opacity = state.running ? '1' : '0.45';
     ui.medExportLog.style.display = (!state.running && mediaState.logEntries.length > 0) ? 'inline-flex' : 'none';
+    if (ui.medExportBackup) {
+      const hasBak = Boolean(mediaState.preChangeBackup && mediaState.preChangeBackup.articles && mediaState.preChangeBackup.articles.length > 0);
+      ui.medExportBackup.style.display = (!state.running && hasBak) ? 'inline-flex' : 'none';
+    }
     updateMediaConnUI();
   }
 
@@ -12225,9 +12437,10 @@ ${baseTag}
         const isDwgUrl = /\.(dwg|dxf)(\?|#|$)/i.test(rawHref) || /\/dwg\//i.test(rawHref);
         const isMediaPath = isPdfUrl || isDwgUrl || /\/(media|pdf|dwg|graphic|schematic|misc)\//i.test(rawHref) || /\.(zip|docx?|xlsx?|xlsm|pptx?|mp4|png|jpe?g|gif|svg|webp)(\?|#|$)/i.test(rawHref);
 
+        const hasExplicitFileClass = a.classList.contains('pdf') || a.classList.contains('dwg') || a.classList.contains('doc');
         if (alreadyMedia) {
-          if (isPdfUrl && !a.classList.contains('pdf')) { a.classList.add('pdf'); classesAdded++; }
-          if (isDwgUrl && !a.classList.contains('dwg')) { a.classList.add('dwg'); classesAdded++; }
+          if (!hasExplicitFileClass && isPdfUrl) { a.classList.add('pdf'); classesAdded++; }
+          else if (!hasExplicitFileClass && isDwgUrl) { a.classList.add('dwg'); classesAdded++; }
           if (skipLinked) continue;
         }
         if (!isMediaPath) continue;
@@ -12239,11 +12452,11 @@ ${baseTag}
             a.setAttribute('data-cke-saved-href', hit.url);
             linkedCount++;
           }
-          if ((hit.kind === 'pdf' || isPdfUrl) && !a.classList.contains('pdf')) {
+          const hasClsNow = a.classList.contains('pdf') || a.classList.contains('dwg') || a.classList.contains('doc');
+          if (!hasClsNow && (hit.kind === 'pdf' || isPdfUrl)) {
             a.classList.add('pdf');
             classesAdded++;
-          }
-          if ((hit.kind === 'dwg' || isDwgUrl || (/dwg|schematic/i.test(hit.subfolder || '') && hit.kind !== 'pdf' && hit.kind !== 'image')) && !a.classList.contains('dwg')) {
+          } else if (!hasClsNow && (hit.kind === 'dwg' || isDwgUrl || (/dwg|schematic/i.test(hit.subfolder || '') && hit.kind !== 'pdf' && hit.kind !== 'image'))) {
             a.classList.add('dwg');
             classesAdded++;
           }
@@ -12304,9 +12517,15 @@ ${baseTag}
       setMediaStatus('Connect Media Server once, type the folder name, and click Link Media to eGain.', 'error');
       return;
     }
-    const canResume = resumeMode && mediaState.stoppedMidRun && mediaState.folders.length > 0 && mediaState.resumeIndex < mediaState.folders.length;
+    const isSingleArticle = !resumeMode && mediaState.scope === 'article';
+    const canResume = !isSingleArticle && resumeMode && mediaState.stoppedMidRun && mediaState.activeMode === 'media' && mediaState.folders.length > 0 && mediaState.resumeIndex < mediaState.folders.length;
     const rootTr = getSelectedFolderRow();
-    if (!canResume && !rootTr) {
+    const openArtId = parseArticleIdFromUrl();
+    if (isSingleArticle && !openArtId && !readOpenArticleBodyHtml()) {
+      setMediaStatus('Open an article in eGain first (or switch Scope to Folder).', 'warn');
+      return;
+    }
+    if (!isSingleArticle && !canResume && !rootTr) {
       setMediaStatus('Select a folder in eGain first.', 'error');
       return;
     }
@@ -12316,7 +12535,7 @@ ${baseTag}
     const linkFiles = true;
     const skipLinked = true;
     const postMode = ui.medMode.value;
-    const rootPath = rootTr ? (computeFolderPath(rootTr) || getFolderInfo(rootTr).name) : '';
+    const rootPath = rootTr ? (computeFolderPath(rootTr) || getFolderInfo(rootTr).name) : (ui.selected ? cleanText(ui.selected.textContent) : '');
 
     const savedMediaPath = (mediaState.folders && mediaState.folders[0] && mediaState.folders[0].path) || '';
     if (postMode === 'publish' && (/\bZzz Archive\b/i.test(rootPath) || (canResume && /\bZzz Archive\b/i.test(savedMediaPath)))) {
@@ -12326,6 +12545,7 @@ ${baseTag}
 
     if (!canResume) {
       mediaState.stoppedMidRun = false;
+      mediaState.activeMode = 'media';
       mediaState.startedAt = Date.now();
       mediaState.folders = [];
       mediaState.resumeIndex = 0;
@@ -12336,7 +12556,8 @@ ${baseTag}
       setTabProgress('media', 0);
       ui.medLog.innerHTML = '';
       if (ui.medExportLog) ui.medExportLog.style.display = 'none';
-      setMediaStatus(`Preparing Media Linking (${mediaState.map.folderName})...`, 'info');
+      if (ui.medExportBackup) ui.medExportBackup.style.display = 'none';
+      setMediaStatus(isSingleArticle ? `Linking Media (${mediaState.map.folderName}) on current article...` : `Preparing Media Linking (${mediaState.map.folderName})...`, 'info');
     } else {
       mediaState.stoppedMidRun = false;
       setMediaStatus(`Resuming Media Linking from folder ${mediaState.resumeIndex + 1}/${mediaState.folders.length}...`, 'info');
@@ -12357,6 +12578,53 @@ ${baseTag}
     const c = mediaState.counts;
 
     try {
+      if (isSingleArticle) {
+        const curHtml = readOpenArticleBodyHtml();
+        const label = openArtId || 'Current Article';
+        const res = rewriteHtmlWithMediaMap(curHtml, mediaState.map, { linkImgs, linkFiles, skipLinked });
+        if (res.missingFiles.length) c.missing += res.missingFiles.length;
+        if (!res.changed) {
+          if (res.missingFiles.length) {
+            addMediaLog('⚠️', `Missing in Media Server (${res.missingFiles.join(', ')}): ${label}`, '#b45309');
+            setMediaStatus(`⚠️ 0 linked · ${res.missingFiles.length} missing in Media Server.`, 'warn');
+          } else {
+            addMediaLog('⏭️', `No unlinked media: ${label}`, '#6b7280');
+            setMediaStatus(`✅ Done! No unlinked media found on current article.`, 'done');
+          }
+        } else {
+          await ensureEditModeFor(postMode === 'publish' ? 'Publish' : 'Check-In');
+          const editHtml = readOpenArticleBodyHtml() || curHtml;
+          const editRes = rewriteHtmlWithMediaMap(editHtml, mediaState.map, { linkImgs, linkFiles, skipLinked });
+          await setEditorBodyHtml(editRes.html);
+          await performSave();
+          let postOk = true;
+          if (postMode === 'checkin') {
+            let r = await performCheckIn();
+            if (r === 'skipped') { await sleep(800); r = await performCheckIn(); }
+            postOk = r === 'done';
+          } else if (postMode === 'publish') {
+            let r = await performPublish();
+            if (r === 'skipped') { await sleep(800); r = await performPublish(); }
+            postOk = r === 'done';
+          }
+          if (postOk) {
+            c.updated++;
+            c.linked += editRes.linkedCount;
+            const clsTag = editRes.classesAdded ? ` +${editRes.classesAdded} class` : '';
+            const missTag = editRes.missingFiles.length ? ` (missing: ${editRes.missingFiles.join(', ')})` : '';
+            addMediaLog('✅', `Linked ${editRes.linkedCount}${clsTag}: ${label}${missTag}`, editRes.missingFiles.length ? '#b45309' : '#047857');
+            setTabProgress('media', 100);
+            const elapsed = formatDuration(getRunElapsedMs('media'));
+            setMediaStatus(`${editRes.missingFiles.length ? '⚠️' : '✅'} Linked ${editRes.linkedCount} media file(s) in ${elapsed}!${missTag}`, editRes.missingFiles.length ? 'warn' : 'done');
+          } else {
+            c.errors++;
+            addMediaLog('⚠️', `Saved links, but ${postMode} failed: ${label}`, '#b91c1c');
+            setMediaStatus(`⚠️ Saved links, but ${postMode} failed on ${label}.`, 'error');
+          }
+        }
+        updateMediaStatsUI();
+        return;
+      }
       const folders = canResume
         ? mediaState.folders
         : (includeSub
@@ -12715,9 +12983,33 @@ ${baseTag}
   ui.medFolder.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !ui.medStart.disabled) ui.medStart.click();
   });
-  ui.medStart.addEventListener('click', () => runLinkMedia(mediaState.stoppedMidRun));
+  ui.medStart.addEventListener('click', () => runLinkMedia(mediaState.stoppedMidRun && mediaState.activeMode === 'media'));
+  if (ui.medLinkArticles) {
+    ui.medLinkArticles.addEventListener('click', () => runLinkArticlesBulkAction(mediaState.stoppedMidRun && mediaState.activeMode === 'articles'));
+  }
+  if (ui.medScopeFolder) {
+    ui.medScopeFolder.addEventListener('click', () => {
+      if (state.running) return;
+      mediaState.scope = 'folder';
+      updateMediaButtons();
+    });
+  }
+  if (ui.medScopeArticle) {
+    ui.medScopeArticle.addEventListener('click', () => {
+      if (state.running) return;
+      mediaState.scope = 'article';
+      updateMediaButtons();
+    });
+  }
+  if (ui.medExportBackup) {
+    ui.medExportBackup.addEventListener('click', () => {
+      if (mediaState.preChangeBackup && mediaState.preChangeBackup.articles && mediaState.preChangeBackup.articles.length) {
+        downloadPreLinkBackup(mediaState.preChangeBackup, 'ePilot_Linker_PreLink_Backup');
+      }
+    });
+  }
   updateMediaButtons();
-  ui.medExportLog.addEventListener('click', () => exportCsvLog(mediaState.logEntries, 'ePilot_Media_Log'));
+  ui.medExportLog.addEventListener('click', () => exportCsvLog(mediaState.logEntries, 'ePilot_Linker_Log'));
   ui.medReset.addEventListener('click', () => {
     mediaState.stoppedMidRun = false;
     mediaState.resumeIndex = 0;
