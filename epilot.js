@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.5.3';
+  const VERSION = '9.5.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -14046,12 +14046,8 @@ ${baseTag}
       }
     }
 
-    // ref-dynamic & ref-modal emphasis checks
-    const refDyn = Array.from(body.querySelectorAll('.ref-dynamic'));
-    if (refDyn.length) {
-      pushFinding('Media placement', 'Image triggers', `${refDyn.length} ref-dynamic trigger(s) found instead of ref-modal.`, 'Replace ref-dynamic with ref-modal unless explicitly requested otherwise.');
-    }
-    const styledTriggers = Array.from(body.querySelectorAll('.ref-modal')).filter((el) => el.closest('em, strong, b, i') || el.querySelector('em, strong, b, i'));
+    // ref-modal / ref-dynamic emphasis check (both ref-modal and ref-dynamic are allowed per author discretion)
+    const styledTriggers = Array.from(body.querySelectorAll('.ref-modal, .ref-dynamic')).filter((el) => el.closest('em, strong, b, i') || el.querySelector('em, strong, b, i'));
     if (styledTriggers.length) {
       pushFinding('Media placement', 'Image triggers', `${styledTriggers.length} ref-modal trigger(s) wrapped in or containing emphasis/bold tags. Example: ${cleanText(styledTriggers[0].textContent).slice(0, 80)}`, 'Leave ref-modal trigger text un-emphasized; remove <em>, <strong>, <b>, or <i> from linked triggers.');
     }
