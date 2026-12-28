@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.7.0';
+  const VERSION = '9.7.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4085,21 +4085,62 @@ function renderReader(a) {
   };
 
   const extractFindingSearchPlan = (f) => {
-    const loc = String((f && f.location) || '').toLowerCase();
-    const ev = String((f && f.evidence) || '');
+    const rawLoc = String((f && f.location) || '').trim();
+    const loc = rawLoc.toLowerCase();
+    const ev = String((f && f.evidence) || '').trim();
+    const evLow = ev.toLowerCase();
     const terms = [];
     let selector = '';
+    let stepNums = [];
+    let preferLast = loc.includes('final') || loc.includes('last');
+    let preferFirst = loc.includes('first') || loc.includes('opening');
     const pushTerm = (t) => {
       const s = String(t || '').trim();
-      if (s && s.length >= 2 && !terms.includes(s)) terms.push(s);
+      if (!s || s.length < 2) return;
+      if (s.includes('...')) {
+        const parts = s.split('...').map(x => x.trim()).filter(x => x.length >= 4).sort((a, b) => b.length - a.length);
+        parts.forEach(p => { if (!terms.includes(p)) terms.push(p); });
+        return;
+      }
+      if (!terms.includes(s)) terms.push(s);
     };
-    const qMatches = ev.match(new RegExp('"([^"]{2,120})"', 'g')) || [];
-    qMatches.forEach(qm => pushTerm(qm.slice(1, -1)));
+    // 0. Explicit locate/match hint if ever provided
+    if (f && (f.locate || f.match)) pushTerm(f.locate || f.match);
+    // 1. Double-quoted AND single-quoted verbatim phrases in evidence
+    const dqMatches = ev.match(new RegExp('"([^"]{2,160})"', 'g')) || [];
+    dqMatches.forEach(qm => pushTerm(qm.slice(1, -1)));
+    const sqMatches = ev.match(new RegExp("'([^']{2,160})'", 'g')) || [];
+    sqMatches.forEach(qm => pushTerm(qm.slice(1, -1)));
+    // 2. HTML tags mentioned in evidence (e.g. <table>, <div class="note">)
+    const tagMatches = ev.match(new RegExp('<[a-z][a-z0-9-]*(?:\\s+[^<>]{1,40})?>', 'gi')) || [];
+    tagMatches.forEach(tm => pushTerm(tm));
+    // 3. Example: ...
     const exIdx = ev.indexOf('Example:');
     if (exIdx >= 0) pushTerm(ev.slice(exIdx + 8).trim().slice(0, 80));
+    // 4. Heading locations like "h2 Air Duct Installation" or "Transportation, Handling Procedures, Unpacking, and Cabinet Placement"
+    const hMatch = rawLoc.match(/^h([1-4])\s+(.+)$/i);
+    if (hMatch) {
+      selector = 'h' + hMatch[1];
+      pushTerm(hMatch[2].trim());
+    } else if (loc.includes(',') || (f && String(f.category || '').toLowerCase().includes('heading'))) {
+      rawLoc.split(/,|\\band\\b/i).map(x => x.trim()).filter(x => x.length >= 3).forEach(x => pushTerm(x));
+    }
+    // 5. Step numbers like "step 3", "steps 1, 3, and 7", "steps 4 and 5"
+    if (/\\bsteps?\\b/i.test(loc)) {
+      const nums = (rawLoc.match(/\\b\\d+\\b/g) || []).map(n => parseInt(n, 10)).filter(n => n >= 1);
+      if (nums.length) stepNums = nums;
+      selector = selector || 'ol > li';
+    }
+    // 6. Category / keyword selectors
     if (loc.includes('unit notation') || loc.includes('ui action wording')) {
       const col = ev.indexOf(':');
       if (col >= 0) ev.slice(col + 1).split(',').forEach(p => pushTerm(p));
+    } else if (evLow.includes('tab indentation') || loc.includes('indentation')) {
+      pushTerm('\\t');
+      selector = selector || '#custom-article-div';
+    } else if (evLow.includes('ref-dynamic') || loc.includes('illustration')) {
+      selector = '.ref-dynamic, .quick-box';
+      pushTerm('ref-dynamic');
     } else if (loc.includes('body paragraph')) {
       selector = 'p';
       pushTerm('<p');
@@ -4107,8 +4148,14 @@ function renderReader(a) {
       selector = 'b, i';
       pushTerm('<b');
       pushTerm('<i');
-    } else if (loc.includes('notices')) {
-      selector = '.note, .caution, .warning, .tko-box';
+    } else if (loc.includes('notice') || loc.includes('note') || loc.includes('caution') || loc.includes('warning')) {
+      if (loc.includes('warning')) selector = '.warning, .tko-box.is-warning';
+      else if (loc.includes('caution')) selector = '.caution, .tko-box.is-caution';
+      else if (loc.includes('note') && !loc.includes('notices')) selector = '.note, .tko-box.is-note';
+      else selector = '.note, .caution, .warning, .tko-box';
+    } else if (loc.includes('table') || evLow.includes('<table')) {
+      selector = 'table';
+      pushTerm('<table');
     } else if (loc.includes('lists')) {
       selector = 'ul, ol';
     } else if (loc.includes('image') || loc.includes('alt')) {
@@ -4116,11 +4163,13 @@ function renderReader(a) {
     } else if (loc.includes('link') || loc.includes('pdf') || loc.includes('dwg') || loc.includes('anchor')) {
       selector = 'a';
     }
-    if (!terms.length) {
+    // 7. Unquoted direct evidence (e.g. "Front (FrontDoor side)" or "Refer to the left-side...")
+    if (!terms.length && ev.length >= 3 && ev.length <= 140) {
+      pushTerm(ev);
       const col = ev.indexOf(':');
       if (col >= 0) pushTerm(ev.slice(col + 1).split(/[;|,]/)[0]);
     }
-    return { selector, terms };
+    return { selector, terms, stepNums, preferFirst, preferLast, rawLoc, ev };
   };
 
   const locateInHtmlEditor = (terms, cycleIdx) => {
@@ -4155,10 +4204,11 @@ function renderReader(a) {
   };
 
   const locateInRenderedCard = (plan, cycleIdx) => {
-    if (!repCard) return 0;
+    if (!repCard) return { count: 0, fallbackTerm: '' };
     clearReviewHighlights();
-    const { selector, terms } = plan;
-    const textTerms = terms.filter(t => !t.startsWith('<'));
+    const { selector, terms, stepNums, preferFirst, preferLast, rawLoc, ev } = plan;
+    // 1. Try text-node highlighting first when we have specific text terms (and not pure tag/tab terms)
+    const textTerms = terms.filter(t => !t.startsWith('<') && t !== '\\t');
     if (textTerms.length) {
       const walker = document.createTreeWalker(repCard, NodeFilter.SHOW_TEXT, null);
       const matches = [];
@@ -4173,7 +4223,7 @@ function renderReader(a) {
           while (pos < low.length) {
             const at = low.indexOf(t, pos);
             if (at < 0) break;
-            matches.push({ node, start: at, len: rawT.length });
+            matches.push({ node, start: at, len: rawT.length, text: rawT });
             pos = at + Math.max(1, t.length);
           }
         }
@@ -4188,21 +4238,60 @@ function renderReader(a) {
           mark.className = 'rep-hl-mark';
           range.surroundContents(mark);
           mark.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          return matches.length;
+          return { count: matches.length, fallbackTerm: chosen.text };
         } catch (_) {}
       }
     }
+    // 2. Step-numbered list items (e.g. "Steps 1, 3, and 7" or "Unpacking steps 4 and 5")
+    if (stepNums && stepNums.length) {
+      const allOls = Array.from(repCard.querySelectorAll('ol'));
+      const matchedLis = [];
+      allOls.forEach(ol => {
+        const lis = Array.from(ol.children).filter(c => c.tagName === 'LI');
+        stepNums.forEach(n => { if (lis[n - 1]) matchedLis.push(lis[n - 1]); });
+      });
+      if (matchedLis.length) {
+        const targetEl = matchedLis[cycleIdx % matchedLis.length];
+        targetEl.classList.add('rep-hl-box');
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return { count: matchedLis.length, fallbackTerm: (targetEl.textContent || '').trim().slice(0, 48) };
+      }
+    }
+    // 3. Matching DOM element by selector (with first/last preference)
     if (selector) {
       let els = Array.from(repCard.querySelectorAll(selector));
       if (selector === 'ul, ol') els = els.filter(l => Array.from(l.children).filter(c => c.tagName === 'LI').length === 1);
       if (els.length) {
-        const targetEl = els[cycleIdx % els.length];
+        let targetEl = els[cycleIdx % els.length];
+        if (cycleIdx === 0 && preferLast) targetEl = els[els.length - 1];
+        else if (cycleIdx === 0 && preferFirst) targetEl = els[0];
         targetEl.classList.add('rep-hl-box');
         targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        return els.length;
+        return { count: els.length, fallbackTerm: (targetEl.textContent || '').trim().slice(0, 48) };
       }
     }
-    return 0;
+    // 4. 100% Keyword-scoring fallback across all content blocks in the article
+    const stop = new Set(['that','this','with','from','have','does','into','when','only','each','using','article','section','body','step','steps','should','must','found','appears','separate','rather','than','first','natural','phrase']);
+    const words = (rawLoc + ' ' + ev).toLowerCase().replace(/[^a-z0-9\\s-]/g, ' ').split(/\\s+/).filter(w => w.length >= 4 && !stop.has(w));
+    if (words.length) {
+      const blocks = Array.from(repCard.querySelectorAll('h2, h3, h4, li, td, .tko-box, .quick-box, div')).filter(el => {
+        const t = (el.textContent || '').trim();
+        return t.length >= 4 && t.length <= 600 && el.id !== 'custom-article-div' && !el.classList.contains('section');
+      });
+      let bestEl = null, bestScore = 0;
+      for (const el of blocks) {
+        const low = (el.textContent || '').toLowerCase();
+        let sc = 0;
+        for (const w of words) { if (low.includes(w)) sc++; }
+        if (sc > bestScore) { bestScore = sc; bestEl = el; }
+      }
+      if (bestEl && bestScore > 0) {
+        bestEl.classList.add('rep-hl-box');
+        bestEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return { count: 1, fallbackTerm: (bestEl.textContent || '').trim().slice(0, 48) };
+      }
+    }
+    return { count: 0, fallbackTerm: '' };
   };
 
   const rvCycleMap = new Map();
@@ -4215,12 +4304,14 @@ function renderReader(a) {
       itemEl.classList.add('is-active');
       const cycle = rvCycleMap.get(idx) || 0;
       const plan = extractFindingSearchPlan(finding);
-      const rendTotal = locateInRenderedCard(plan, cycle);
-      const htmlTotal = locateInHtmlEditor(plan.terms, cycle);
-      const total = Math.max(rendTotal, htmlTotal);
+      const rendRes = locateInRenderedCard(plan, cycle);
+      const htmlTerms = plan.terms.slice();
+      if (rendRes.fallbackTerm && !htmlTerms.includes(rendRes.fallbackTerm)) htmlTerms.push(rendRes.fallbackTerm);
+      const htmlTotal = locateInHtmlEditor(htmlTerms, cycle);
+      const total = Math.max(rendRes.count, htmlTotal);
       const hitBadge = itemEl.querySelector('[data-rv-hit]');
       if (hitBadge) {
-        hitBadge.textContent = total > 0 ? (((cycle % total) + 1) + '/' + total) : 'Not found';
+        hitBadge.textContent = total > 0 ? (((cycle % total) + 1) + '/' + total) : 'Locate';
       }
       if (total > 0) rvCycleMap.set(idx, (cycle + 1) % total);
     });
