@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.3.1';
+  const VERSION = '9.3.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4281,8 +4281,8 @@ window.addEventListener('message', (e) => {
         <span id="egs-elapsed" style="display:none;font-size:11px;font-weight:600;color:#dbeafe;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
       </div>
       <div style="display:flex;gap:4px;align-items:center;">
-        <button id="egs-keepalive" class="egs-icon-btn" title="Keep eGain signed in: OFF (click to turn on)" aria-pressed="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></button>
         <button id="egs-preview" class="egs-icon-btn" title="Article Preview">${SVG.eye}</button>
+        <button id="egs-keepalive" class="egs-icon-btn" title="Stay Signed In (Off)" aria-pressed="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></button>
         <button id="egs-close" class="egs-icon-btn" title="Close">${SVG.close}</button>
       </div>
     </div>
@@ -9366,12 +9366,7 @@ ${baseTag}
     if (!ui.btnKeepAlive) return;
     ui.btnKeepAlive.classList.toggle('is-on', keepAliveOn);
     ui.btnKeepAlive.setAttribute('aria-pressed', keepAliveOn ? 'true' : 'false');
-    if (keepAliveOn) {
-      const pingTxt = keepAliveLastPingAt ? ` · last ping ${new Date(keepAliveLastPingAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
-      ui.btnKeepAlive.title = `Keep eGain signed in: ON (pings every 4 min + auto-dismisses idle warning${pingTxt}) — click to turn off`;
-    } else {
-      ui.btnKeepAlive.title = 'Keep eGain signed in: OFF — click to prevent idle logouts';
-    }
+    ui.btnKeepAlive.title = keepAliveOn ? 'Stay Signed In (On)' : 'Stay Signed In (Off)';
   }
 
   function tryDismissIdleSessionModal() {
