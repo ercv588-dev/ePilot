@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.5.1';
+  const VERSION = '9.5.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -11219,9 +11219,6 @@ ${baseTag}
     }
 
     addImportLog('✅', `Media Server check complete: ${uploaded} uploaded · ${skipped} already on Media Server${failed ? ` · ${failed} failed` : ''}.`, '#047857');
-    if (importState.doneKeys.size >= importState.items.length) {
-      return mediaState.map || null;
-    }
     const rootAssetId = folderIdCache.get(rootName) || '';
     const specificRoot = rootAssetId ? { assetId: rootAssetId, name: rootName } : null;
     const fetchedMap = await fetchMediaMapDirectly(rootName, specificRoot);
@@ -11988,49 +11985,73 @@ ${baseTag}
         }
       }
 
-      // STEP 5 (Smart Pass 2): Revisit ONLY articles that actually have eligible cross-links, validate read-back, then Check-In / Publish
-      if (autoLinkArticles && !state.stopRequested && importState.pass1Manifest && importState.pass1Manifest.length > 0) {
+      // STEP 5 (Smart Pass 2): Revisit articles with pending cross-links OR unlinked media (including skipped/existing articles on re-run), validate read-back, then Check-In / Publish
+      if ((autoLinkArticles || mediaState.map) && !state.stopRequested && importState.pass1Manifest && importState.pass1Manifest.length > 0) {
         const rootManifestPath = `${baseFolderObj.path} > ${importState.rootFolderName}`;
-        const pass2Entries = importState.pass1Manifest.filter((e) => !e.skipped && e.needsPass2Link);
+        const impApiReady = await probeEgainApi(baseFolderObj.folderId, destTr);
+        const aliasCache = new Map();
 
-        if (pass2Entries.length === 0) {
-          saveImportManifest(rootManifestPath, importState.pass1Manifest);
-          if (baseFolderObj.folderId) saveImportManifest(baseFolderObj.folderId, importState.pass1Manifest);
-          addImportLog('⚡', 'Pass 2 skipped — 0 article(s) had pending cross-article links (completed in 1 pass!).', '#047857');
-        } else {
-          setImportStatus(`Pass 2: Linking ${pass2Entries.length} article(s) with cross-links...`, 'info');
-          addImportLog('🔗', `Pass 2: Linking ${pass2Entries.length}/${importState.pass1Manifest.length} article(s) that contain cross-links...`, '#0369a1');
-          const impApiReady = await probeEgainApi(baseFolderObj.folderId, destTr);
-          const aliasCache = new Map();
-
-          // Hydrate missing numericId / articleId / linkAlias for all manifest entries (including Skip Existing targets)
-          if (impApiReady) {
-            const uniqueFolderIds = Array.from(new Set(importState.pass1Manifest.map((e) => e.folderId).filter(Boolean)));
-            for (const fId of uniqueFolderIds) {
-              if (state.stopRequested) break;
-              try {
-                const apiArts = await apiListArticlesInFolder(fId);
-                for (const a of apiArts) {
-                  const v0 = a.versions && Array.isArray(a.versions.version) ? a.versions.version[0] : {};
-                  const aTitle = cleanText((v0 && v0.name) || a.name || '');
-                  const aAlt = extractAltIdFromApiArticle(a);
-                  const aNum = a.id ? String(a.id) : '';
-                  const aAlias = cleanText(a.linkAlias || (v0 && v0.linkAlias) || '');
-                  for (const m of importState.pass1Manifest) {
-                    if (m.folderId === fId && cleanText(m.title) === aTitle) {
-                      if (!m.articleId && aAlt) m.articleId = aAlt;
-                      if (!m.numericId && aNum) m.numericId = aNum;
-                      if (!m.linkAlias && aAlias) m.linkAlias = aAlias;
-                    }
+        // Hydrate missing numericId / articleId / linkAlias for all manifest entries (including Skip Existing targets)
+        if (impApiReady) {
+          const uniqueFolderIds = Array.from(new Set(importState.pass1Manifest.map((e) => e.folderId).filter(Boolean)));
+          for (const fId of uniqueFolderIds) {
+            if (state.stopRequested) break;
+            try {
+              const apiArts = await apiListArticlesInFolder(fId);
+              for (const a of apiArts) {
+                const v0 = a.versions && Array.isArray(a.versions.version) ? a.versions.version[0] : {};
+                const aTitle = cleanText((v0 && v0.name) || a.name || '');
+                const aAlt = extractAltIdFromApiArticle(a);
+                const aNum = a.id ? String(a.id) : '';
+                const aAlias = cleanText(a.linkAlias || (v0 && v0.linkAlias) || '');
+                for (const m of importState.pass1Manifest) {
+                  if (m.folderId === fId && cleanText(m.title) === aTitle) {
+                    if (!m.articleId && aAlt) m.articleId = aAlt;
+                    if (!m.numericId && aNum) m.numericId = aNum;
+                    if (!m.linkAlias && aAlias) m.linkAlias = aAlias;
                   }
                 }
-              } catch (_) {}
-            }
+              }
+            } catch (_) {}
           }
+        }
 
-          // Persist verified import manifest for future standalone Bulk Actions runs
-          saveImportManifest(rootManifestPath, importState.pass1Manifest);
-          if (baseFolderObj.folderId) saveImportManifest(baseFolderObj.folderId, importState.pass1Manifest);
+        // Persist verified import manifest for future standalone Bulk Actions runs
+        saveImportManifest(rootManifestPath, importState.pass1Manifest);
+        if (baseFolderObj.folderId) saveImportManifest(baseFolderObj.folderId, importState.pass1Manifest);
+
+        // Determine which articles need Pass 2 (newly created with cross-links + any skipped/existing/created article that still has unlinked media or pending cross-links)
+        const pass2Entries = [];
+        for (const e of importState.pass1Manifest) {
+          if (state.stopRequested) break;
+          if (!e.skipped && e.needsPass2Link) {
+            pass2Entries.push(e);
+            continue;
+          }
+          // Fast API audit on skipped or 1-pass articles to catch any missed media or pending cross-links
+          if (impApiReady && (e.numericId || e.articleId) && (mediaState.map || autoLinkArticles)) {
+            try {
+              const detailData = await egainApiGet(`/system/ws/v20/internal/kb/article/${encodeURIComponent(e.numericId || e.articleId)}/latest?$attribute=all&$lang=en-us&expandMacros=no`);
+              const dArt = Array.isArray(detailData.article) ? detailData.article[0] : (detailData.article || {});
+              const dVer = dArt && dArt.versions && Array.isArray(dArt.versions.version) ? dArt.versions.version[0] : {};
+              const liveBody = (dVer && dVer.content) ? String(dVer.content).trim() : '';
+              if (!liveBody) continue;
+              const needsMedHeal = Boolean(mediaState.map && rewriteHtmlWithMediaMap(liveBody, mediaState.map, { linkImgs: true, linkFiles: true, skipLinked: true }).changed);
+              const needsArtHeal = Boolean(autoLinkArticles && hasEligibleArticleLinksInHtml(liveBody, e.relFolder));
+              if (needsMedHeal || needsArtHeal) {
+                e._cachedLiveHtml = liveBody;
+                e._healOnly = true;
+                pass2Entries.push(e);
+              }
+            } catch (_) {}
+          }
+        }
+
+        if (pass2Entries.length === 0) {
+          addImportLog('⚡', 'Pass 2 skipped — 0 article(s) had pending cross-article links or unlinked media (all verified!).', '#047857');
+        } else {
+          setImportStatus(`Pass 2: Linking/healing ${pass2Entries.length} article(s)...`, 'info');
+          addImportLog('🔗', `Pass 2: Linking/healing ${pass2Entries.length}/${importState.pass1Manifest.length} article(s) with pending links or unlinked media...`, '#0369a1');
 
           const verifiedIndex = buildVerifiedArticleIndex(importState.pass1Manifest, []);
 
@@ -12050,8 +12071,8 @@ ${baseTag}
             let entryHadErr = false;
             let retryableErr = false;
             try {
-              let liveHtml = entry.preLinkHtml || '';
-              if (impApiReady && (entry.numericId || entry.articleId)) {
+              let liveHtml = entry._cachedLiveHtml || entry.preLinkHtml || '';
+              if (!entry._cachedLiveHtml && impApiReady && (entry.numericId || entry.articleId)) {
                 try {
                   const detailData = await egainApiGet(`/system/ws/v20/internal/kb/article/${encodeURIComponent(entry.numericId || entry.articleId)}/latest?$attribute=all&$lang=en-us&expandMacros=no`);
                   const dArt = Array.isArray(detailData.article) ? detailData.article[0] : (detailData.article || {});
@@ -12120,8 +12141,9 @@ ${baseTag}
                     await waitFor(() => {
                       const sHtml = readOpenArticleBodyHtml();
                       const v = verifyArticleLinksInSavedHtml(sHtml, rw.expectedTokens);
-                      lastVer = v;
-                      return v.ok;
+                      const medOk = !p2MediaHealed || verifySavedBodyMatchesInput(rw.html, sHtml).ok;
+                      lastVer = { ok: v.ok && medOk, missing: v.missing };
+                      return lastVer.ok;
                     }, timeoutMs, 150);
                     return lastVer;
                   };
