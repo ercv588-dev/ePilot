@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.3.3';
+  const VERSION = '9.3.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -9424,8 +9424,8 @@ ${baseTag}
       if (!keepAliveOn) return;
       tryDismissIdleSessionModal();
       keepAliveTickCount++;
-      // Every 16 ticks * 15s = 4 minutes
-      if (keepAliveTickCount >= 16) {
+      // Every 4 ticks * 15s = 1 minute
+      if (keepAliveTickCount >= 4) {
         keepAliveTickCount = 0;
         sendKeepAlivePing();
       }
