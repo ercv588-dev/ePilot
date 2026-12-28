@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.6.0';
+  const VERSION = '9.6.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1977,6 +1977,9 @@
         setTabProgress('overview', 100);
         updateStatsUI();
         renderLiveTree(false);
+        setStatus('');
+        updateAccuracyUI({ elapsed: formatDuration(getRunElapsedMs('overview')), viaApi: true, stopped: false, missedPending: 0 });
+        return;
       } else if (useApiMode) {
         const rootLevel = rootTr ? getFolderInfo(rootTr).level : 0;
         let folders = canResume
