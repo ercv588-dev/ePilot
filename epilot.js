@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.3.0';
+  const VERSION = '9.3.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4268,6 +4268,8 @@ window.addEventListener('message', (e) => {
       #${PANEL_ID} .egs-ver-btn.is-checking{opacity:0.85;}
       #${PANEL_ID} .egs-ver-btn.is-ok{background:rgba(16,185,129,0.34);border-color:rgba(167,243,208,0.8);color:#ecfdf5;}
       #${PANEL_ID} .egs-ver-btn.is-pulling{background:rgba(245,158,11,0.36);border-color:rgba(253,230,138,0.85);color:#fffbeb;}
+      #${PANEL_ID} #egs-keepalive.is-on{background:rgba(16,185,129,0.42);border-color:rgba(167,243,208,0.88);color:#ecfdf5;box-shadow:0 0 8px rgba(52,211,153,0.48);}
+      #${PANEL_ID} #egs-keepalive.is-on:hover{background:rgba(16,185,129,0.56);}
     </style>
     <div id="egs-resize-w" class="egs-resize-w" title="Drag to resize panel width"></div>
     <div id="egs-header" title="Drag to move · Double-click to minimize/restore" style="background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 100%);color:#ffffff;padding:10px 12px 10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none;flex-shrink:0;">
@@ -4279,6 +4281,7 @@ window.addEventListener('message', (e) => {
         <span id="egs-elapsed" style="display:none;font-size:11px;font-weight:600;color:#dbeafe;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
       </div>
       <div style="display:flex;gap:4px;align-items:center;">
+        <button id="egs-keepalive" class="egs-icon-btn" title="Keep eGain signed in: OFF (click to turn on)" aria-pressed="false"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></button>
         <button id="egs-preview" class="egs-icon-btn" title="Article Preview">${SVG.eye}</button>
         <button id="egs-close" class="egs-icon-btn" title="Close">${SVG.close}</button>
       </div>
@@ -4677,6 +4680,7 @@ window.addEventListener('message', (e) => {
     btnReset: panel.querySelector('#egs-reset'),
     btnPause: panel.querySelector('#egs-pause'),
     btnStop: panel.querySelector('#egs-stop'),
+    btnKeepAlive: panel.querySelector('#egs-keepalive'),
     btnPreview: panel.querySelector('#egs-preview'),
     btnRefresh: panel.querySelector('#egs-refresh'),
     btnClose: panel.querySelector('#egs-close'),
@@ -9351,8 +9355,124 @@ ${baseTag}
   document.addEventListener('mousedown', onDocMouseDownTabMenu);
   document.addEventListener('keydown', onDocKeyDownTabMenu);
 
+  const KEEPALIVE_STORAGE_KEY = 'epilot_keepalive_v1';
+  let keepAliveOn = false;
+  let keepAliveWorker = null;
+  let keepAliveInterval = null;
+  let keepAliveLastPingAt = 0;
+  let keepAliveTickCount = 0;
+
+  function updateKeepAliveBtnUI() {
+    if (!ui.btnKeepAlive) return;
+    ui.btnKeepAlive.classList.toggle('is-on', keepAliveOn);
+    ui.btnKeepAlive.setAttribute('aria-pressed', keepAliveOn ? 'true' : 'false');
+    if (keepAliveOn) {
+      const pingTxt = keepAliveLastPingAt ? ` · last ping ${new Date(keepAliveLastPingAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
+      ui.btnKeepAlive.title = `Keep eGain signed in: ON (pings every 4 min + auto-dismisses idle warning${pingTxt}) — click to turn off`;
+    } else {
+      ui.btnKeepAlive.title = 'Keep eGain signed in: OFF — click to prevent idle logouts';
+    }
+  }
+
+  function tryDismissIdleSessionModal() {
+    try {
+      const modals = Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i], [class*="dialog" i]'));
+      for (const m of modals) {
+        if (!isElVisible(m) || panel.contains(m)) continue;
+        const txt = cleanText(m.textContent || '');
+        if (!txt) continue;
+        if (!/session.*expir|inactiv|timed?\s*out|still\s+there|stay\s+signed\s+in|continue\s+session|extend.*session/i.test(txt)) continue;
+        const btns = Array.from(m.querySelectorAll('button, [role="button"], a, input[type="button"]')).filter((b) => isElVisible(b) && !panel.contains(b));
+        const stayBtn = btns.find((b) => /^(continue|stay\s*signed\s*in|keep\s*working|extend|yes|ok|resume)$/i.test(cleanText(b.textContent || b.value || '')));
+        if (stayBtn) {
+          stayBtn.click();
+          return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  async function sendKeepAlivePing() {
+    if (!keepAliveOn) return;
+    keepAliveLastPingAt = Date.now();
+    try {
+      // Harmless client activity signal to reset SPA idle timers
+      document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 1, clientY: 1 }));
+    } catch (_) {}
+    try {
+      // Lightweight same-origin session refresh (API if headers captured + web app root)
+      if (egainApiHeaders && Object.keys(egainApiHeaders).length > 0) {
+        fetch('/system/ws/v20/internal/kb/folder?limit=1', { method: 'GET', credentials: 'include', headers: egainApiHeaders, cache: 'no-store' }).catch(() => {});
+      }
+      fetch('/system/web/apps/kb/work/', { method: 'HEAD', credentials: 'include', cache: 'no-store' }).catch(() => {});
+    } catch (_) {}
+    updateKeepAliveBtnUI();
+  }
+
+  function stopKeepAliveLoop() {
+    if (keepAliveWorker) {
+      try { keepAliveWorker.terminate(); } catch (_) {}
+      keepAliveWorker = null;
+    }
+    if (keepAliveInterval) {
+      clearInterval(keepAliveInterval);
+      keepAliveInterval = null;
+    }
+  }
+
+  function startKeepAliveLoop() {
+    stopKeepAliveLoop();
+    keepAliveTickCount = 0;
+    sendKeepAlivePing();
+    const onTick = () => {
+      if (!keepAliveOn) return;
+      tryDismissIdleSessionModal();
+      keepAliveTickCount++;
+      // Every 16 ticks * 15s = 4 minutes
+      if (keepAliveTickCount >= 16) {
+        keepAliveTickCount = 0;
+        sendKeepAlivePing();
+      }
+    };
+    try {
+      const blob = new Blob(['setInterval(function(){postMessage(1);},15000);'], { type: 'application/javascript' });
+      const wUrl = URL.createObjectURL(blob);
+      const w = new Worker(wUrl);
+      URL.revokeObjectURL(wUrl);
+      w.onmessage = onTick;
+      keepAliveWorker = w;
+    } catch (_) {
+      keepAliveInterval = setInterval(onTick, 15000);
+    }
+  }
+
+  function setKeepAlive(enabled, notify = true) {
+    keepAliveOn = Boolean(enabled);
+    try { localStorage.setItem(KEEPALIVE_STORAGE_KEY, keepAliveOn ? '1' : '0'); } catch (_) {}
+    if (keepAliveOn) {
+      startKeepAliveLoop();
+      if (notify) showPanelToast('Stay Signed In: ON (pings eGain every 4 min)', 'ok');
+    } else {
+      stopKeepAliveLoop();
+      if (notify) showPanelToast('Stay Signed In: OFF', 'warn');
+    }
+    updateKeepAliveBtnUI();
+  }
+
+  if (ui.btnKeepAlive) {
+    ui.btnKeepAlive.addEventListener('click', () => setKeepAlive(!keepAliveOn, true));
+    try {
+      if (localStorage.getItem(KEEPALIVE_STORAGE_KEY) === '1') setKeepAlive(true, false);
+      else updateKeepAliveBtnUI();
+    } catch (_) {
+      updateKeepAliveBtnUI();
+    }
+  }
+
   const cleanupPanel = () => {
     state.stopRequested = true;
+    stopKeepAliveLoop();
     clearInterval(syncTimer);
     document.removeEventListener('mousedown', onDocMouseDownTabMenu);
     document.removeEventListener('keydown', onDocKeyDownTabMenu);
