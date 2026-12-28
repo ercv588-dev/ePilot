@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.5.4';
+  const VERSION = '9.5.5';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -5200,7 +5200,7 @@ window.addEventListener('message', (e) => {
       label: 'Scan & Review',
       bullets: [
         '100% REST API scan for exact folder & article counts in seconds',
-        'Peer-reviews HTML, SGO style, live Media Server & cross-article links',
+        'Peer-reviews HTML, style guide, live Media Server & cross-article links',
         'Exports Excel (.xlsx), HTML Report, JSON, Markdown & Review .zip',
       ],
     },
@@ -14166,7 +14166,7 @@ ${baseTag}
       pushFinding('Article linking', 'Empty or placeholder link', `${emptyHrefs.length} link(s) have empty or placeholder href: ${emptyHrefs.slice(0, 3).join('; ')}`, 'Link each anchor to its valid eGain article or media target, or remove unused anchor tags.', true);
     }
     if (styledLinks.length) {
-      pushFinding('Style / SGO', 'Linked text formatting', `${styledLinks.length} linked phrase(s) formatted with bold/italic tags. Example: ${styledLinks[0].slice(0, 80)}`, 'Do not italicize or bold words/phrases that link to an image, article, or file.');
+      pushFinding('Style Guide', 'Linked text formatting', `${styledLinks.length} linked phrase(s) formatted with bold/italic tags. Example: ${styledLinks[0].slice(0, 80)}`, 'Do not italicize or bold words/phrases that link to an image, article, or file.');
     }
     if (/\[[^\]]+\]\((https?:\/\/|\.\.\/|media\/)/i.test(raw)) {
       pushFinding('HTML', 'Markdown syntax', 'Raw Markdown link syntax [text](url) detected inside HTML.', 'Convert Markdown syntax to proper HTML <a> or <img> markup.');
@@ -14202,22 +14202,22 @@ ${baseTag}
       }
     }
 
-    // 11. SGO Style & Procedure checks (/develop-egain-content Sec 5A & 5B)
+    // 11. Style Guide & Procedure checks
     const legacyTags = Array.from(body.querySelectorAll('b, i'));
     if (legacyTags.length) {
-      pushFinding('Style / SGO', 'Semantic markup', `${legacyTags.length} non-semantic <b> or <i> tag(s) found.`, 'Use <em> for software UI labels and <strong> for physical buttons, switches, or controls instead of <i> or <b>.');
+      pushFinding('Style Guide', 'Semantic markup', `${legacyTags.length} non-semantic <b> or <i> tag(s) found.`, 'Use <em> for software UI labels and <strong> for physical buttons, switches, or controls instead of <i> or <b>.');
     }
 
     const spacedUnits = plain.match(/\b\d+(?:\.\d+)?(?:\s+|-)(?:V|VAC|VDC|A|Hz|kHz|MHz|W|kW|kVA|VA|mm|cm|m|g|kg|Pa|kPa|dB|°C|°F)\b/g);
     if (spacedUnits && spacedUnits.length) {
       const uniq = Array.from(new Set(spacedUnits)).slice(0, 6);
-      pushFinding('Style / SGO', 'Unit notation', `Spaced or hyphenated numeric-unit form(s): ${uniq.join(', ')}`, 'Close up numeric quantities with abbreviated/symbolic units (e.g., 5V, 32A, 19mm, 3kVA, 220VAC).');
+      pushFinding('Style Guide', 'Unit notation', `Spaced or hyphenated numeric-unit form(s): ${uniq.join(', ')}`, 'Close up numeric quantities with abbreviated/symbolic units (e.g., 5V, 32A, 19mm, 3kVA, 220VAC).');
     }
 
     const uiVerbMatches = plain.match(/\b(?:click\s+on|click\s+at|press\s+the\s+\w+\s+button|click\s+the\s+\w+\s+button)\b/gi);
     if (uiVerbMatches && uiVerbMatches.length) {
       const uniq = Array.from(new Set(uiVerbMatches)).slice(0, 4);
-      pushFinding('Style / SGO', 'UI action wording', `Non-SGO UI action wording: ${uniq.join(', ')}`, 'Use SGO action wording (e.g., Click Save, Press ON); omit "button" after a named button and avoid "click on" / "click at".');
+      pushFinding('Style Guide', 'UI action wording', `Non-standard UI action wording: ${uniq.join(', ')}`, 'Use standard UI action wording (e.g., Click Save, Press ON); omit "button" after a named button and avoid "click on" / "click at".');
     }
 
     const olSteps = Array.from(body.querySelectorAll('ol > li'));
@@ -14280,7 +14280,7 @@ ${baseTag}
           csvCell('Status'),
           csvCell('Entire article'),
           csvCell('No issues found.'),
-          csvCell('Article passed all automated eGain, SGO, media-linking, and article-linking checks.'),
+          csvCell('Article passed all automated eGain, style guide, media-linking, and article-linking checks.'),
         ].join(','));
       } else {
         for (const f of r.findings) {
