@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.4.2';
+  const VERSION = '9.5.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3078,7 +3078,21 @@
   .rep-card .tko-box.is-important { border-color: #1d4ed8; } .rep-card .tko-box.is-important .tko-box-hdr { background-color: #2563eb; }
   .rep-card div.product_info2 { margin-top: 40px; } .rep-card div.lit_name { font-weight: 400; margin-top: 40px; margin-bottom: 5px; } .rep-card div.lit_info { font-weight: 400; margin: 5px 0; } .rep-card div.lit_info2 { color: #64a539; font-weight: 400; margin: 5px 0; }
   .rep-card .tc-loc, .rep-card .tc-term, .rep-card .tc-value { font-style: italic; } .rep-card .tc-part, .rep-card .tc-ui { font-weight: 700; } .rep-card .tc-topic { color: #333333; font-variant: small-caps; } .rep-card .tc-ui-sec { text-transform: uppercase; } .rep-card .critical { color: red; font-weight: 700; } .rep-card code { display: inline; background-color: #bcbcbc; padding: 0 5px; }
-  @media print { .topbar, .pane:first-child, .splitter, .reader-head, .reader-bar, .props-grid, .rep-msg, .rep-code-pane, .rep-split-bar, .rep-lb { display: none !important; } html, body, .workspace, .pane, .reader-body, .reader-split, .rep-rend-pane { display: block !important; height: auto !important; overflow: visible !important; padding: 0 !important; background: #ffffff !important; } .rep-card { border: none !important; border-radius: 0 !important; box-shadow: none !important; max-width: none !important; padding: 12px 16px !important; background: #ffffff !important; } }
+  .rep-rv-box { max-width: 960px; margin: 0 auto 12px; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 10px; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 12px; color: #1e293b; box-shadow: 0 2px 8px rgba(15,23,42,0.05); }
+  .rep-rv-box.has-link-err { background: #fff1f2; border-color: #fda4af; }
+  .rep-rv-sum { list-style: none; cursor: pointer; padding: 8px 14px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px; user-select: none; color: #92400e; }
+  .rep-rv-box.has-link-err .rep-rv-sum { color: #9f1239; }
+  .rep-rv-sum::-webkit-details-marker { display: none; }
+  .rep-rv-list { border-top: 1px solid rgba(15,23,42,0.08); background: #ffffff; padding: 8px 14px; display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; }
+  .rep-rv-item { display: flex; flex-direction: column; gap: 2px; padding-bottom: 7px; border-bottom: 1px solid #f1f5f9; }
+  .rep-rv-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .rep-rv-cat { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 11px; color: #1d4ed8; }
+  .rep-rv-cat.is-link { color: #be123c; }
+  .rep-rv-ev { color: #334155; font-size: 11.5px; line-height: 1.4; }
+  .rep-rv-rec { color: #047857; font-size: 11px; line-height: 1.4; }
+  .tr-rv-pill { font-size: 9.5px; font-weight: 700; padding: 0 5px; border-radius: 999px; flex-shrink: 0; line-height: 16px; background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
+  .tr-rv-pill.is-link { background: #ffe4e6; color: #be123c; border-color: #fda4af; }
+  @media print { .topbar, .pane:first-child, .splitter, .reader-head, .reader-bar, .props-grid, .rep-msg, .rep-code-pane, .rep-split-bar, .rep-lb, .rep-rv-box { display: none !important; } html, body, .workspace, .pane, .reader-body, .reader-split, .rep-rend-pane { display: block !important; height: auto !important; overflow: visible !important; padding: 0 !important; background: #ffffff !important; } .rep-card { border: none !important; border-radius: 0 !important; box-shadow: none !important; max-width: none !important; padding: 12px 16px !important; background: #ffffff !important; } }
   .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--muted); text-align: center; padding: 24px; gap: 6px; }
   .rep-lb { position: fixed; inset: 0; background: rgba(15,23,42,0.68); backdrop-filter: blur(2px); display: none; align-items: center; justify-content: center; padding: 24px; z-index: 99999; }
   .rep-lb.open { display: flex; }
@@ -3116,6 +3130,7 @@
       </div>
       <div class="chips" id="chips">
         <button class="chip active" data-f="all">All</button>
+        <button class="chip" data-f="issues" id="chip-issues">Issues</button>
         <button class="chip" data-f="checkedout">Locked</button>
         <button class="chip" data-f="empty">Empty</button>
         <button class="chip" data-f="nonempty">Has Body</button>
@@ -3211,11 +3226,17 @@ document.getElementById('r-title').title = REPORT.rootPath || REPORT.rootName ||
 
 function renderTopRight() {
   document.getElementById('r-top-right').textContent = REPORT.exportedAt ? 'Exported ' + REPORT.exportedAt : '';
+  const issChip = document.getElementById('chip-issues');
+  if (issChip) {
+    const issCnt = REPORT.articles.filter(a => Array.isArray(a.reviewFindings) && a.reviewFindings.length > 0).length;
+    issChip.textContent = issCnt > 0 ? ('Issues (' + issCnt + ')') : 'Issues';
+  }
 }
 
 function getFilteredArticles() {
   const q = document.getElementById('q').value.toLowerCase().trim();
   return REPORT.articles.filter(a => {
+    if (activeFilter === 'issues' && !(Array.isArray(a.reviewFindings) && a.reviewFindings.length > 0)) return false;
     if (activeFilter === 'checkedout' && a.isCheckedOut !== 'Yes') return false;
     if (activeFilter === 'empty' && a.isEmpty !== 'TRUE') return false;
     if (activeFilter === 'nonempty' && a.isEmpty === 'TRUE') return false;
@@ -3313,17 +3334,22 @@ function renderTree(scrollActive = false) {
           const key = artKeyOf(a);
           const isAct = key === selectedArticleKey;
           const isLastA = aIdx === arts.length - 1;
+          const rvList = Array.isArray(a.reviewFindings) ? a.reviewFindings : [];
+          const rvHasLink = rvList.some(f => f && f.isLinkIssue);
+          const rvPill = rvList.length > 0
+            ? '<span class="tr-rv-pill' + (rvHasLink ? ' is-link' : '') + '" title="' + rvList.length + ' review comment(s)">' + rvList.length + '</span>'
+            : '';
           const dot = a.isEmpty === 'TRUE'
             ? '<span class="tr-dot tr-dot-err" title="Empty body"></span>'
             : a.isCheckedOut === 'Yes'
             ? '<span class="tr-dot tr-dot-warn" title="Locked: ' + esc(a.checkedOutBy || 'Yes') + '"></span>'
             : '';
-          const tip = [a.title, a.articleId, a.stage || 'Published', (a.wordCount || 0) + 'w'].filter(Boolean).join(' · ');
+          const tip = [a.title, a.articleId, a.stage || 'Published', (a.wordCount || 0) + 'w', rvList.length ? (rvList.length + ' comment(s)') : ''].filter(Boolean).join(' · ');
           return '<div class="tr-a-row' + (isAct ? ' active' : '') + '" data-art-key="' + esc(key) + '" title="' + esc(tip) + '">' +
             '<span style="position:absolute;top:0;height:' + (isLastA ? '13px' : '100%') + ';left:-10px;width:1px;background:#cbd5e1;pointer-events:none;"></span>' +
             '<span style="position:absolute;top:12.5px;left:-10px;width:10px;height:1px;background:#cbd5e1;pointer-events:none;"></span>' +
             '<span class="tr-a-l">' + docSvg + '<span class="tr-name">' + esc(a.title || '(Untitled)') + '</span></span>' +
-            dot +
+            rvPill + dot +
           '</div>';
         }).join('') + '</div>';
     } else if (arts.length > 0) {
@@ -3678,6 +3704,24 @@ function renderReader(a) {
         '</div>' +
         '<div class="rep-split-bar" id="rep-split-bar" title="Drag to resize · Double-click to reset"></div>' +
         '<div class="rep-rend-pane" id="rep-rend-pane">' +
+          (Array.isArray(a.reviewFindings) && a.reviewFindings.length > 0
+            ? (function() {
+                const lCnt = a.reviewFindings.filter(f => f && f.isLinkIssue).length;
+                const hdrTxt = 'Peer Review Comments (' + a.reviewFindings.length + (lCnt > 0 ? ' · ' + lCnt + ' link issue' + (lCnt === 1 ? '' : 's') : '') + ')';
+                return '<details class="rep-rv-box' + (lCnt > 0 ? ' has-link-err' : '') + '">' +
+                  '<summary class="rep-rv-sum"><span>' + esc(hdrTxt) + '</span><span style="font-size:10.5px;font-weight:600;opacity:0.8;">Click to expand</span></summary>' +
+                  '<div class="rep-rv-list">' +
+                    a.reviewFindings.map(f =>
+                      '<div class="rep-rv-item">' +
+                        '<div class="rep-rv-cat' + (f.isLinkIssue ? ' is-link' : '') + '">' + esc(f.category || 'Review') + (f.location ? ' · ' + esc(f.location) : '') + '</div>' +
+                        (f.evidence ? '<div class="rep-rv-ev">' + esc(f.evidence) + '</div>' : '') +
+                        (f.recommendation ? '<div class="rep-rv-rec">&#10140; ' + esc(f.recommendation) + '</div>' : '') +
+                      '</div>'
+                    ).join('') +
+                  '</div>' +
+                '</details>';
+              })()
+            : '') +
           '<div class="rep-card" id="rep-card" contenteditable="false" spellcheck="true"></div>' +
         '</div>' +
       '</div>' +
@@ -4107,7 +4151,21 @@ window.addEventListener('message', (e) => {
         relativeDepth: f.relativeDepth || 0,
         articleCount: f.articleCount || 0,
       })),
-      articles: state.articles.filter((a) => a.recordType === 'Article'),
+      articles: (() => {
+        const revByKey = new Map();
+        const revById = new Map();
+        for (const r of (reviewState.results || [])) {
+          if (!r) continue;
+          const k = `${r.articleId || ''}::${r.folderPath || ''}::${r.articleTitle || ''}`;
+          revByKey.set(k, r.findings || []);
+          if (r.articleId) revById.set(String(r.articleId), r.findings || []);
+        }
+        return state.articles.filter((a) => a.recordType === 'Article').map((a) => {
+          const k = `${a.articleId || ''}::${a.folderPath || ''}::${a.title || ''}`;
+          const findings = revByKey.get(k) || (a.articleId ? revById.get(String(a.articleId)) : null) || [];
+          return findings.length ? Object.assign({}, a, { reviewFindings: findings }) : a;
+        });
+      })(),
     });
 
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
@@ -4225,6 +4283,10 @@ window.addEventListener('message', (e) => {
       #${PANEL_ID} .egs-mini-pill.is-clickable{cursor:pointer;user-select:none;}
       #${PANEL_ID} .egs-mini-pill.is-clickable:hover{border-color:#93c5fd;background:#eff6ff;}
       #${PANEL_ID} .egs-mini-pill.is-on{border-color:#059669;background:#ecfdf5;box-shadow:0 0 0 2px rgba(5,150,105,0.14);}
+      #${PANEL_ID} .egs-log-jump{cursor:pointer;border-radius:5px;padding:1px 4px;margin:-1px -4px;transition:background 0.12s;}
+      #${PANEL_ID} .egs-log-jump:hover{background:#e0f2fe;text-decoration:underline;}
+      #${PANEL_ID} .egs-jump-toggle{width:22px;height:22px;border-radius:6px;border:1px solid #cbd5e1;background:#ffffff;color:#475569;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;}
+      #${PANEL_ID} .egs-jump-toggle:hover,#${PANEL_ID} .egs-jump-toggle.is-on{border-color:#2563eb;color:#2563eb;background:#eff6ff;}
       @keyframes egs-shimmer{0%{background-position:200% 0;}100%{background-position:-200% 0;}}
       #${PANEL_ID} #egs-bar{transition:width 0.28s ease,background 0.3s ease;}
       #${PANEL_ID} #egs-bar.egs-bar-run{background:linear-gradient(90deg,#2563eb 0%,#38bdf8 40%,#60a5fa 50%,#2563eb 100%) !important;background-size:200% 100% !important;animation:egs-shimmer 1.8s linear infinite;}
@@ -4319,6 +4381,11 @@ window.addEventListener('message', (e) => {
       <div class="egs-card" style="padding:7px 10px;display:flex;align-items:flex-start;gap:7px;background:#f1f5f9;">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
         <div id="egs-selected" title="(Click a folder in eGain)" style="font-size:11.5px;color:#334155;font-weight:500;word-break:break-word;flex:1;min-width:0;line-height:1.35;">(Click a folder in eGain)</div>
+        <button id="egs-jump-btn" type="button" class="egs-jump-toggle" title="Quick Jump to Article by ID">${SVG.search}</button>
+      </div>
+      <div id="egs-jump-bar" style="display:none;align-items:center;gap:5px;padding:5px 8px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:9px;">
+        <input id="egs-jump-input" type="text" placeholder="Article ID (e.g. KB-117140)..." style="flex:1;min-width:0;background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;border-radius:6px;padding:4px 8px;font-size:11.5px;outline:none;" />
+        <button id="egs-jump-go" type="button" class="egs-btn egs-btn-primary" style="padding:4px 10px;font-size:11px;flex-shrink:0;">Go</button>
       </div>
 
       <div id="egs-tab-wrap" style="position:relative;display:flex;align-items:center;gap:6px;">
@@ -4546,9 +4613,17 @@ window.addEventListener('message', (e) => {
         </div>
         <div id="egs-imp-med-info" style="display:none;border-radius:9px;padding:6px 9px;font-size:11px;line-height:1.35;border:1px solid #38bdf8;background:#f0f9ff;color:#0369a1;"></div>
 
-        <div id="egs-imp-tpl-box" class="egs-card" style="font-size:11px;color:#334155;line-height:1.35;padding:6px 10px;">
-          <div id="egs-imp-tpl-text"><span style="font-size:9.5px;text-transform:uppercase;letter-spacing:0.05em;color:#475569;font-weight:700;margin-right:6px;">Attributes</span><b style="color:#2563eb;">fLoadTKOTheme · Everyone · Auto Type</b> · opens on Article #1</div>
-          <button id="egs-imp-continue" class="egs-btn egs-btn-emerald" style="display:none;width:100%;margin-top:7px;">${SVG.play}<span>Continue Import (Use These Attributes)</span></button>
+        <div id="egs-imp-tpl-box" class="egs-card" style="font-size:11px;color:#334155;line-height:1.35;padding:6px 10px;display:flex;flex-direction:column;gap:5px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;">
+            <span style="font-size:9.5px;text-transform:uppercase;letter-spacing:0.05em;color:#475569;font-weight:700;white-space:nowrap;">Preset</span>
+            <select id="egs-imp-preset" style="flex:1;min-width:0;font-size:11px;padding:3px 6px;border-radius:6px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;">
+              <option value="">Capture on Article #1 (default)</option>
+            </select>
+            <button type="button" id="egs-imp-preset-save" class="egs-chip-btn" style="display:none;" title="Save captured attributes as a reusable preset">Save</button>
+            <button type="button" id="egs-imp-preset-del" class="egs-chip-btn" style="display:none;color:#be123c;" title="Delete selected preset">×</button>
+          </div>
+          <div id="egs-imp-tpl-text"><b style="color:#2563eb;">fLoadTKOTheme · Everyone · Auto Type</b> · opens on Article #1</div>
+          <button id="egs-imp-continue" class="egs-btn egs-btn-emerald" style="display:none;width:100%;margin-top:2px;">${SVG.play}<span>Continue Import (Use These Attributes)</span></button>
         </div>
 
         <div class="egs-card" style="display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:#1e293b;">
@@ -4657,6 +4732,7 @@ window.addEventListener('message', (e) => {
           <button id="egs-med-start" disabled class="egs-btn egs-btn-primary" style="opacity:0.45;" title="Link images, PDFs, DWGs, &amp; docs to Media Server">${SVG.apply}<span>Link Media</span></button>
           <button id="egs-med-link-articles" class="egs-btn egs-btn-sky" title="Resolve .htm links, Article IDs, &amp; authoring URLs to native eGainArticleLink (Save &amp; Check-In only — never auto-publishes)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Link Articles</span></button>
         </div>
+        <button id="egs-med-link-all" class="egs-btn egs-btn-emerald" style="width:100%;" title="Run Link Media first, then automatically run Link Articles (by Article ID) in one click">⚡ Link All (Media + Articles)</button>
         <div style="display:flex;gap:6px;">
           <button id="egs-med-reset" class="egs-btn egs-btn-soft" style="display:none;" title="Clear stopped progress">Reset</button>
           <button id="egs-med-pause" disabled class="egs-btn egs-btn-warn" style="flex:1;opacity:0.45;">Pause</button>
@@ -4701,6 +4777,10 @@ window.addEventListener('message', (e) => {
     toast: panel.querySelector('#egs-toast'),
     body: panel.querySelector('#egs-body'),
     selected: panel.querySelector('#egs-selected'),
+    jumpBtn: panel.querySelector('#egs-jump-btn'),
+    jumpBar: panel.querySelector('#egs-jump-bar'),
+    jumpInput: panel.querySelector('#egs-jump-input'),
+    jumpGo: panel.querySelector('#egs-jump-go'),
     optBody: panel.querySelector('#egs-opt-body'),
     optHtmlInCsv: panel.querySelector('#egs-opt-html'),
     optEmptyFolders: panel.querySelector('#egs-opt-empty-folders'),
@@ -4806,6 +4886,9 @@ window.addEventListener('message', (e) => {
     impMedInfo: panel.querySelector('#egs-imp-med-info'),
     impTplBox: panel.querySelector('#egs-imp-tpl-box'),
     impTplText: panel.querySelector('#egs-imp-tpl-text'),
+    impPreset: panel.querySelector('#egs-imp-preset'),
+    impPresetSave: panel.querySelector('#egs-imp-preset-save'),
+    impPresetDel: panel.querySelector('#egs-imp-preset-del'),
     impContinue: panel.querySelector('#egs-imp-continue'),
     impIncludeRoot: panel.querySelector('#egs-imp-include-root'),
     impSkipExisting: panel.querySelector('#egs-imp-skip-existing'),
@@ -4832,6 +4915,7 @@ window.addEventListener('message', (e) => {
     medScopeFolder: panel.querySelector('#egs-med-scope-folder'),
     medScopeArticle: panel.querySelector('#egs-med-scope-article'),
     medLinkArticles: panel.querySelector('#egs-med-link-articles'),
+    medLinkAll: panel.querySelector('#egs-med-link-all'),
     medExportBackup: panel.querySelector('#egs-med-export-backup'),
     medOpen: panel.querySelector('#egs-med-open'),
     medPaste: panel.querySelector('#egs-med-paste'),
@@ -4895,6 +4979,138 @@ window.addEventListener('message', (e) => {
     };
   }
   [ui.revLog, ui.impLog, ui.medLog, ui.actLog, ui.upLog].forEach(attachSmartLogScroll);
+
+  let quickToastTimer = null;
+  function flashQuickToast(msg, tone = 'info', ms = 2600) {
+    if (!ui.toast) return;
+    const styles = {
+      ok: 'background:#dcfce7;color:#047857;border-bottom:1px solid #86efac;',
+      warn: 'background:#fef3c7;color:#b45309;border-bottom:1px solid #fcd34d;',
+      error: 'background:#ffe4e6;color:#be123c;border-bottom:1px solid #fda4af;',
+      info: 'background:#e0f2fe;color:#0369a1;border-bottom:1px solid #7dd3fc;',
+    };
+    ui.toast.style.cssText = `display:block;padding:6px 12px;font-size:11px;font-weight:700;text-align:center;flex-shrink:0;${styles[tone] || styles.info}`;
+    ui.toast.textContent = msg;
+    clearTimeout(quickToastTimer);
+    if (ms > 0) quickToastTimer = setTimeout(() => { ui.toast.style.display = 'none'; }, ms);
+  }
+
+  function extractArticleIdFromLogText(text) {
+    const s = String(text || '');
+    const altMatch = s.match(/\b([A-Za-z][A-Za-z0-9]{1,7}-\d{4,})\b/);
+    if (altMatch) return altMatch[1];
+    const numMatch = s.match(/\b(\d{12,})\b/);
+    if (numMatch) return numMatch[1];
+    return '';
+  }
+
+  async function jumpToArticleById(rawId, newTab = false) {
+    const q = cleanText(rawId || '');
+    if (!q) return;
+    flashQuickToast(`Opening ${q}...`, 'info', 4000);
+    const kbBaseMatch = window.location.pathname.match(/^(\/system\/web\/apps\/kb\/work\/[^/]+)/i);
+    const kbBase = kbBaseMatch ? kbBaseMatch[1] : '/system/web/apps/kb/work/Service';
+
+    const navigateTo = (url, label) => {
+      if (newTab) {
+        window.open(url, '_blank', 'noopener');
+        flashQuickToast(`Opened ${label} in new tab`, 'ok', 2200);
+      } else {
+        window.history.pushState({}, '', url);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        flashQuickToast(`Jumped to ${label}`, 'ok', 2000);
+      }
+    };
+
+    // 1. Check in-memory scanned articles first
+    const qLow = q.toLowerCase();
+    const cached = (state.articles || []).find((a) =>
+      a && a.recordType === 'Article' && (
+        String(a.articleId || '').toLowerCase() === qLow ||
+        String(a.numericId || '') === q
+      ) && a.articleUrl && /\/article\/\d+/.test(a.articleUrl)
+    );
+    if (cached) {
+      navigateTo(cached.articleUrl, cached.articleId || q);
+      return;
+    }
+
+    // 2. Derive numeric ID (directly or from tenant prefix + altId numeric suffix)
+    let candNumericId = /^\d{8,}$/.test(q) ? q : '';
+    if (!candNumericId) {
+      const mNum = q.match(/-(\d{4,})$/);
+      if (mNum) {
+        const suffix = mNum[1];
+        const sampleNum =
+          parseArticleIdFromUrl() ||
+          parseFolderIdFromUrl() ||
+          ((state.folders || []).find((f) => f && /^\d{10,}$/.test(String(f.folderId || ''))) || {}).folderId ||
+          '';
+        if (sampleNum && sampleNum.length > suffix.length) {
+          candNumericId = sampleNum.slice(0, sampleNum.length - suffix.length) + suffix;
+        }
+      }
+    }
+
+    if (!candNumericId) {
+      flashQuickToast(`Could not resolve "${q}" — click any folder or article in eGain first.`, 'warn', 3500);
+      return;
+    }
+
+    try {
+      const data = await egainApiGet(`/system/ws/v20/internal/kb/article/${encodeURIComponent(candNumericId)}/latest?$attribute=all&$lang=en-us&expandMacros=no`);
+      const art = (data && data.article && data.article[0]) || data;
+      const verifiedId = String((art && art.id) || candNumericId);
+      const altId = art ? extractAltIdFromApiArticle(art) : q;
+      if (!/^\d{8,}$/.test(q) && altId && altId.toLowerCase() !== qLow) {
+        flashQuickToast(`ID mismatch: expected ${q}, found ${altId}.`, 'warn', 3500);
+        return;
+      }
+      const fId =
+        (art && art.folder && art.folder.id) ||
+        (art && art.parentFolder && art.parentFolder.id) ||
+        (art && art.folderId) ||
+        parseFolderIdFromUrl() ||
+        '';
+      const targetUrl = fId
+        ? `${window.location.origin}${kbBase}/folder/${fId}/article/${verifiedId}`
+        : `${window.location.origin}${kbBase}/article/${verifiedId}`;
+      navigateTo(targetUrl, altId || verifiedId);
+    } catch (_) {
+      flashQuickToast(`Article "${q}" not found or inaccessible.`, 'error', 3500);
+    }
+  }
+
+  function enhanceLogRowWithArticleJump(row, text) {
+    if (!row) return;
+    const foundId = extractArticleIdFromLogText(text);
+    if (!foundId) return;
+    row.classList.add('egs-log-jump');
+    row.title = `Click to open ${foundId} in eGain (Ctrl+Click for new tab)`;
+    row.addEventListener('click', (ev) => {
+      if (window.getSelection && String(window.getSelection()).trim()) return;
+      jumpToArticleById(foundId, ev.ctrlKey || ev.metaKey);
+    });
+  }
+
+  if (ui.jumpBtn && ui.jumpBar && ui.jumpInput && ui.jumpGo) {
+    ui.jumpBtn.addEventListener('click', () => {
+      const open = ui.jumpBar.style.display !== 'flex';
+      ui.jumpBar.style.display = open ? 'flex' : 'none';
+      ui.jumpBtn.classList.toggle('is-on', open);
+      if (open) { ui.jumpInput.focus(); ui.jumpInput.select(); }
+    });
+    const runJump = (ev) => {
+      const val = cleanText(ui.jumpInput.value);
+      if (!val) return;
+      jumpToArticleById(val, Boolean(ev && (ev.ctrlKey || ev.metaKey)));
+    };
+    ui.jumpGo.addEventListener('click', runJump);
+    ui.jumpInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); runJump(e); }
+      else if (e.key === 'Escape') { ui.jumpBar.style.display = 'none'; ui.jumpBtn.classList.remove('is-on'); }
+    });
+  }
 
   let currentTab = 'import';
   let lastToolTab = 'import';
@@ -5292,6 +5508,7 @@ window.addEventListener('message', (e) => {
     const row = document.createElement('div');
     row.style.cssText = `display:flex;gap:6px;align-items:flex-start;color:${darkMap[color] || color};line-height:1.35;word-break:break-word;`;
     row.innerHTML = `<span style="display:inline-flex;margin-top:1px;flex-shrink:0;">${logIconHtml(icon)}</span><span>${escapeHtml(text)}</span>`;
+    enhanceLogRowWithArticleJump(row, text);
     ui.actLog.appendChild(row);
     if (ui.actLog.__smartScrollAfterAppend) ui.actLog.__smartScrollAfterAppend(); else ui.actLog.scrollTop = ui.actLog.scrollHeight;
     actionState.logEntries.push({ time: new Date().toISOString(), status: icon, text });
@@ -6114,7 +6331,7 @@ window.addEventListener('message', (e) => {
     return false;
   }
 
-  async function runLinkArticlesBulkAction(resume = false) {
+  async function runLinkArticlesBulkAction(resume = false, skipConfirm = false) {
     if (state.running) return;
     const isSingleArticle = !resume && mediaState.scope === 'article';
     const canResume = !isSingleArticle && resume && mediaState.stoppedMidRun && mediaState.activeMode === 'articles' && mediaState.folders.length > 0 && mediaState.resumeIndex < mediaState.folders.length;
@@ -6135,7 +6352,7 @@ window.addEventListener('message', (e) => {
       const scopeDesc = isSingleArticle
         ? `Current Open Article (ID: ${openArtId})`
         : `${rootPath} (and all subfolders)`;
-      if (!window.confirm(
+      if (!skipConfirm && !window.confirm(
         `ePilot: Link Articles (by Article ID) in:\n\n${scopeDesc}\n\n• Resolves href="<Article ID>" links to native eGainArticleLink markup (works across any folder in eGain).\n• Preserves link text, media links, and existing native links.\n• Flags unresolved Article IDs without guessing.\n• Save & Check-In ONLY (never auto-publishes).\n• Never overwrites another author's checkout.\n\nClick OK to proceed.`
       )) {
         return;
@@ -7139,6 +7356,7 @@ window.addEventListener('message', (e) => {
     const row = document.createElement('div');
     row.style.cssText = `display:flex;gap:6px;align-items:flex-start;color:${darkMap[color] || color};line-height:1.35;word-break:break-word;`;
     row.innerHTML = `<span style="display:inline-flex;margin-top:1px;flex-shrink:0;">${logIconHtml(icon)}</span><span>${escapeHtml(text)}</span>`;
+    enhanceLogRowWithArticleJump(row, text);
     ui.upLog.appendChild(row);
     if (ui.upLog.__smartScrollAfterAppend) ui.upLog.__smartScrollAfterAppend(); else ui.upLog.scrollTop = ui.upLog.scrollHeight;
     uploadState.logEntries.push({ time: new Date().toISOString(), status: icon, text });
@@ -9907,6 +10125,7 @@ ${baseTag}
     const row = document.createElement('div');
     row.style.cssText = `display:flex;gap:6px;align-items:flex-start;color:${darkMap[color] || color};line-height:1.35;word-break:break-word;`;
     row.innerHTML = `<span style="display:inline-flex;margin-top:1px;flex-shrink:0;">${logIconHtml(icon)}</span><span>${escapeHtml(text)}</span>`;
+    enhanceLogRowWithArticleJump(row, text);
     ui.impLog.appendChild(row);
     if (ui.impLog.__smartScrollAfterAppend) ui.impLog.__smartScrollAfterAppend(); else ui.impLog.scrollTop = ui.impLog.scrollHeight;
     importState.logEntries.push({ time: new Date().toISOString(), status: icon, text });
@@ -10650,6 +10869,7 @@ ${baseTag}
     importState.capturedTemplate = captured;
     const summary = captured.map((a) => `${a.name}: ${a.value}`).join(' · ');
     setImportTemplateBanner(`<b>&#9989; Template captured (${captured.length}):</b> ${escapeHtml(summary)}`, 'done', false);
+    if (ui.impPresetSave) ui.impPresetSave.style.display = 'inline-flex';
     addImportLog('📋', `Captured template attributes: ${summary}`, '#0369a1');
     return captured;
   }
@@ -11083,7 +11303,12 @@ ${baseTag}
       importState.startedAt = Date.now();
       importState.resumeIndex = 0;
       importState.doneKeys = new Set();
-      importState.capturedTemplate = null;
+      const activePreset = getSelectedAttrPreset();
+      importState.capturedTemplate = activePreset ? activePreset.attrs.map((a) => ({ ...a })) : null;
+      if (activePreset) {
+        const pSum = activePreset.attrs.map((a) => `${a.name}: ${a.value}`).join(' · ');
+        setImportTemplateBanner(`<b>&#9889; Using Preset "${escapeHtml(activePreset.name)}":</b> ${escapeHtml(pSum)}`, 'done', false);
+      }
       importState.logEntries = [];
       importState.pass1Manifest = [];
       importState.preChangeBackup = { savedAt: new Date().toISOString(), mode: 'import-pass2-link', rootPath: destPath, articles: [] };
@@ -12063,6 +12288,131 @@ ${baseTag}
   ui.impPick.addEventListener('click', () => ui.impDir.click());
   if (ui.impZipPick && ui.impZip) ui.impZipPick.addEventListener('click', () => ui.impZip.click());
 
+  const ATTR_PRESETS_KEY = 'epilot_attr_presets_v1';
+  function loadAttrPresets() {
+    try {
+      const raw = localStorage.getItem(ATTR_PRESETS_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr.filter((p) => p && p.name && Array.isArray(p.attrs)) : [];
+    } catch (_) { return []; }
+  }
+  function saveAttrPresets(arr) {
+    try { localStorage.setItem(ATTR_PRESETS_KEY, JSON.stringify(arr.slice(0, 20))); } catch (_) {}
+  }
+  function getSelectedAttrPreset() {
+    if (!ui.impPreset || !ui.impPreset.value) return null;
+    return loadAttrPresets().find((p) => p.name === ui.impPreset.value) || null;
+  }
+  function renderAttrPresetsDropdown(selectName = '') {
+    if (!ui.impPreset) return;
+    const prev = selectName || ui.impPreset.value || '';
+    const presets = loadAttrPresets();
+    ui.impPreset.innerHTML = '<option value="">Capture on Article #1 (default)</option>' +
+      presets.map((p) => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.name)}</option>`).join('');
+    if (prev && presets.some((p) => p.name === prev)) ui.impPreset.value = prev;
+    const sel = getSelectedAttrPreset();
+    if (ui.impPresetDel) ui.impPresetDel.style.display = sel ? 'inline-flex' : 'none';
+    if (sel) {
+      const pSum = sel.attrs.map((a) => `${a.name}: ${a.value}`).join(' · ');
+      setImportTemplateBanner(`<b>&#9889; Preset "${escapeHtml(sel.name)}" (0-pause):</b> ${escapeHtml(pSum)}`, 'done', false);
+    } else if (!importState.capturedTemplate) {
+      setImportTemplateBanner('<b style="color:#2563eb;">fLoadTKOTheme · Everyone · Auto Type</b> · opens on Article #1', 'info', false);
+    }
+  }
+  if (ui.impPreset) {
+    renderAttrPresetsDropdown();
+    ui.impPreset.addEventListener('change', () => renderAttrPresetsDropdown(ui.impPreset.value));
+  }
+  if (ui.impPresetSave) {
+    ui.impPresetSave.addEventListener('click', () => {
+      if (!importState.capturedTemplate || !importState.capturedTemplate.length) return;
+      const defName = importState.capturedTemplate.filter((a) => /region|cert|access/i.test(a.name)).map((a) => a.value).join(' · ') || 'My Preset';
+      const name = cleanText(window.prompt('Save Custom Attributes preset as:', defName) || '');
+      if (!name) return;
+      const presets = loadAttrPresets().filter((p) => p.name !== name);
+      presets.unshift({ name, attrs: importState.capturedTemplate.map((a) => ({ name: a.name, value: a.value })) });
+      saveAttrPresets(presets);
+      renderAttrPresetsDropdown(name);
+      showPanelToast(`Saved preset "${name}"`, 'ok');
+    });
+  }
+  if (ui.impPresetDel) {
+    ui.impPresetDel.addEventListener('click', () => {
+      const sel = getSelectedAttrPreset();
+      if (!sel) return;
+      saveAttrPresets(loadAttrPresets().filter((p) => p.name !== sel.name));
+      renderAttrPresetsDropdown('');
+      showPanelToast(`Deleted preset "${sel.name}"`, 'warn');
+    });
+  }
+
+  function computeImportReadinessHtml() {
+    if (!importState.items || !importState.items.length) return '';
+    const pkgByRel = new Set();
+    const pkgByFile = new Map();
+    for (const it of importState.items) {
+      const rf = it.relFolderParts.slice(1).join('/');
+      const rp = rf ? `${rf}/${it.fileName}` : it.fileName;
+      pkgByRel.add(rp.toLowerCase());
+      const fl = it.fileName.toLowerCase();
+      pkgByFile.set(fl, (pkgByFile.get(fl) || 0) + 1);
+    }
+    const localMediaSet = new Set((importState.mediaItems || []).map((m) => m.fileName.toLowerCase()));
+    const hasLocalMediaSet = localMediaSet.size > 0;
+    let artTotal = 0, artOk = 0, artBad = 0;
+    let medTotal = 0, medOk = 0;
+    const medMissing = new Set();
+    for (const it of importState.items) {
+      const raw = String(it.rawText || '');
+      if (!raw.trim()) continue;
+      const div = document.createElement('div');
+      div.innerHTML = raw;
+      const srcRf = it.relFolderParts.slice(1).join('/');
+      for (const a of Array.from(div.querySelectorAll('a[href]'))) {
+        const href = (a.getAttribute('href') || '').trim();
+        if (!href || /^(#|mailto:|javascript:|tel:|void\()/i.test(href)) continue;
+        if (/\.html?(\?|#|$)/i.test(href) && !/^https?:\/\//i.test(href)) {
+          artTotal++;
+          const res = resolveRelativeHtmHref(href, srcRf);
+          if (res.eligible && !res.error) {
+            const exactOk = pkgByRel.has(res.resolvedRelPath.toLowerCase());
+            const bareOk = res.isBareFileName && pkgByFile.get(res.fileName.toLowerCase()) === 1;
+            if (exactOk || bareOk) artOk++; else artBad++;
+          } else artBad++;
+        } else if (!/^https?:\/\//i.test(href) && /\.(pdf|dwg|dxf|docx?|xlsx?|xlsm|pptx?|zip|mp4|png|jpe?g|gif|svg|webp)(\?|#|$)/i.test(href)) {
+          medTotal++;
+          const base = extractMediaBasename(href).toLowerCase();
+          if (hasLocalMediaSet) { if (localMediaSet.has(base)) medOk++; else if (base) medMissing.add(extractMediaBasename(href)); }
+        }
+      }
+      for (const img of Array.from(div.querySelectorAll('img[src]'))) {
+        const src = (img.getAttribute('src') || '').trim();
+        if (!src || /^(data:|https?:\/\/)/i.test(src)) continue;
+        medTotal++;
+        const base = extractMediaBasename(src).toLowerCase();
+        if (hasLocalMediaSet) { if (localMediaSet.has(base)) medOk++; else if (base) medMissing.add(extractMediaBasename(src)); }
+      }
+    }
+    const bits = [];
+    if (artTotal > 0) bits.push(`🔗 ${artTotal} article link(s) (${artOk} ready${artBad ? `, ${artBad} check` : ''})`);
+    if (medTotal > 0) {
+      if (hasLocalMediaSet) bits.push(`🖼️ ${medTotal} media ref(s) (${medOk} matched${medMissing.size ? `, ${medMissing.size} missing` : ''})`);
+      else bits.push(`🖼️ ${medTotal} media ref(s)`);
+    }
+    return bits.length ? `<div id="egs-imp-readiness" style="font-size:10px;margin-top:3px;opacity:0.92;">${bits.join(' · ')}</div>` : '';
+  }
+
+  function refreshImportReadinessBadge() {
+    if (!ui.impInfo || ui.impInfo.style.display === 'none') return;
+    const old = ui.impInfo.querySelector('#egs-imp-readiness');
+    if (old) old.remove();
+    const html = computeImportReadinessHtml();
+    if (html) {
+      const host = ui.impInfo.querySelector('div[style*="min-width:0"]') || ui.impInfo;
+      host.insertAdjacentHTML('beforeend', html);
+    }
+  }
+
   function finalizeImportPreflight(items, folderSet, preflightErrors, preflightWarnings, sourceLabel = '') {
     items.sort((a, b) => `${a.relFolderKey}/${a.fileName}`.localeCompare(`${b.relFolderKey}/${b.fileName}`, undefined, { numeric: true }));
     importState.rootFolderName = (items[0] && items[0].relFolderParts[0]) || sourceLabel || 'Selected Folder';
@@ -12102,6 +12452,7 @@ ${baseTag}
       if (chgOk) chgOk.addEventListener('click', () => { if (impPickRow) impPickRow.style.display = 'flex'; });
       setImportStatus(`Preflight passed! Select your eGain target folder and click Import.`, 'info');
     }
+    if (preflightErrors.length === 0) refreshImportReadinessBadge();
     updateImportButtons();
   }
 
@@ -12201,6 +12552,7 @@ ${baseTag}
     ui.impMedInfo.style.display = 'none';
     ui.impMedClear.style.display = 'none';
     if (impMedRow) impMedRow.style.display = 'flex';
+    refreshImportReadinessBadge();
   });
   ui.impMedDir.addEventListener('change', (e) => {
     const junk = new Set(['.ds_store', 'thumbs.db', 'desktop.ini']);
@@ -12244,6 +12596,7 @@ ${baseTag}
     if (ui.impAutoMediaLbl) {
       ui.impAutoMediaLbl.innerHTML = `Auto-link media (<b style="color:#0369a1;">${escapeHtml(importState.mediaRootName)}</b> · upload &amp; link)`;
     }
+    refreshImportReadinessBadge();
     e.target.value = '';
   });
   ui.impContinue.addEventListener('click', () => {
@@ -12423,6 +12776,7 @@ ${baseTag}
     const row = document.createElement('div');
     row.style.cssText = `display:flex;gap:6px;align-items:flex-start;color:${fg};line-height:1.35;word-break:break-word;`;
     row.innerHTML = `<span style="display:inline-flex;margin-top:1px;flex-shrink:0;">${logIconHtml(icon)}</span><span>${escapeHtml(text)}</span>`;
+    enhanceLogRowWithArticleJump(row, text);
     ui.medLog.appendChild(row);
     if (ui.medLog.__smartScrollAfterAppend) ui.medLog.__smartScrollAfterAppend(); else ui.medLog.scrollTop = ui.medLog.scrollHeight;
   }
@@ -12488,6 +12842,10 @@ ${baseTag}
         : (canResumeArts
           ? `${SVG.play}<span>Resume (${mediaState.resumeIndex}/${mediaState.folders.length})</span>`
           : `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Link Articles</span>`);
+    }
+    if (ui.medLinkAll) {
+      ui.medLinkAll.disabled = state.running;
+      ui.medLinkAll.style.opacity = state.running ? '0.45' : '1';
     }
     if (ui.medScopeFolder) {
       ui.medScopeFolder.disabled = state.running;
@@ -13316,9 +13674,51 @@ ${baseTag}
   ui.medFolder.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !ui.medStart.disabled) ui.medStart.click();
   });
+  async function runLinkAllMediaAndArticles() {
+    if (state.running) return;
+    const isSingle = mediaState.scope === 'article';
+    const rootTr = getSelectedFolderRow();
+    const openArtId = parseArticleIdFromUrl();
+    if (isSingle && !openArtId) {
+      setMediaStatus('Open an article in eGain first (or switch Scope to Folder).', 'warn');
+      return;
+    }
+    if (!isSingle && !rootTr) {
+      setMediaStatus('Select a folder in eGain first.', 'error');
+      return;
+    }
+    const hasMediaTarget = Boolean(
+      (ui.medFolder && cleanText(ui.medFolder.value)) ||
+      (mediaState.map && mediaState.map.files && Object.keys(mediaState.map.files).length > 0)
+    );
+    const scopeDesc = isSingle
+      ? `Current Open Article (ID: ${openArtId})`
+      : `${computeFolderPath(rootTr) || getFolderInfo(rootTr).name} (and all subfolders)`;
+    if (!window.confirm(
+      `ePilot: Link All (Media + Articles) in:\n\n${scopeDesc}\n\n` +
+      (hasMediaTarget
+        ? `1. Link Media using Media Server folder "${cleanText(ui.medFolder ? ui.medFolder.value : '') || (mediaState.map && mediaState.map.folderName) || ''}"\n2. Link Articles (by Article ID, Save & Check-In only)\n\n`
+        : `1. No Media Server folder entered — skipping Link Media\n2. Link Articles (by Article ID, Save & Check-In only)\n\n`) +
+      `Click OK to run both in one pass.`
+    )) {
+      return;
+    }
+    if (hasMediaTarget) {
+      await runLinkMedia(false);
+      if (state.stopRequested || state.running) return;
+      await sleep(250);
+    }
+    if (!state.stopRequested && !state.running) {
+      await runLinkArticlesBulkAction(false, true);
+    }
+  }
+
   ui.medStart.addEventListener('click', () => runLinkMedia(mediaState.stoppedMidRun && mediaState.activeMode === 'media'));
   if (ui.medLinkArticles) {
     ui.medLinkArticles.addEventListener('click', () => runLinkArticlesBulkAction(mediaState.stoppedMidRun && mediaState.activeMode === 'articles'));
+  }
+  if (ui.medLinkAll) {
+    ui.medLinkAll.addEventListener('click', () => runLinkAllMediaAndArticles());
   }
   if (ui.medScopeFolder) {
     ui.medScopeFolder.addEventListener('click', () => {
@@ -13423,6 +13823,7 @@ ${baseTag}
     row.setAttribute('data-rv-kind', kind);
     row.style.cssText = `display:flex;gap:6px;align-items:flex-start;line-height:1.35;color:${color};word-break:break-word;`;
     row.innerHTML = `<span style="display:inline-flex;margin-top:1px;flex-shrink:0;">${logIconHtml(icon)}</span><span>${escapeHtml(text)}</span>`;
+    enhanceLogRowWithArticleJump(row, text);
     ui.revLog.appendChild(row);
     if (revLogFilter !== 'all') applyReviewLogFilter();
     if (ui.revLog.__smartScrollAfterAppend) ui.revLog.__smartScrollAfterAppend(); else ui.revLog.scrollTop = ui.revLog.scrollHeight;

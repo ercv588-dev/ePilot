@@ -1,6 +1,6 @@
-# ePilot (eGain Knowledge Hub Automation & Scanner Suite)
+# ePilot & eView (eGain Knowledge Hub Automation, Preview & Review Suite)
 
-A zero-install, pure vanilla JavaScript bookmarklet suite (**v8.0.1**) for **eGain AI Knowledge Hub**. Features a crisp **High-Contrast Daylight Modern Light UI**, a 5-tool **Tool Selector** (`Import Flow`, `Media Linker`, `Bulk Actions`, `Excel Update`, `Scan & Review`) paired with a dedicated **Live Tree** view, **REST API acceleration**, **Auto-Updating Bookmarklet + 1-click `↻` Update Check**, and full **Pause / Resume / Stop** recovery across every workflow.
+A zero-install, pure vanilla JavaScript bookmarklet suite (**ePilot v9.5.0** + **eView v2.3.0**) for **eGain AI Knowledge Hub**. Features a crisp **High-Contrast Daylight Modern Light UI**, a 5-tool **Tool Selector** (`Import Flow`, `Media & Article Linker`, `Bulk Actions`, `Excel Update`, `Scan & Review`) paired with a dedicated **Live Tree** view, **Official TKO Theme Article & Folder Preview**, **Session Keep-Alive**, **REST API acceleration**, **Auto-Updating Bookmarklets**, and full **Pause / Resume / Stop** recovery across every workflow.
 
 Works on **Chrome, Edge, Firefox, and Safari** across **Windows and macOS** — no Python, Node.js, or admin privileges required.
 
@@ -20,12 +20,15 @@ Works on **Chrome, Edge, Firefox, and Safari** across **Windows and macOS** — 
 ## Core Tools
 
 ### 1. Import Flow
-- Creates full nested folder hierarchies and HTML articles directly from a local folder or `.zip` package with built-in preflight validation.
-- Captures **Custom Attributes** once on Article #1 (auto-continues hands-free as soon as you finish), and supports optional **Media Server** folder upload + automatic media linking in the same run.
-- **Smart Re-Run / Idempotent Skip:** Re-running on an existing target folder skips already-uploaded media, reuses existing folders, skips existing articles (auto-dismissing eGain conflict/cancel modals), and automatically checks in or publishes any existing Checked-Out drafts.
+- Creates full nested folder hierarchies and HTML articles directly from a local folder or `.zip` package with built-in preflight validation, **Preflight Link & Media Readiness Check** (`🔗 N article link(s) · 🖼️ N media ref(s)`), and support for intentionally empty placeholder `.htm` files.
+- **Saved Custom Attribute Presets:** Capture Custom Attributes once on Article #1 or save reusable named presets (`localStorage`) for **0-pause hands-free imports**.
+- **2-Pass Media & Article Linking:** Automatically uploads & links local media (images, PDFs, DWGs, Office docs) and resolves bare `Article Name.htm` cross-references across all imported subfolders to native `eGainArticleLink` markup.
+- **Auto Self-Heal & Smart Re-Run:** Automatically runs a 1-round self-heal pass to retry transient Pass 1 / Pass 2 errors without needing a manual re-run, and idempotently skips already-created folders/articles on re-runs.
 
-### 2. Media Linker
-- Links local images, PDFs (`class="pdf"`), and DWGs (`class="dwg"`) inside existing eGain articles to **eGain Media Server** URLs.
+### 2. Media & Article Linker
+- Links local images, PDFs (`class="pdf"`), schematic PDFs (`class="dwg"`), and Office docs inside existing eGain articles to **eGain Media Server** URLs, and resolves bare Article IDs (`href="<Article ID>"`) to native `eGainArticleLink` markup across any folder in eGain.
+- **`Folder` | `This Article` Scope Toggle:** Run across an entire folder tree or target only the currently open article.
+- **1-Click `Link All (Media + Articles)`:** Chains Media Linking and Article Linking in a single pass with one upfront confirmation.
 - Uses **REST API pre-filtering** to skip already-linked articles in milliseconds, plus a standalone Media Server folder upload mode.
 
 ### 3. Bulk Actions
@@ -38,21 +41,20 @@ Works on **Chrome, Edge, Firefox, and Safari** across **Windows and macOS** — 
 - Includes read-only **Preview** dry-run mode and exports a timestamped `.csv` audit log.
 
 ### 5. Scan & Review
-- Crawls every subfolder and article in **one single pass** (REST API accelerated with automatic DOM fallback), simultaneously building a full inventory and auditing each article against HTML, style-guide, media-link, and article-link checks.
+- Crawls every subfolder and article in **one single pass** (REST API accelerated with automatic DOM fallback), simultaneously building a full inventory and auditing each article against HTML, style-guide, media-link, and article-link checks (recognizing valid native `eGainArticleLink` markup and flagging authoring-only URLs).
 - **Click-to-Filter Metric Cards:** Click **Comments**, **Link Issues**, or **Clean** to filter the live review log instantly.
-- **One-Click Exports** (with tactile `✓ Saved!` / `✓ Copied!` button feedback):
-  - **Download Review (`.zip`)** — `Article_Review_Register.csv` + individual `<ArticleID>_<Title>_Review.csv` for **every** scanned article (including 0-issue articles).
-  - **Excel (`.xlsx`)** — Multi-tab workbook (**Summary**, **Articles**, **Folders**) with frozen headers, AutoFilter, exact text IDs, and clickable `Article URL` links.
-  - **HTML Report** — Self-contained 3-pane offline eGain-style viewer with collapsible tree, search, Rendered / Plain Text / Raw HTML views, and keyboard navigation.
-  - **Full JSON** & **Copy Markdown**.
+- **Folder Preview (Interactive HTML Viewer):** 3-pane offline & live-editable viewer styled with the official TKO theme CSS, featuring collapsible **Inline Peer Review Comments**, an **`Issues` filter chip**, split HTML/Rendered editing, and **Download PDF**.
+- **One-Click Exports:** **Download Review (`.zip`)**, **Scan (`.xlsx`)**, **Folder Preview**, **Full JSON**, and **Copy Markdown**.
 
 ---
 
 ## Interface & Quality-of-Life Highlights
 
-- **Premium Live Tree:** Custom vector SVG icons, true `├─` / `└─` branch connectors, single-spotlight active highlight, recursive folder collapse/expand on click, inline **`🔍` quick-search**, `All` / `Errors` filter pills, live folder & article counters, and an auto-hiding circular **`↑`/`↓` Jump-to-Active** button.
-- **Live Running Indicators:** Vibrant primary buttons with spinning status icons (`Importing to eGain...`, `Linking Media...`, `Checking-In...`, `Updating eGain...`, `Scanning & Reviewing...`), a subtle shimmering progress bar (turns emerald green at 100%), live header timer + ETA (`~2m left`), live browser tab-title progress, and a gentle completion chime.
-- **Workspace Comfort:** Draggable floating panel with saved position, smooth drag-left-edge width resizing (`380px`–`560px`), double-click header to minimize/restore, mouse-wheel Tool Selector switching, `Esc` to dismiss dropdowns/search, click-to-copy error log entries, and automatic dismissal of transient eGain error banners.
+- **Session Keep-Alive (ePilot & eView):** Built-in background Keep-Alive shield toggle in ePilot (and always-on in **eView v2.3.0**) using authenticated 1-minute API pings, idle-modal auto-dismissal, and background Web Worker / Web Lock anti-freeze protection so your eGain session stays active even when working in other apps.
+- **Quick Article Jump by ID & Clickable Log Rows:** Click the `🔍` icon next to the breadcrumb bar to jump directly to any Article ID in eGain, or click any log entry containing an Article ID (`Ctrl+Click` for a new tab).
+- **Smart Log Auto-Scroll:** All log panes stay pinned to the bottom while running, automatically pause auto-scroll when you scroll up to inspect earlier lines, and show a floating blue `↓` **Jump-to-Latest** button.
+- **Official TKO Theme Preview:** Rendered article content in ePilot Article Preview, Folder Preview, and **eView** matches the production TKO theme (`Calibre`, dotted `h2` dividers, styled tables, and Note/Caution/Warning boxes).
+- **Premium Live Tree:** Custom vector SVG icons, true `├─` / `└─` branch connectors, single-spotlight active highlight, recursive folder collapse/expand on click, inline `🔍` quick-search, `All` / `Errors` filter pills, live folder & article counters, and an auto-hiding circular `↑`/`↓` Jump-to-Active button.
 
 ---
 
