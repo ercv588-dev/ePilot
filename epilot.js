@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.6.1';
+  const VERSION = '9.6.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -8715,8 +8715,9 @@ window.addEventListener('message', (e) => {
     ui.btnStop.disabled = !state.running;
     ui.btnStop.style.opacity = state.running ? '1' : '0.45';
     const showExports = !state.running && state.articles.length > 0;
+    const wasExportsHidden = ui.exports.style.display === 'none';
     ui.exports.style.display = showExports ? 'flex' : 'none';
-    if (showExports && ui.paneOverview.style.display !== 'none') {
+    if (showExports && wasExportsHidden && ui.paneOverview.style.display !== 'none') {
       ui.body.scrollTop = ui.body.scrollHeight;
     }
   }
