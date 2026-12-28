@@ -1,6 +1,6 @@
 # ePilot & eView (eGain Knowledge Hub Automation, Preview & Review Suite)
 
-A zero-install, pure vanilla JavaScript bookmarklet suite (**ePilot v9.6.2** + **eView v2.3.0**) for **eGain AI Knowledge Hub**. Features a crisp **High-Contrast Daylight Modern Light UI**, a 5-tool **Tool Selector** (`Import Flow`, `Media & Article Linker`, `Bulk Actions`, `Excel Update`, `Scan & Review`) paired with a dedicated **Live Tree** view, **Official TKO Theme Article & Folder Preview**, **Session Keep-Alive**, **REST API acceleration**, **Auto-Updating Bookmarklets**, and full **Pause / Resume / Stop** recovery across every workflow.
+A zero-install, pure vanilla JavaScript bookmarklet suite (**ePilot v9.6.3** + **eView v2.3.0**) for **eGain AI Knowledge Hub**. Features a crisp **High-Contrast Daylight Modern Light UI**, a 5-tool **Tool Selector** (`Import Flow`, `Media & Article Linker`, `Bulk Actions`, `Excel Update`, `Scan & Review`) paired with a dedicated **Live Tree** view, **Official TKO Theme Article & Folder Preview**, **Session Keep-Alive**, **REST API acceleration**, **Auto-Updating Bookmarklets**, and full **Pause / Resume / Stop** recovery across every workflow.
 
 Works on **Chrome, Edge, Firefox, and Safari** across **Windows and macOS** — no Python, Node.js, or admin privileges required.
 

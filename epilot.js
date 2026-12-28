@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.6.2';
+  const VERSION = '9.6.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3241,7 +3241,7 @@
   </div>
   <div style="display:flex;align-items:center;gap:10px;">
     <div class="top-right" id="r-top-right"></div>
-    <button class="btn" id="btn-dl-html" title="Download this Folder Preview (.html)" style="padding:4px 9px;font-size:11px;background:rgba(255,255,255,0.12);color:#f8fafc;border-color:rgba(255,255,255,0.22);display:inline-flex;align-items:center;gap:4px;">&#8681; Save HTML</button>
+    <button class="btn" id="btn-dl-html" title="Download this Folder Preview (.html)" style="padding:4px 9px;font-size:11px;background:#f1f5f9;color:#1e293b;border-color:#cbd5e1;display:inline-flex;align-items:center;gap:4px;">&#8681; Save HTML</button>
   </div>
 </div>
 <div class="workspace">
@@ -14243,7 +14243,7 @@ ${baseTag}
     const pEls = Array.from(body.querySelectorAll('p')).filter((el) => cleanText(el.textContent).length > 0 || el.querySelector('img,a'));
     if (pEls.length) {
       const sample = cleanText(pEls[0].textContent).slice(0, 180);
-      pushFinding('HTML', 'Body paragraphs', `${pEls.length} paragraph element(s). Example: ${sample}`, 'Use div for ordinary paragraph-level content, preserving special containers and all technical meaning.');
+      pushFinding('HTML', 'Body paragraphs', `${pEls.length} <p> tag(s) found instead of <div>. Example: ${sample}`, 'Replace <p> with <div> — use <div> for paragraph-level content instead of <p>.');
     }
 
     // 4. Main .section IDs (sequential lowercase letters a, b, c...)
@@ -14292,7 +14292,7 @@ ${baseTag}
       }
     }
     if (badNotices.length) {
-      pushFinding('HTML', 'Notices', `${badNotices.length} notice container(s) violate flat notice format: ${badNotices.slice(0, 2).join(' | ')}`, 'Use one flat notice container starting directly with Note:, Caution:, or Warning: without nested .label or <p> wrappers.');
+      pushFinding('HTML', 'Notices', `${badNotices.length} notice container(s) violate flat notice format: ${badNotices.slice(0, 2).join(' | ')}`, 'Use a single flat <div class="note|caution|warning"> starting directly with Note:, Caution:, or Warning: (no nested .label or <p> tags; use <div> only).');
     }
 
     // 8. Product Manuals literature-card structure
