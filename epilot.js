@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.5.5';
+  const VERSION = '9.6.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1792,10 +1792,29 @@
   }
 
   // ---------- Main Scan Loop ----------
+  const scanScopeState = {
+    scope: 'all', // 'all' | 'article' | 'pick'
+    loadedFolderId: '',
+    loading: false,
+    items: [],
+    selectedIds: new Set(),
+  };
+
   async function runScan(resume = false) {
     const canResume = resume && state.stoppedMidScan && state.folders.length > 0 && state.resumeIndex < state.folders.length;
+    const isSingleScope = !canResume && scanScopeState.scope === 'article';
+    const isPickScope = !canResume && scanScopeState.scope === 'pick';
     const rootTr = getSelectedFolderRow();
-    if (!canResume && !rootTr) {
+    const openArtId = parseArticleIdFromUrl();
+    if (isSingleScope && !openArtId) {
+      setStatus('Open an article in eGain first (or switch Scope to All in Folder).', true);
+      return;
+    }
+    if (isPickScope && scanScopeState.selectedIds.size === 0) {
+      setStatus('Check at least 1 article in the Pick Articles list first.', true);
+      return;
+    }
+    if (!isSingleScope && !canResume && !rootTr) {
       setStatus('Please click a folder in the Folders tree first, then click Start Scan.', true);
       return;
     }
@@ -1825,9 +1844,9 @@
         emptyArticles: 0,
         checkedOutArticles: 0,
       };
-      const rootInfo = getFolderInfo(rootTr);
-      state.rootName = rootInfo.name;
-      state.rootPath = computeFolderPath(rootTr);
+      const rootInfo = rootTr ? getFolderInfo(rootTr) : { name: 'Current Article', folderId: parseFolderIdFromUrl() || '' };
+      state.rootName = isSingleScope ? (cleanText(document.querySelector('h1, [data-testid*="article-title" i]')?.textContent || '') || `Article ${openArtId}`) : rootInfo.name;
+      state.rootPath = rootTr ? computeFolderPath(rootTr) : (ui.selected ? cleanText(ui.selected.textContent) : state.rootName);
       reviewState.rootName = state.rootName;
       reviewState.rootPath = state.rootPath;
       reviewState.results = [];
@@ -1865,11 +1884,110 @@
         try { console.warn('[ePilot] REST API probe fell back to DOM:', lastApiProbeErr); } catch (_) {}
       }
 
-      if (useApiMode) {
+      if (isSingleScope) {
+        const optTestMedia = ui.revTestMedia ? !!ui.revTestMedia.checked : true;
+        setStatus(`Scanning & reviewing current article (${openArtId})...`);
+        const detailData = await egainApiGet(`/system/ws/v20/internal/kb/article/${encodeURIComponent(openArtId)}/latest?$attribute=all&$lang=en-us&expandMacros=no`);
+        const dArt = Array.isArray(detailData.article) ? detailData.article[0] : (detailData.article || {});
+        const dVer = dArt && dArt.versions && Array.isArray(dArt.versions.version) ? dArt.versions.version[0] : {};
+        const numericId = String((dArt && dArt.id) || openArtId);
+        const altId = extractAltIdFromApiArticle(dArt) || numericId;
+        const title = cleanText((dVer && dVer.name) || (dArt && dArt.name) || altId || 'Untitled');
+        const folderId = String((dArt && dArt.folder && dArt.folder.id) || (dArt && dArt.parentFolder && dArt.parentFolder.id) || parseFolderIdFromUrl() || '');
+        const folderPath = state.rootPath || title;
+        const folderName = (folderPath.split(' > ').pop() || title);
+        state.rootName = title;
+        reviewState.rootName = title;
+        const bodyHtml = String((dVer && dVer.content) || '').trim();
+        const tmp = document.createElement('div');
+        tmp.innerHTML = bodyHtml;
+        const bodyText = (tmp.innerText || tmp.textContent || '').replace(/\u00a0/g, ' ').trim();
+        const wordCount = bodyText ? bodyText.split(/\s+/).filter(Boolean).length : 0;
+        const imageCount = tmp.querySelectorAll('img').length;
+        const linkCount = tmp.querySelectorAll('a[href]').length;
+        const tableCount = tmp.querySelectorAll('table').length;
+        const isEmpty = wordCount === 0 && imageCount === 0 && tableCount === 0;
+        const stage = cleanText((dVer && dVer.articleState) || (dArt && dArt.publishedVersionIsAvailable ? 'Published' : 'Draft'));
+        const isCheckedOut = Boolean((dArt && dArt.checkedOutBy) || (dVer && dVer.checkedOutBy) || /checked\s*out/i.test(stage));
+        const checkedOutBy = extractUserDisplay((dArt && dArt.checkedOutBy) || (dVer && dVer.checkedOutBy));
+        const record = {
+          recordType: 'Article',
+          folderPath,
+          folderName,
+          folderId,
+          title,
+          articleId: altId,
+          numericId,
+          stage,
+          availabilityBadge: (dArt && dArt.publishedVersionIsAvailable) ? 'Available' : '',
+          isAvailable: (dArt && dArt.publishedVersionIsAvailable) ? 'Yes' : 'No',
+          isCheckedOut: isCheckedOut ? 'Yes' : 'No',
+          checkedOutBy,
+          lastModifiedBy: extractUserDisplay((dVer && dVer.lastModified && dVer.lastModified.user) || (dArt && dArt.lastModified && dArt.lastModified.user)),
+          lastModifiedOn: cleanText((dVer && dVer.lastModified && dVer.lastModified.date) || (dArt && dArt.lastModified && dArt.lastModified.date) || ''),
+          language: cleanText((dArt && dArt.language && (dArt.language.label || dArt.language.code)) || ''),
+          availabilityDate: cleanText((dVer && dVer.availabilityDate) || ''),
+          articleType: cleanText((dVer && dVer.articleType && dVer.articleType.name) || ''),
+          aiInstantAnswer: dVer && typeof dVer.includeInGenAI === 'boolean' ? (dVer.includeInGenAI ? 'Yes' : 'No') : '',
+          customAttributes: extractCustomAttrsFromApi(dVer, dArt),
+          articleUrl: `${location.origin}/system/web/apps/kb/work/Service/folder/${folderId}/article/${numericId}`,
+          isEmpty: isEmpty ? 'TRUE' : 'FALSE',
+          wordCount,
+          imageCount,
+          linkCount,
+          tableCount,
+          bodyText,
+          bodyHtml,
+        };
+        const singleFolder = {
+          name: folderName,
+          path: folderPath,
+          folderId,
+          relativeDepth: 0,
+          status: 'done',
+          articleTotal: 1,
+          articleCount: 1,
+          treeArticles: [{ key: numericId, title, status: 'done' }],
+        };
+        state.folders = [singleFolder];
+        state.articles = [record];
+        state.stats = { foldersTotal: 1, foldersDone: 1, articlesDone: 1, emptyArticles: isEmpty ? 1 : 0, checkedOutArticles: isCheckedOut ? 1 : 0 };
+        const rev = await reviewArticleForPeerCsv({
+          articleId: record.articleId || record.numericId || '',
+          title: record.title,
+          folderPath: record.folderPath,
+          bodyHtml: record.bodyHtml,
+          bodyText: record.bodyText,
+          testMedia: optTestMedia,
+        });
+        if (rev) {
+          reviewState.results.push({ articleId: record.articleId || record.numericId || '', articleTitle: record.title, folderPath: record.folderPath, reviewScope: rev.reviewScope, findings: rev.findings });
+          const lc = rev.findings.filter((f) => f.isLinkIssue).length;
+          reviewState.counts.reviewed = 1;
+          if (rev.findings.length === 0) {
+            reviewState.counts.clean = 1;
+            addReviewLog('✅', `${record.articleId || ''} ${record.title} — 0 issues`, '#047857');
+          } else {
+            reviewState.counts.comments = rev.findings.length;
+            reviewState.counts.linkIssues = lc;
+            const tag = lc > 0 ? `${rev.findings.length} comment(s), ${lc} link issue(s)` : `${rev.findings.length} comment(s)`;
+            addReviewLog(lc > 0 ? '🔗' : '💬', `${record.articleId || ''} ${record.title} — ${tag}`, lc > 0 ? '#be123c' : '#1e40af');
+          }
+        }
+        setTabProgress('overview', 100);
+        updateStatsUI();
+        renderLiveTree(false);
+      } else if (useApiMode) {
         const rootLevel = rootTr ? getFolderInfo(rootTr).level : 0;
-        const folders = canResume
+        let folders = canResume
           ? state.folders
           : await apiBuildFolderTree(rootFolderId, state.rootName, state.rootPath, rootLevel);
+        const pickedSet = isPickScope ? new Set(scanScopeState.selectedIds) : null;
+        if (pickedSet && scanScopeState.items.length > 0) {
+          const pickedFolderIds = new Set(scanScopeState.items.filter((it) => pickedSet.has(it.key)).map((it) => it.folderId));
+          const filteredF = folders.filter((f) => pickedFolderIds.has(f.folderId));
+          if (filteredF.length > 0) folders = filteredF;
+        }
         state.folders = folders;
         state.stats.foldersTotal = folders.length;
         updateStatsUI();
@@ -1889,7 +2007,13 @@
           setStatus(`Folder ${fIdx + 1}/${folders.length}: ${folder.name}`);
 
           try {
-            const apiArticles = await apiListArticlesInFolder(folder.folderId);
+            let apiArticles = await apiListArticlesInFolder(folder.folderId);
+            if (pickedSet) {
+              apiArticles = apiArticles.filter((a) => {
+                const k = String(a.id || extractAltIdFromApiArticle(a));
+                return pickedSet.has(k);
+              });
+            }
             folder.articleTotal = apiArticles.length;
             folder.treeArticles = apiArticles.map((a) => {
               const v0 = a.versions && Array.isArray(a.versions.version) ? a.versions.version[0] : null;
@@ -3112,7 +3236,10 @@
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><path d="M21 3L3.5 10.6c-.7.3-.6 1.3.1 1.5l6.8 2.1 2.1 6.8c.2.7 1.2.8 1.5.1L21 3Z" fill="rgba(129,140,248,0.24)" stroke="#818cf8" stroke-width="2" stroke-linejoin="round"/><path d="M20.5 3.5L10.4 13.6" stroke="#818cf8" stroke-width="2" stroke-linecap="round"/></svg>
     <h1 id="r-title" title="">ePilot — <span id="r-name"></span></h1>
   </div>
-  <div class="top-right" id="r-top-right"></div>
+  <div style="display:flex;align-items:center;gap:10px;">
+    <div class="top-right" id="r-top-right"></div>
+    <button class="btn" id="btn-dl-html" title="Download this Folder Preview (.html)" style="padding:4px 9px;font-size:11px;background:rgba(255,255,255,0.12);color:#f8fafc;border-color:rgba(255,255,255,0.22);display:inline-flex;align-items:center;gap:4px;">&#8681; Save HTML</button>
+  </div>
 </div>
 <div class="workspace">
   <div class="pane">
@@ -3230,6 +3357,23 @@ function renderTopRight() {
   if (issChip) {
     const issCnt = REPORT.articles.filter(a => Array.isArray(a.reviewFindings) && a.reviewFindings.length > 0).length;
     issChip.textContent = issCnt > 0 ? ('Issues (' + issCnt + ')') : 'Issues';
+  }
+  const dlBtn = document.getElementById('btn-dl-html');
+  if (dlBtn && !dlBtn._bound) {
+    dlBtn._bound = true;
+    dlBtn.addEventListener('click', () => {
+      try {
+        const htmlStr = '<!DOCTYPE html>\\n' + document.documentElement.outerHTML;
+        const blob = new Blob([htmlStr], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = String(REPORT.rootName || 'folder').replace(/[^a-z0-9_-]+/gi, '_').slice(0, 60) + '_preview.html';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 1000);
+      } catch (_) {}
+    });
   }
 }
 
@@ -4130,7 +4274,7 @@ window.addEventListener('message', (e) => {
 </html>`;
   }
 
-  function exportHTMLReport() {
+  function exportHTMLReport(downloadOnly = false) {
     const curFrame = document.querySelector('iframe.cke_wysiwyg_frame');
     if (curFrame && curFrame.contentDocument) captureEditorStyles(curFrame.contentDocument);
     const acc = computeScanAccuracy();
@@ -4168,11 +4312,15 @@ window.addEventListener('message', (e) => {
       })(),
     });
 
+    const filename = `${sanitizeFilename(state.rootName)}_${timestampSlug()}_preview.html`;
+    if (downloadOnly) {
+      triggerDownload(html, filename, 'text/html;charset=utf-8;');
+      return;
+    }
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const blobUrl = URL.createObjectURL(blob);
     const win = window.open(blobUrl, '_blank');
     if (!win) {
-      const filename = `${sanitizeFilename(state.rootName)}_${timestampSlug()}_report.html`;
       triggerDownload(html, filename, 'text/html;charset=utf-8;');
     }
     setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (_) {} }, 120000);
@@ -4416,6 +4564,27 @@ window.addEventListener('message', (e) => {
       </div>
 
       <div id="egs-pane-overview" style="display:none;flex-direction:column;gap:7px;">
+        <div class="egs-card" style="padding:5px 8px;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;">
+          <span style="color:#475569;font-weight:600;flex-shrink:0;">Scope</span>
+          <div style="display:inline-flex;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:2px;gap:2px;">
+            <button type="button" id="egs-scan-scope-all" class="egs-tr-pill is-on" style="border-radius:6px;padding:2px 8px;font-size:10.5px;">All in Folder</button>
+            <button type="button" id="egs-scan-scope-article" class="egs-tr-pill" style="border-radius:6px;padding:2px 8px;font-size:10.5px;">This Article</button>
+            <button type="button" id="egs-scan-scope-pick" class="egs-tr-pill" style="border-radius:6px;padding:2px 8px;font-size:10.5px;">Pick Articles</button>
+          </div>
+        </div>
+        <div id="egs-scan-picker" class="egs-card" style="display:none;flex-direction:column;gap:5px;padding:7px 8px;">
+          <div style="display:flex;align-items:center;gap:4px;">
+            <input id="egs-scan-pick-q" type="text" placeholder="Filter articles..." style="flex:1;min-width:0;background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;border-radius:6px;padding:3px 7px;font-size:11px;outline:none;" />
+            <button type="button" id="egs-scan-pick-all" class="egs-tr-pill" style="padding:2px 6px;font-size:10px;">All</button>
+            <button type="button" id="egs-scan-pick-none" class="egs-tr-pill" style="padding:2px 6px;font-size:10px;">None</button>
+            <button type="button" id="egs-scan-pick-reload" class="egs-tr-pill" title="Reload articles from selected folder" style="padding:2px 6px;font-size:10.5px;">&#8635;</button>
+          </div>
+          <div id="egs-scan-pick-list" style="max-height:150px;overflow-y:auto;display:flex;flex-direction:column;gap:3px;font-size:11px;background:#ffffff;border:1px solid #e2e8f0;border-radius:7px;padding:5px;"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:#475569;">
+            <span id="egs-scan-pick-info">Select articles to scan &amp; review</span>
+            <b id="egs-scan-pick-cnt" style="color:#2563eb;">0 selected</b>
+          </div>
+        </div>
         <div style="display:flex;gap:6px;">
           <button id="egs-start" class="egs-btn egs-btn-primary" style="flex:1;">${SVG.play}<span>Start Scan &amp; Review</span></button>
           <button id="egs-reset" class="egs-btn egs-btn-soft" style="display:none;" title="Clear progress and start fresh">Reset</button>
@@ -4460,7 +4629,10 @@ window.addEventListener('message', (e) => {
 
         <div id="egs-exports" style="display:none;flex-direction:column;gap:5px;border-top:1px solid #e2e8f0;padding-top:7px;">
           <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.04em;font-weight:700;color:#475569;">Export Results</div>
-          <button id="egs-exp-html" class="egs-btn egs-btn-emerald" style="width:100%;padding:7px 10px;font-size:12px;">${SVG.eye}<span>Folder Preview</span></button>
+          <div style="display:flex;gap:5px;">
+            <button id="egs-exp-html" class="egs-btn egs-btn-emerald" style="flex:1;padding:7px 10px;font-size:12px;">${SVG.eye}<span>Folder Preview</span></button>
+            <button id="egs-exp-html-dl" class="egs-btn egs-btn-emerald" style="padding:7px 11px;flex-shrink:0;" title="Download Folder Preview (.html)">${SVG.download}</button>
+          </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
             <button id="egs-exp-xlsx" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">${SVG.download}<span>Scan (.xlsx)</span></button>
             <button id="egs-rev-export-zip" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">${SVG.download}<span>Review (.zip)</span></button>
@@ -4794,6 +4966,18 @@ window.addEventListener('message', (e) => {
     exports: panel.querySelector('#egs-exports'),
     btnXlsx: panel.querySelector('#egs-exp-xlsx'),
     btnHtml: panel.querySelector('#egs-exp-html'),
+    btnHtmlDl: panel.querySelector('#egs-exp-html-dl'),
+    scanScopeAll: panel.querySelector('#egs-scan-scope-all'),
+    scanScopeArticle: panel.querySelector('#egs-scan-scope-article'),
+    scanScopePick: panel.querySelector('#egs-scan-scope-pick'),
+    scanPicker: panel.querySelector('#egs-scan-picker'),
+    scanPickQ: panel.querySelector('#egs-scan-pick-q'),
+    scanPickAll: panel.querySelector('#egs-scan-pick-all'),
+    scanPickNone: panel.querySelector('#egs-scan-pick-none'),
+    scanPickReload: panel.querySelector('#egs-scan-pick-reload'),
+    scanPickList: panel.querySelector('#egs-scan-pick-list'),
+    scanPickInfo: panel.querySelector('#egs-scan-pick-info'),
+    scanPickCnt: panel.querySelector('#egs-scan-pick-cnt'),
     btnJson: panel.querySelector('#egs-exp-json'),
     btnMd: panel.querySelector('#egs-exp-md'),
     tabWrap: panel.querySelector('#egs-tab-wrap'),
@@ -8506,9 +8690,20 @@ window.addEventListener('message', (e) => {
     ui.btnStart.disabled = state.running;
     ui.btnStart.style.opacity = runningHere ? '0.94' : (state.running ? '0.45' : '1');
     ui.btnStart.style.boxShadow = runningHere ? '0 0 0 2.5px rgba(37,99,235,0.35)' : '';
+    const startLabel = canResume
+      ? 'Resume Scan & Review'
+      : scanScopeState.scope === 'article'
+      ? 'Scan This Article'
+      : scanScopeState.scope === 'pick'
+      ? `Scan & Review (${scanScopeState.selectedIds.size})`
+      : 'Start Scan & Review';
     ui.btnStart.innerHTML = runningHere
       ? `${state.paused ? SVG.play : SVG.spinWhite}<span>${state.paused ? 'Scan (Paused)' : 'Scanning & Reviewing...'}</span>`
-      : `${SVG.play}<span>${canResume ? 'Resume Scan & Review' : 'Start Scan & Review'}</span>`;
+      : `${SVG.play}<span>${startLabel}</span>`;
+    if (ui.scanScopeAll) { ui.scanScopeAll.disabled = state.running; ui.scanScopeAll.classList.toggle('is-on', scanScopeState.scope === 'all'); }
+    if (ui.scanScopeArticle) { ui.scanScopeArticle.disabled = state.running; ui.scanScopeArticle.classList.toggle('is-on', scanScopeState.scope === 'article'); }
+    if (ui.scanScopePick) { ui.scanScopePick.disabled = state.running; ui.scanScopePick.classList.toggle('is-on', scanScopeState.scope === 'pick'); }
+    if (ui.scanPicker) ui.scanPicker.style.display = scanScopeState.scope === 'pick' ? 'flex' : 'none';
     ui.btnStart.className = canResume ? 'egs-btn egs-btn-emerald' : 'egs-btn egs-btn-primary';
     ui.btnReset.style.display = canResume ? 'inline-flex' : 'none';
     ui.btnPause.disabled = !state.running;
@@ -8713,6 +8908,130 @@ window.addEventListener('message', (e) => {
   };
   document.addEventListener('visibilitychange', onVisChangeTitle);
   window.addEventListener('focus', onVisChangeTitle);
+
+  // Scan & Review Scope Selector + Article Picker
+  function renderScanPickerList() {
+    if (!ui.scanPickList) return;
+    const q = cleanText(ui.scanPickQ ? ui.scanPickQ.value : '').toLowerCase();
+    const filtered = scanScopeState.items.filter((it) => {
+      if (!q) return true;
+      return `${it.title} ${it.altId} ${it.folderName}`.toLowerCase().includes(q);
+    });
+    if (ui.scanPickCnt) ui.scanPickCnt.textContent = `${scanScopeState.selectedIds.size} selected`;
+    if (scanScopeState.loading) {
+      ui.scanPickList.innerHTML = '<div style="color:#64748b;text-align:center;padding:12px;">Loading articles...</div>';
+      return;
+    }
+    if (!filtered.length) {
+      ui.scanPickList.innerHTML = `<div style="color:#64748b;text-align:center;padding:12px;">${scanScopeState.items.length ? 'No matching articles.' : 'Select a folder in eGain and click ↻.'}</div>`;
+      return;
+    }
+    ui.scanPickList.innerHTML = '';
+    for (const it of filtered) {
+      const row = document.createElement('label');
+      row.style.cssText = 'display:flex;align-items:flex-start;gap:6px;padding:3px 4px;border-radius:5px;cursor:pointer;line-height:1.3;';
+      row.onmouseenter = () => { row.style.background = '#f1f5f9'; };
+      row.onmouseleave = () => { row.style.background = ''; };
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = scanScopeState.selectedIds.has(it.key);
+      cb.style.cssText = 'margin-top:2px;flex-shrink:0;';
+      cb.addEventListener('change', () => {
+        if (cb.checked) scanScopeState.selectedIds.add(it.key);
+        else scanScopeState.selectedIds.delete(it.key);
+        if (ui.scanPickCnt) ui.scanPickCnt.textContent = `${scanScopeState.selectedIds.size} selected`;
+        updateButtons();
+      });
+      const txt = document.createElement('div');
+      txt.style.cssText = 'min-width:0;flex:1;';
+      txt.innerHTML = `<div style="color:#0f172a;font-weight:500;word-break:break-word;">${escapeHtml(it.title)}</div><div style="font-size:10px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml([it.altId, it.folderName].filter(Boolean).join(' · '))}</div>`;
+      row.appendChild(cb);
+      row.appendChild(txt);
+      ui.scanPickList.appendChild(row);
+    }
+    updateButtons();
+  }
+
+  async function loadScanPickerArticles(force = false) {
+    const rootTr = getSelectedFolderRow();
+    const rootFolderId = (rootTr && getFolderInfo(rootTr).folderId) || parseFolderIdFromUrl() || '';
+    if (!rootFolderId) {
+      scanScopeState.items = [];
+      scanScopeState.selectedIds.clear();
+      if (ui.scanPickInfo) ui.scanPickInfo.textContent = 'Select a folder in eGain first';
+      renderScanPickerList();
+      return;
+    }
+    if (!force && scanScopeState.loadedFolderId === rootFolderId && scanScopeState.items.length > 0) {
+      renderScanPickerList();
+      return;
+    }
+    scanScopeState.loading = true;
+    scanScopeState.items = [];
+    scanScopeState.selectedIds.clear();
+    if (ui.scanPickInfo) ui.scanPickInfo.textContent = 'Loading folder articles...';
+    renderScanPickerList();
+    try {
+      const apiOk = await probeEgainApi(rootFolderId, rootTr);
+      if (!apiOk) throw new Error('eGain API unavailable');
+      const rInfo = rootTr ? getFolderInfo(rootTr) : { name: 'Folder', level: 0 };
+      const rPath = rootTr ? computeFolderPath(rootTr) : rInfo.name;
+      const fList = await apiBuildFolderTree(rootFolderId, rInfo.name, rPath, rInfo.level || 0);
+      const collected = [];
+      const BATCH = 5;
+      for (let i = 0; i < fList.length; i += BATCH) {
+        const chunk = fList.slice(i, i + BATCH);
+        const resArr = await Promise.all(chunk.map(async (f) => {
+          try {
+            const arts = await apiListArticlesInFolder(f.folderId);
+            return arts.map((a) => {
+              const v0 = a.versions && Array.isArray(a.versions.version) ? a.versions.version[0] : {};
+              const altId = extractAltIdFromApiArticle(a);
+              const key = String(a.id || altId);
+              const title = cleanText((v0 && v0.name) || a.name || altId || 'Untitled');
+              return { key, altId, title, folderId: f.folderId, folderName: f.name };
+            });
+          } catch (_) { return []; }
+        }));
+        for (const list of resArr) collected.push(...list);
+      }
+      scanScopeState.loadedFolderId = rootFolderId;
+      scanScopeState.items = collected;
+      if (ui.scanPickInfo) ui.scanPickInfo.textContent = `${collected.length} article(s) in ${fList.length} folder(s)`;
+    } catch (err) {
+      if (ui.scanPickInfo) ui.scanPickInfo.textContent = `Could not load articles: ${err.message || err}`;
+    } finally {
+      scanScopeState.loading = false;
+      renderScanPickerList();
+    }
+  }
+
+  const setScanScope = (nextScope) => {
+    if (state.running) return;
+    scanScopeState.scope = nextScope;
+    updateButtons();
+    if (nextScope === 'pick') loadScanPickerArticles(false);
+  };
+  if (ui.scanScopeAll) ui.scanScopeAll.addEventListener('click', () => setScanScope('all'));
+  if (ui.scanScopeArticle) ui.scanScopeArticle.addEventListener('click', () => setScanScope('article'));
+  if (ui.scanScopePick) ui.scanScopePick.addEventListener('click', () => setScanScope('pick'));
+  if (ui.scanPickQ) ui.scanPickQ.addEventListener('input', () => renderScanPickerList());
+  if (ui.scanPickReload) ui.scanPickReload.addEventListener('click', () => loadScanPickerArticles(true));
+  if (ui.scanPickAll) {
+    ui.scanPickAll.addEventListener('click', () => {
+      const q = cleanText(ui.scanPickQ ? ui.scanPickQ.value : '').toLowerCase();
+      for (const it of scanScopeState.items) {
+        if (!q || `${it.title} ${it.altId} ${it.folderName}`.toLowerCase().includes(q)) scanScopeState.selectedIds.add(it.key);
+      }
+      renderScanPickerList();
+    });
+  }
+  if (ui.scanPickNone) {
+    ui.scanPickNone.addEventListener('click', () => {
+      scanScopeState.selectedIds.clear();
+      renderScanPickerList();
+    });
+  }
 
   // Button listeners
   ui.btnStart.addEventListener('click', () => runScan(state.stoppedMidScan));
@@ -9887,7 +10206,10 @@ ${baseTag}
   }
 
   ui.btnXlsx.addEventListener('click', () => { exportExcel(); flashButtonFeedback(ui.btnXlsx, 'Saved!'); });
-  ui.btnHtml.addEventListener('click', () => { exportHTMLReport(); flashButtonFeedback(ui.btnHtml, 'Opened!'); });
+  ui.btnHtml.addEventListener('click', () => { exportHTMLReport(false); flashButtonFeedback(ui.btnHtml, 'Opened!'); });
+  if (ui.btnHtmlDl) {
+    ui.btnHtmlDl.addEventListener('click', () => { exportHTMLReport(true); flashButtonFeedback(ui.btnHtmlDl, 'Saved!'); });
+  }
   ui.btnJson.addEventListener('click', () => { exportJSON(); flashButtonFeedback(ui.btnJson, 'Saved!'); });
   ui.btnMd.addEventListener('click', () => { copyMarkdownSummary(); flashButtonFeedback(ui.btnMd, 'Copied!'); });
   ui.tabTrigger.addEventListener('click', () => setTabMenuOpen(!tabMenuOpen));
