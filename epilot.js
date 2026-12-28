@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.6.3';
+  const VERSION = '9.7.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3211,15 +3211,22 @@
   .rep-rv-box.has-link-err .rep-rv-sum { color: #9f1239; }
   .rep-rv-sum::-webkit-details-marker { display: none; }
   .rep-rv-list { border-top: 1px solid rgba(15,23,42,0.08); background: #ffffff; padding: 8px 14px; display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; }
-  .rep-rv-item { display: flex; flex-direction: column; gap: 2px; padding-bottom: 7px; border-bottom: 1px solid #f1f5f9; }
-  .rep-rv-item:last-child { border-bottom: none; padding-bottom: 0; }
+  .rep-rv-item { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 7px; border-bottom: 1px solid #f1f5f9; cursor: pointer; transition: background 0.12s, box-shadow 0.12s; }
+  .rep-rv-item:hover { background: #fef9c3; }
+  .rep-rv-item.is-active { background: #fef3c7; box-shadow: inset 3px 0 0 #d97706; }
+  .rep-rv-item:last-child { border-bottom: none; }
+  .rep-rv-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .rep-rv-hit { font-size: 10px; font-weight: 700; color: #b45309; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 999px; padding: 1px 7px; flex-shrink: 0; }
   .rep-rv-cat { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 11px; color: #1d4ed8; }
   .rep-rv-cat.is-link { color: #be123c; }
   .rep-rv-ev { color: #334155; font-size: 11.5px; line-height: 1.4; }
   .rep-rv-rec { color: #047857; font-size: 11px; line-height: 1.4; }
+  @keyframes rep-hl-pulse { 0% { box-shadow: 0 0 0 0 rgba(245,158,11,0.55); } 100% { box-shadow: 0 0 0 8px rgba(245,158,11,0); } }
+  .rep-card mark.rep-hl-mark { background: #fde047 !important; color: #0f172a !important; padding: 1px 3px; border-radius: 4px; box-shadow: 0 0 0 2px #f59e0b; animation: rep-hl-pulse 0.7s ease-out; }
+  .rep-card .rep-hl-box { outline: 2.5px solid #f59e0b !important; outline-offset: 2px; background-color: #fef9c3 !important; border-radius: 4px; animation: rep-hl-pulse 0.7s ease-out; }
   .tr-rv-pill { font-size: 9.5px; font-weight: 700; padding: 0 5px; border-radius: 999px; flex-shrink: 0; line-height: 16px; background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
   .tr-rv-pill.is-link { background: #ffe4e6; color: #be123c; border-color: #fda4af; }
-  @media print { .topbar, .pane:first-child, .splitter, .reader-head, .reader-bar, .props-grid, .rep-msg, .rep-code-pane, .rep-split-bar, .rep-lb, .rep-rv-box { display: none !important; } html, body, .workspace, .pane, .reader-body, .reader-split, .rep-rend-pane { display: block !important; height: auto !important; overflow: visible !important; padding: 0 !important; background: #ffffff !important; } .rep-card { border: none !important; border-radius: 0 !important; box-shadow: none !important; max-width: none !important; padding: 12px 16px !important; background: #ffffff !important; } }
+  @media print { .topbar, .pane:first-child, .splitter, .reader-head, .reader-bar, .props-grid, .rep-msg, .rep-code-pane, .rep-split-bar, .rep-lb, .rep-rv-box { display: none !important; } .rep-card mark.rep-hl-mark { background: transparent !important; box-shadow: none !important; padding: 0 !important; } .rep-card .rep-hl-box { outline: none !important; background-color: transparent !important; } html, body, .workspace, .pane, .reader-body, .reader-split, .rep-rend-pane { display: block !important; height: auto !important; overflow: visible !important; padding: 0 !important; background: #ffffff !important; } .rep-card { border: none !important; border-radius: 0 !important; box-shadow: none !important; max-width: none !important; padding: 12px 16px !important; background: #ffffff !important; } }
   .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--muted); text-align: center; padding: 24px; gap: 6px; }
   .rep-lb { position: fixed; inset: 0; background: rgba(15,23,42,0.68); backdrop-filter: blur(2px); display: none; align-items: center; justify-content: center; padding: 24px; z-index: 99999; }
   .rep-lb.open { display: flex; }
@@ -3858,9 +3865,12 @@ function renderReader(a) {
                 return '<details class="rep-rv-box' + (lCnt > 0 ? ' has-link-err' : '') + '">' +
                   '<summary class="rep-rv-sum"><span>' + esc(hdrTxt) + '</span><span style="font-size:10.5px;font-weight:600;opacity:0.8;">Click to expand</span></summary>' +
                   '<div class="rep-rv-list">' +
-                    a.reviewFindings.map(f =>
-                      '<div class="rep-rv-item">' +
-                        '<div class="rep-rv-cat' + (f.isLinkIssue ? ' is-link' : '') + '">' + esc(f.category || 'Review') + (f.location ? ' · ' + esc(f.location) : '') + '</div>' +
+                    a.reviewFindings.map((f, fIdx) =>
+                      '<div class="rep-rv-item" data-rv-idx="' + fIdx + '" title="Click to highlight and jump to this item in HTML &amp; Preview (click again for next match)">' +
+                        '<div class="rep-rv-top">' +
+                          '<div class="rep-rv-cat' + (f.isLinkIssue ? ' is-link' : '') + '">' + esc(f.category || 'Review') + (f.location ? ' · ' + esc(f.location) : '') + '</div>' +
+                          '<span class="rep-rv-hit" data-rv-hit="' + fIdx + '">Locate</span>' +
+                        '</div>' +
                         (f.evidence ? '<div class="rep-rv-ev">' + esc(f.evidence) + '</div>' : '') +
                         (f.recommendation ? '<div class="rep-rv-rec">&#10140; ' + esc(f.recommendation) + '</div>' : '') +
                       '</div>'
@@ -4032,6 +4042,8 @@ function renderReader(a) {
   const extractCleanCard = () => {
     if (!repCard) return currentHtml;
     const cl = repCard.cloneNode(true);
+    cl.querySelectorAll('mark.rep-hl-mark').forEach(m => { m.replaceWith(document.createTextNode(m.textContent || '')); });
+    cl.querySelectorAll('.rep-hl-box').forEach(el => el.classList.remove('rep-hl-box'));
     cl.querySelectorAll('.tko-tbl-wrap').forEach(w => { while (w.firstChild) w.parentNode.insertBefore(w.firstChild, w); w.remove(); });
     cl.querySelectorAll('.tko-box').forEach(box => {
       const hdr = box.querySelector('.tko-box-hdr');
@@ -4061,6 +4073,158 @@ function renderReader(a) {
     repCard.innerHTML = currentHtml || '<em style="color:#64748b;">(Empty article body)</em>';
     hydrateCard();
   };
+
+  // Click-to-locate review comments in BOTH Rendered Preview and HTML Source
+  const clearReviewHighlights = () => {
+    if (!repCard) return;
+    repCard.querySelectorAll('mark.rep-hl-mark').forEach(m => {
+      const p = m.parentNode;
+      if (p) { p.replaceChild(document.createTextNode(m.textContent || ''), m); p.normalize(); }
+    });
+    repCard.querySelectorAll('.rep-hl-box').forEach(el => el.classList.remove('rep-hl-box'));
+  };
+
+  const extractFindingSearchPlan = (f) => {
+    const loc = String((f && f.location) || '').toLowerCase();
+    const ev = String((f && f.evidence) || '');
+    const terms = [];
+    let selector = '';
+    const pushTerm = (t) => {
+      const s = String(t || '').trim();
+      if (s && s.length >= 2 && !terms.includes(s)) terms.push(s);
+    };
+    const qMatches = ev.match(new RegExp('"([^"]{2,120})"', 'g')) || [];
+    qMatches.forEach(qm => pushTerm(qm.slice(1, -1)));
+    const exIdx = ev.indexOf('Example:');
+    if (exIdx >= 0) pushTerm(ev.slice(exIdx + 8).trim().slice(0, 80));
+    if (loc.includes('unit notation') || loc.includes('ui action wording')) {
+      const col = ev.indexOf(':');
+      if (col >= 0) ev.slice(col + 1).split(',').forEach(p => pushTerm(p));
+    } else if (loc.includes('body paragraph')) {
+      selector = 'p';
+      pushTerm('<p');
+    } else if (loc.includes('semantic markup')) {
+      selector = 'b, i';
+      pushTerm('<b');
+      pushTerm('<i');
+    } else if (loc.includes('notices')) {
+      selector = '.note, .caution, .warning, .tko-box';
+    } else if (loc.includes('lists')) {
+      selector = 'ul, ol';
+    } else if (loc.includes('image') || loc.includes('alt')) {
+      selector = 'img';
+    } else if (loc.includes('link') || loc.includes('pdf') || loc.includes('dwg') || loc.includes('anchor')) {
+      selector = 'a';
+    }
+    if (!terms.length) {
+      const col = ev.indexOf(':');
+      if (col >= 0) pushTerm(ev.slice(col + 1).split(/[;|,]/)[0]);
+    }
+    return { selector, terms };
+  };
+
+  const locateInHtmlEditor = (terms, cycleIdx) => {
+    if (!repEditor) return 0;
+    const val = repEditor.value || '';
+    const low = val.toLowerCase();
+    const hits = [];
+    for (const rawT of terms) {
+      const t = rawT.toLowerCase();
+      if (!t) continue;
+      let pos = 0;
+      while (pos < low.length) {
+        const at = low.indexOf(t, pos);
+        if (at < 0) break;
+        hits.push({ start: at, end: at + t.length });
+        pos = at + Math.max(1, t.length);
+      }
+      if (hits.length) break;
+    }
+    if (!hits.length) return 0;
+    const pick = hits[cycleIdx % hits.length];
+    const lineNum = val.slice(0, pick.start).split('\\n').length - 1;
+    const lh = parseFloat(getComputedStyle(repEditor).lineHeight) || 19;
+    const targetTop = Math.max(0, Math.round(lineNum * lh - repEditor.clientHeight * 0.4));
+    repEditor.scrollTop = targetTop;
+    if (repCodeHl) repCodeHl.scrollTop = targetTop;
+    try {
+      repEditor.focus({ preventScroll: true });
+      repEditor.setSelectionRange(pick.start, pick.end);
+    } catch (_) {}
+    return hits.length;
+  };
+
+  const locateInRenderedCard = (plan, cycleIdx) => {
+    if (!repCard) return 0;
+    clearReviewHighlights();
+    const { selector, terms } = plan;
+    const textTerms = terms.filter(t => !t.startsWith('<'));
+    if (textTerms.length) {
+      const walker = document.createTreeWalker(repCard, NodeFilter.SHOW_TEXT, null);
+      const matches = [];
+      let node;
+      while ((node = walker.nextNode())) {
+        const txt = node.nodeValue || '';
+        if (!txt.trim()) continue;
+        const low = txt.toLowerCase();
+        for (const rawT of textTerms) {
+          const t = rawT.toLowerCase();
+          let pos = 0;
+          while (pos < low.length) {
+            const at = low.indexOf(t, pos);
+            if (at < 0) break;
+            matches.push({ node, start: at, len: rawT.length });
+            pos = at + Math.max(1, t.length);
+          }
+        }
+      }
+      if (matches.length) {
+        const chosen = matches[cycleIdx % matches.length];
+        try {
+          const range = document.createRange();
+          range.setStart(chosen.node, chosen.start);
+          range.setEnd(chosen.node, chosen.start + chosen.len);
+          const mark = document.createElement('mark');
+          mark.className = 'rep-hl-mark';
+          range.surroundContents(mark);
+          mark.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return matches.length;
+        } catch (_) {}
+      }
+    }
+    if (selector) {
+      let els = Array.from(repCard.querySelectorAll(selector));
+      if (selector === 'ul, ol') els = els.filter(l => Array.from(l.children).filter(c => c.tagName === 'LI').length === 1);
+      if (els.length) {
+        const targetEl = els[cycleIdx % els.length];
+        targetEl.classList.add('rep-hl-box');
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return els.length;
+      }
+    }
+    return 0;
+  };
+
+  const rvCycleMap = new Map();
+  pane.querySelectorAll('.rep-rv-item[data-rv-idx]').forEach(itemEl => {
+    itemEl.addEventListener('click', () => {
+      const idx = parseInt(itemEl.getAttribute('data-rv-idx') || '0', 10);
+      const finding = (a.reviewFindings || [])[idx];
+      if (!finding) return;
+      pane.querySelectorAll('.rep-rv-item.is-active').forEach(el => el.classList.remove('is-active'));
+      itemEl.classList.add('is-active');
+      const cycle = rvCycleMap.get(idx) || 0;
+      const plan = extractFindingSearchPlan(finding);
+      const rendTotal = locateInRenderedCard(plan, cycle);
+      const htmlTotal = locateInHtmlEditor(plan.terms, cycle);
+      const total = Math.max(rendTotal, htmlTotal);
+      const hitBadge = itemEl.querySelector('[data-rv-hit]');
+      if (hitBadge) {
+        hitBadge.textContent = total > 0 ? (((cycle % total) + 1) + '/' + total) : 'Not found';
+      }
+      if (total > 0) rvCycleMap.set(idx, (cycle + 1) % total);
+    });
+  });
 
   const origFormatted = formatHtml(origHtml);
   if (repEditor) {
