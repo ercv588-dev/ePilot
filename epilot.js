@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.7.1';
+  const VERSION = '9.7.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3210,6 +3210,10 @@
   .rep-rv-sum { list-style: none; cursor: pointer; padding: 8px 14px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px; user-select: none; color: #92400e; }
   .rep-rv-box.has-link-err .rep-rv-sum { color: #9f1239; }
   .rep-rv-sum::-webkit-details-marker { display: none; }
+  .rep-rv-lbl-close { display: none; }
+  .rep-rv-box[open] .rep-rv-lbl-open { display: none; }
+  .rep-rv-box[open] .rep-rv-lbl-close { display: inline; }
+  .hl-hit { background: rgba(250,204,21,0.34); color: #fef08a; border-radius: 3px; box-shadow: 0 0 0 1px #f59e0b; }
   .rep-rv-list { border-top: 1px solid rgba(15,23,42,0.08); background: #ffffff; padding: 8px 14px; display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; }
   .rep-rv-item { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 7px; border-bottom: 1px solid #f1f5f9; cursor: pointer; transition: background 0.12s, box-shadow 0.12s; }
   .rep-rv-item:hover { background: #fef9c3; }
@@ -3863,7 +3867,7 @@ function renderReader(a) {
                 const lCnt = a.reviewFindings.filter(f => f && f.isLinkIssue).length;
                 const hdrTxt = 'Peer Review Comments (' + a.reviewFindings.length + (lCnt > 0 ? ' · ' + lCnt + ' link issue' + (lCnt === 1 ? '' : 's') : '') + ')';
                 return '<details class="rep-rv-box' + (lCnt > 0 ? ' has-link-err' : '') + '">' +
-                  '<summary class="rep-rv-sum"><span>' + esc(hdrTxt) + '</span><span style="font-size:10.5px;font-weight:600;opacity:0.8;">Click to expand</span></summary>' +
+                  '<summary class="rep-rv-sum"><span>' + esc(hdrTxt) + '</span><span style="font-size:10.5px;font-weight:600;opacity:0.8;"><span class="rep-rv-lbl-open">Click to expand</span><span class="rep-rv-lbl-close">Click to collapse</span></span></summary>' +
                   '<div class="rep-rv-list">' +
                     a.reviewFindings.map((f, fIdx) =>
                       '<div class="rep-rv-item" data-rv-idx="' + fIdx + '" title="Click to highlight and jump to this item in HTML &amp; Preview (click again for next match)">' +
@@ -4194,8 +4198,11 @@ function renderReader(a) {
     const lineNum = val.slice(0, pick.start).split('\\n').length - 1;
     const lh = parseFloat(getComputedStyle(repEditor).lineHeight) || 19;
     const targetTop = Math.max(0, Math.round(lineNum * lh - repEditor.clientHeight * 0.4));
+    if (repCodeHl) {
+      repCodeHl.innerHTML = highlightHtmlRep(val.slice(0, pick.start)) + '<mark class="hl-hit">' + esc(val.slice(pick.start, pick.end)) + '</mark>' + highlightHtmlRep(val.slice(pick.end));
+      repCodeHl.scrollTop = targetTop;
+    }
     repEditor.scrollTop = targetTop;
-    if (repCodeHl) repCodeHl.scrollTop = targetTop;
     try {
       repEditor.focus({ preventScroll: true });
       repEditor.setSelectionRange(pick.start, pick.end);
