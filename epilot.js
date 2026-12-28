@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.3.6';
+  const VERSION = '9.3.7';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -9430,6 +9430,7 @@ ${baseTag}
   let keepAliveOn = false;
   let keepAliveWorker = null;
   let keepAliveInterval = null;
+  let keepAliveLockRelease = null;
   let keepAliveLastPingAt = 0;
   let keepAliveTickCount = 0;
 
@@ -9491,11 +9492,23 @@ ${baseTag}
       clearInterval(keepAliveInterval);
       keepAliveInterval = null;
     }
+    if (keepAliveLockRelease) {
+      try { keepAliveLockRelease(); } catch (_) {}
+      keepAliveLockRelease = null;
+    }
   }
 
   function startKeepAliveLoop() {
     stopKeepAliveLoop();
     keepAliveTickCount = 0;
+    // Hold a Web Lock so Chrome/Edge never freezes or puts the eGain tab to sleep while you're in another app
+    try {
+      if (navigator.locks && navigator.locks.request) {
+        navigator.locks.request('epilot-keepalive-tab-lock', () => new Promise((resolve) => {
+          keepAliveLockRelease = resolve;
+        })).catch(() => {});
+      }
+    } catch (_) {}
     sendKeepAlivePing();
     const onTick = () => {
       if (!keepAliveOn) return;
