@@ -1,13 +1,14 @@
 (() => {
   'use strict';
 
-  const VERSION = '2.2.3';
+  const VERSION = '2.3.0';
   const ORB_ID = 'eview-assistive-orb';
   const POS_KEY = 'eview_orb_pos_v1';
 
   // Toggle off if already mounted on the page
   const existing = document.getElementById(ORB_ID);
   if (existing) {
+    try { if (typeof window.__eviewStopKeepAlive === 'function') window.__eviewStopKeepAlive(); } catch (_) {}
     existing.remove();
     const st = document.getElementById(`${ORB_ID}-style`);
     if (st) st.remove();
@@ -1233,8 +1234,125 @@ ${baseTag}
 
   orb.addEventListener('pointerup', (e) => finishPointer(e, false));
   orb.addEventListener('pointercancel', (e) => finishPointer(e, true));
+
+  // ---------- Always-On Keep-Alive (1-min authenticated ping + 15s idle modal auto-dismiss + Web Lock) ----------
+  const evApiHeaders = (window.__eviewApiHeaders = window.__eviewApiHeaders || {});
+  const evRawFetch = window.__eviewOrigFetch || (window.__eviewOrigFetch = window.fetch.bind(window));
+  if (!window.__eviewNetHooked) {
+    window.__eviewNetHooked = true;
+    const isWs = (u) => {
+      const s = String(u || '').trim();
+      if (!s) return false;
+      if (/^https?:\/\//i.test(s) && !s.startsWith(location.origin + '/')) return false;
+      return s.toLowerCase().indexOf('ws/v') >= 0;
+    };
+    const saveHdr = (k, v) => {
+      const lk = String(k || '').trim().toLowerCase();
+      if (!lk || lk === 'content-type' || lk === 'content-length' || lk === 'accept' || v == null || v === '') return;
+      for (const ek of Object.keys(evApiHeaders)) {
+        if (ek.toLowerCase() === lk && ek !== k) delete evApiHeaders[ek];
+      }
+      evApiHeaders[k] = String(v);
+    };
+    try {
+      const origOpen = XMLHttpRequest.prototype.open;
+      const origSet = XMLHttpRequest.prototype.setRequestHeader;
+      XMLHttpRequest.prototype.open = function (m, u) { this.__evUrl = String(u || ''); return origOpen.apply(this, arguments); };
+      XMLHttpRequest.prototype.setRequestHeader = function (k, v) { if (isWs(this.__evUrl)) saveHdr(k, v); return origSet.apply(this, arguments); };
+    } catch (_) {}
+  }
+
+  function getEvHeaders() {
+    const h = { Accept: 'application/json', 'x-egain-error-message': 'yes' };
+    for (const [k, v] of Object.entries(evApiHeaders)) {
+      if (v != null && v !== '') h[k] = v;
+    }
+    try {
+      const unq = (v) => String(v || '').trim().replace(/^"+|"+$/g, '');
+      const sTok = unq(sessionStorage.getItem('session-sessionToken'));
+      const xTok = unq(sessionStorage.getItem('session-xsrfToken'));
+      const aTok = unq(sessionStorage.getItem('accessToken'));
+      if (sTok && !h['X-egain-session'] && !h['x-egain-session']) h['X-egain-session'] = sTok;
+      if (xTok && !h['X-XSRF-TOKEN'] && !h['x-xsrf-token']) h['X-XSRF-TOKEN'] = xTok;
+      if (aTok && !h.Authorization && !h.authorization) h.Authorization = /^Bearer\s/i.test(aTok) ? aTok : `Bearer ${aTok}`;
+    } catch (_) {}
+    return h;
+  }
+
+  function dismissEvIdleModal() {
+    try {
+      const modals = Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"], .modal-dialog, .modal-content, [class*="modal" i], [class*="dialog" i]'));
+      for (const m of modals) {
+        if (!isElVisible(m)) continue;
+        const txt = cleanText(m.textContent || '');
+        if (!txt || !/session.*expir|inactiv|timed?\s*out|still\s+there|stay\s+signed\s+in|continue\s+session|extend.*session/i.test(txt)) continue;
+        const btns = Array.from(m.querySelectorAll('button, [role="button"], a, input[type="button"]')).filter(isElVisible);
+        const stay = btns.find((b) => /^(continue|stay\s*signed\s*in|keep\s*working|extend|yes|ok|resume)$/i.test(cleanText(b.textContent || b.value || '')));
+        if (stay) { stay.click(); return true; }
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function pingEvSession() {
+    const now = Date.now();
+    try {
+      const x = 1 + (now % 5);
+      document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: x }));
+      window.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: x }));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
+    } catch (_) {}
+    try {
+      const fm = window.location.pathname.match(/\/folder\/(\d+)/i);
+      const pingUrl = fm
+        ? `/system/ws/v20/internal/kb/folder?fetchChildrenCount&parent=${encodeURIComponent(fm[1])}&$pagesize=1&$pagenum=1&$lang=en-us`
+        : '/system/ws/v20/internal/kb/folder?$pagesize=1&$pagenum=1&$lang=en-us';
+      evRawFetch(pingUrl, { method: 'GET', credentials: 'include', headers: getEvHeaders(), cache: 'no-store' }).catch(() => {});
+      evRawFetch('/system/web/apps/kb/work/', { method: 'HEAD', credentials: 'include', cache: 'no-store' }).catch(() => {});
+    } catch (_) {}
+  }
+
+  let evKaWorker = null;
+  let evKaTimer = null;
+  let evKaUnlock = null;
+  let evKaTicks = 0;
+
+  const stopEvKeepAlive = () => {
+    if (evKaWorker) { try { evKaWorker.terminate(); } catch (_) {} evKaWorker = null; }
+    if (evKaTimer) { clearInterval(evKaTimer); evKaTimer = null; }
+    if (evKaUnlock) { try { evKaUnlock(); } catch (_) {} evKaUnlock = null; }
+  };
+  window.__eviewStopKeepAlive = stopEvKeepAlive;
+
+  // Start always-on Keep-Alive immediately when eView orb mounts
+  try {
+    if (navigator.locks && navigator.locks.request) {
+      navigator.locks.request('eview-keepalive-tab-lock', () => new Promise((resolve) => { evKaUnlock = resolve; })).catch(() => {});
+    }
+  } catch (_) {}
+  pingEvSession();
+  const onEvKaTick = () => {
+    dismissEvIdleModal();
+    evKaTicks++;
+    if (evKaTicks >= 4) {
+      evKaTicks = 0;
+      pingEvSession();
+    }
+  };
+  try {
+    const blob = new Blob(['setInterval(function(){postMessage(1);},15000);'], { type: 'application/javascript' });
+    const wUrl = URL.createObjectURL(blob);
+    evKaWorker = new Worker(wUrl);
+    URL.revokeObjectURL(wUrl);
+    evKaWorker.onmessage = onEvKaTick;
+  } catch (_) {
+    evKaTimer = setInterval(onEvKaTick, 15000);
+  }
+  orb.title = `eView v${VERSION} · Click to preview · Keep-Alive ON · Right-click to close`;
+
   orb.addEventListener('contextmenu', (e) => {
     e.preventDefault();
+    stopEvKeepAlive();
     orb.remove();
     styleEl.remove();
   });
