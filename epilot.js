@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.3.8';
+  const VERSION = '9.4.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -11683,14 +11683,44 @@ ${baseTag}
       }
 
       // STEP 4: Import all remaining articles hands-free!
+      const pass1FailedIndices = [];
       for (let i = canResume ? importState.resumeIndex : 0; i < importState.items.length; i++) {
         if (state.stopRequested) { importState.resumeIndex = i; break; }
         await waitWhilePaused();
         if (state.stopRequested) { importState.resumeIndex = i; break; }
+        const p1Item = importState.items[i];
+        const p1Key = `${p1Item.relFolderKey}/${p1Item.fileName}`;
         await processOneArticleItem(i);
+        if (!state.stopRequested && !importState.doneKeys.has(p1Key)) {
+          pass1FailedIndices.push(i);
+        }
         importState.resumeIndex = i + 1;
         const step4Pct = Math.min(autoLinkArticles ? 78 : 99, 35 + Math.round(((i + 1) / Math.max(1, importState.items.length)) * (autoLinkArticles ? 43 : 64)));
         setTabProgress('import', Math.max(tabProgress.import, step4Pct));
+      }
+
+      // STEP 4B (Auto Self-Heal Pass 1): Retry any transient Pass 1 article errors once before Pass 2
+      if (pass1FailedIndices.length > 0 && !state.stopRequested) {
+        addImportLog('🩺', `Self-Heal (Pass 1): Retrying ${pass1FailedIndices.length} errored article(s) once...`, '#0369a1');
+        setImportStatus(`Self-Heal (Pass 1): Retrying ${pass1FailedIndices.length} article(s)...`, 'info');
+        await sleep(1200);
+        for (let hIdx = 0; hIdx < pass1FailedIndices.length; hIdx++) {
+          if (state.stopRequested) break;
+          await waitWhilePaused();
+          if (state.stopRequested) break;
+          const origIdx = pass1FailedIndices[hIdx];
+          const hItem = importState.items[origIdx];
+          const hKey = `${hItem.relFolderKey}/${hItem.fileName}`;
+          if (importState.doneKeys.has(hKey)) continue;
+          const errBefore = c.errors;
+          await processOneArticleItem(origIdx);
+          if (importState.doneKeys.has(hKey) && c.errors === errBefore) {
+            c.errors = Math.max(0, c.errors - 1);
+            addImportLog('🩺', `Self-Healed (Pass 1): ${hItem.fileName}`, '#047857');
+            updateImportStatsUI();
+            renderLiveTree(false);
+          }
+        }
       }
 
       // STEP 5 (Smart Pass 2): Revisit ONLY articles that actually have eligible cross-links, validate read-back, then Check-In / Publish
@@ -11739,11 +11769,7 @@ ${baseTag}
 
           const verifiedIndex = buildVerifiedArticleIndex(importState.pass1Manifest, []);
 
-          for (let mIdx = 0; mIdx < pass2Entries.length; mIdx++) {
-            if (state.stopRequested) break;
-            await waitWhilePaused();
-            if (state.stopRequested) break;
-            const entry = pass2Entries[mIdx];
+          const runOnePass2Entry = async (entry, statusLabel) => {
             const p2TreeEntry = treeEntries.find((t) => t.path === entry.treePath);
             for (const te of treeEntries) {
               if (te !== p2TreeEntry && te.status === 'scanning') { te.status = 'pending'; te.currentArticle = ''; }
@@ -11754,11 +11780,10 @@ ${baseTag}
               setTreeArticleStatus(p2TreeEntry, entry.itemKey, entry.title, 'active');
               renderLiveTree(true);
             }
-            setImportStatus(`Pass 2 (${mIdx + 1}/${pass2Entries.length}): ${entry.title}`, 'info');
-            const p2Pct = Math.min(99, 78 + Math.round(((mIdx + 1) / Math.max(1, pass2Entries.length)) * 21));
-            setTabProgress('import', Math.max(tabProgress.import, p2Pct));
+            setImportStatus(statusLabel, 'info');
 
             let entryHadErr = false;
+            let retryableErr = false;
             try {
               let liveHtml = entry.preLinkHtml || '';
               if (impApiReady && (entry.numericId || entry.articleId)) {
@@ -11846,6 +11871,7 @@ ${baseTag}
                   if (!ver.ok) {
                     c.errors++;
                     entryHadErr = true;
+                    retryableErr = true;
                     addImportLog('⚠️', `Pass 2 read-back verification FAILED (${entry.title}) — missing ${ver.missing.length} link token(s)`, '#b91c1c');
                   } else {
                     for (const ar of rw.auditRows) {
@@ -11867,16 +11893,17 @@ ${baseTag}
                 if (finalAction === 'publish') {
                   let res = await performPublish();
                   for (let rTry = 0; res !== 'done' && rTry < 2; rTry++) { await sleep(1000 + rTry * 700); res = await performPublish(); }
-                  if (res !== 'done') { c.errors++; entryHadErr = true; addImportLog('⚠️', `Pass 2 Publish failed: ${entry.title}`, '#b91c1c'); }
+                  if (res !== 'done') { c.errors++; entryHadErr = true; retryableErr = true; addImportLog('⚠️', `Pass 2 Publish failed: ${entry.title}`, '#b91c1c'); }
                 } else if (finalAction === 'checkin') {
                   let res = await performCheckIn();
                   for (let rTry = 0; res !== 'done' && rTry < 2; rTry++) { await sleep(1000 + rTry * 700); res = await performCheckIn(); }
-                  if (res !== 'done') { c.errors++; entryHadErr = true; addImportLog('⚠️', `Pass 2 Check-In failed: ${entry.title}`, '#b91c1c'); }
+                  if (res !== 'done') { c.errors++; entryHadErr = true; retryableErr = true; addImportLog('⚠️', `Pass 2 Check-In failed: ${entry.title}`, '#b91c1c'); }
                 }
               }
             } catch (err) {
               c.errors++;
               entryHadErr = true;
+              retryableErr = true;
               addImportLog('⚠️', `Pass 2 error (${entry.title}): ${err.message || err}`, '#b91c1c');
             }
 
@@ -11898,6 +11925,38 @@ ${baseTag}
               renderLiveTree(false);
             }
             updateImportStatsUI();
+            return { ok: !entryHadErr, retryableErr };
+          };
+
+          const pass2FailedEntries = [];
+          for (let mIdx = 0; mIdx < pass2Entries.length; mIdx++) {
+            if (state.stopRequested) break;
+            await waitWhilePaused();
+            if (state.stopRequested) break;
+            const entry = pass2Entries[mIdx];
+            const p2Pct = Math.min(99, 78 + Math.round(((mIdx + 1) / Math.max(1, pass2Entries.length)) * 21));
+            setTabProgress('import', Math.max(tabProgress.import, p2Pct));
+            const p2Res = await runOnePass2Entry(entry, `Pass 2 (${mIdx + 1}/${pass2Entries.length}): ${entry.title}`);
+            if (!p2Res.ok && p2Res.retryableErr) pass2FailedEntries.push(entry);
+          }
+
+          // STEP 5B (Auto Self-Heal Pass 2): Automatically retry any transient Pass 2 link / Check-In / Publish error once!
+          if (pass2FailedEntries.length > 0 && !state.stopRequested) {
+            addImportLog('🩺', `Self-Heal (Pass 2): Retrying ${pass2FailedEntries.length} errored article(s) once...`, '#0369a1');
+            await sleep(1500);
+            for (let hIdx = 0; hIdx < pass2FailedEntries.length; hIdx++) {
+              if (state.stopRequested) break;
+              await waitWhilePaused();
+              if (state.stopRequested) break;
+              const entry = pass2FailedEntries[hIdx];
+              const healRes = await runOnePass2Entry(entry, `Self-Heal (${hIdx + 1}/${pass2FailedEntries.length}): ${entry.title}`);
+              if (healRes.ok) {
+                c.errors = Math.max(0, c.errors - 1);
+                addImportLog('🩺', `Self-Healed (Pass 2): ${entry.title}`, '#047857');
+                updateImportStatsUI();
+                renderLiveTree(false);
+              }
+            }
           }
           // Re-persist manifest with all resolved linkAlias UUIDs
           saveImportManifest(rootManifestPath, importState.pass1Manifest);
