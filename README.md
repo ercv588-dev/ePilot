@@ -1,6 +1,6 @@
 # ePilot & eView (eGain Knowledge Hub Automation, Preview & Review Suite)
 
-A zero-install, pure vanilla JavaScript bookmarklet suite (**ePilot v9.5.0** + **eView v2.3.0**) for **eGain AI Knowledge Hub**. Features a crisp **High-Contrast Daylight Modern Light UI**, a 5-tool **Tool Selector** (`Import Flow`, `Media & Article Linker`, `Bulk Actions`, `Excel Update`, `Scan & Review`) paired with a dedicated **Live Tree** view, **Official TKO Theme Article & Folder Preview**, **Session Keep-Alive**, **REST API acceleration**, **Auto-Updating Bookmarklets**, and full **Pause / Resume / Stop** recovery across every workflow.
+A zero-install, pure vanilla JavaScript bookmarklet suite (**ePilot v9.5.1** + **eView v2.3.0**) for **eGain AI Knowledge Hub**. Features a crisp **High-Contrast Daylight Modern Light UI**, a 5-tool **Tool Selector** (`Import Flow`, `Media & Article Linker`, `Bulk Actions`, `Excel Update`, `Scan & Review`) paired with a dedicated **Live Tree** view, **Official TKO Theme Article & Folder Preview**, **Session Keep-Alive**, **REST API acceleration**, **Auto-Updating Bookmarklets**, and full **Pause / Resume / Stop** recovery across every workflow.
 
 Works on **Chrome, Edge, Firefox, and Safari** across **Windows and macOS** — no Python, Node.js, or admin privileges required.
 
@@ -21,7 +21,7 @@ Works on **Chrome, Edge, Firefox, and Safari** across **Windows and macOS** — 
 
 ### 1. Import Flow
 - Creates full nested folder hierarchies and HTML articles directly from a local folder or `.zip` package with built-in preflight validation, **Preflight Link & Media Readiness Check** (`🔗 N article link(s) · 🖼️ N media ref(s)`), and support for intentionally empty placeholder `.htm` files.
-- **Saved Custom Attribute Presets:** Capture Custom Attributes once on Article #1 or save reusable named presets (`localStorage`) for **0-pause hands-free imports**.
+- Captures **Custom Attributes** once on Article #1 and automatically applies them to every remaining article in the import.
 - **2-Pass Media & Article Linking:** Automatically uploads & links local media (images, PDFs, DWGs, Office docs) and resolves bare `Article Name.htm` cross-references across all imported subfolders to native `eGainArticleLink` markup.
 - **Auto Self-Heal & Smart Re-Run:** Automatically runs a 1-round self-heal pass to retry transient Pass 1 / Pass 2 errors without needing a manual re-run, and idempotently skips already-created folders/articles on re-runs.
 
