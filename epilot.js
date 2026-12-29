@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.10.4';
+  const VERSION = '9.11.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3070,7 +3070,17 @@
   .btn { background: var(--elev); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 3.5px 9px; font-size: 11px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
   .btn:hover { filter: brightness(0.97); }
   .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
-  body[data-hide-fix="1"] .rep-rv-fixall, body[data-hide-fix="1"] .rep-rv-fix-btn { display: none !important; }
+  body[data-hide-fix="1"] .rep-rv-fixall, body[data-hide-fix="1"] .rep-rv-fix-btn, body[data-hide-fix="1"] #bulk-fix-bar { display: none !important; }
+  .bulk-fix-bar { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .btn-af-all { background: linear-gradient(180deg, #059669 0%, #047857 100%); color: #ffffff; border: 1px solid #047857; border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .btn-af-all:hover:not(:disabled) { filter: brightness(1.06); }
+  .btn-af-all:disabled { opacity: 0.72; cursor: wait; }
+  .btn-apply-all { background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%); color: #ffffff; border: 1px solid #0369a1; border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .btn-apply-all:hover:not(:disabled) { filter: brightness(1.06); }
+  .btn-apply-all:disabled { opacity: 0.72; cursor: wait; }
+  .btn-reset-all { background: #fffbeb; color: #92400e; border: 1px solid #fcd34d; border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .btn-reset-all:hover:not(:disabled) { background: #fef3c7; }
+  .af-done-pill { display: inline-flex; align-items: center; gap: 4px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; border-radius: 999px; padding: 2.5px 9px; font-size: 11px; font-weight: 700; white-space: nowrap; }
   .dl-menu-wrap { position: relative; display: inline-flex; }
   .dl-menu { display: none; position: absolute; top: calc(100% + 5px); right: 0; min-width: 196px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 9px; box-shadow: 0 10px 26px rgba(15,23,42,0.16); padding: 4px; z-index: 9999; flex-direction: column; gap: 2px; }
   .dl-menu.open { display: flex; }
@@ -3268,8 +3278,9 @@
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><path d="M21 3L3.5 10.6c-.7.3-.6 1.3.1 1.5l6.8 2.1 2.1 6.8c.2.7 1.2.8 1.5.1L21 3Z" fill="rgba(129,140,248,0.24)" stroke="#818cf8" stroke-width="2" stroke-linejoin="round"/><path d="M20.5 3.5L10.4 13.6" stroke="#818cf8" stroke-width="2" stroke-linecap="round"/></svg>
     <h1 id="r-title" title="">ePilot — <span id="r-name"></span></h1>
   </div>
-  <div style="display:flex;align-items:center;gap:10px;">
+  <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
     <div class="top-right" id="r-top-right"></div>
+    <div class="bulk-fix-bar" id="bulk-fix-bar"></div>
     <div class="dl-menu-wrap" id="dl-menu-wrap">
       <button class="btn" id="btn-dl-html" title="Download this Folder Preview (.html)" style="padding:4px 9px;font-size:11px;background:#f1f5f9;color:#1e293b;border-color:#cbd5e1;display:inline-flex;align-items:center;gap:4px;">&#8681; Save HTML</button>
       <div class="dl-menu" id="dl-html-menu" role="menu">
@@ -3317,6 +3328,163 @@ let selectedArticleKey = '';
 let viewMode = 'split';
 let showProps = false;
 const collapsedFolders = new Set();
+let bulkFixRunning = false;
+let bulkFixLabel = '';
+let bulkAppliedSummary = null;
+
+function isFixableLocRep(locStr) {
+  const l = String(locStr || '').toLowerCase();
+  return l.includes('root wrapper') || l.includes('body paragraph') || l.includes('main section id') || l.includes('lists') || l.includes('notices') || l.includes('pdf link class') || l.includes('dwg link class') || l.includes('semantic markup') || l.includes('linked text formatting') || l.includes('image triggers') || l.includes('unit notation') || l.includes('broken image') || l.includes('unlinked image') || l.includes('linked pdf') || l.includes('broken article link') || l.includes('unlinked article');
+}
+function isSafeHtmlLocRep(locStr) {
+  const l = String(locStr || '').toLowerCase();
+  return l.includes('root wrapper') || l.includes('body paragraph') || l.includes('main section id') || l.includes('lists') || l.includes('notices') || l.includes('pdf link class') || l.includes('dwg link class') || l.includes('semantic markup') || l.includes('linked text formatting') || l.includes('image triggers') || l.includes('unit notation');
+}
+function isMediaOrLinkLocRep(locStr) {
+  const l = String(locStr || '').toLowerCase();
+  return l.includes('broken image') || l.includes('unlinked image') || l.includes('linked pdf') || l.includes('broken article link') || l.includes('unlinked article');
+}
+function runAutoFixRep(rawHtml, onlyLoc = '') {
+  const scope = String(onlyLoc || '').toLowerCase();
+  const allow = (key) => !scope || scope.includes(key);
+  const wrap = document.createElement('div');
+  wrap.innerHTML = String(rawHtml || '');
+  const applied = [];
+  if (allow('root wrapper')) {
+    let root = wrap.querySelector('#custom-article-div');
+    if (!root) {
+      const d = document.createElement('div');
+      d.id = 'custom-article-div';
+      d.setAttribute('title', 'fLoadTKOTheme');
+      while (wrap.firstChild) d.appendChild(wrap.firstChild);
+      wrap.appendChild(d);
+      applied.push('wrapped in #custom-article-div');
+    } else if ((root.getAttribute('title') || '').trim() !== 'fLoadTKOTheme') {
+      root.setAttribute('title', 'fLoadTKOTheme');
+      applied.push('fixed title="fLoadTKOTheme"');
+    }
+  }
+  if (allow('body paragraph')) {
+    const ps = Array.from(wrap.querySelectorAll('p'));
+    if (ps.length) {
+      ps.forEach(p => {
+        const d = document.createElement('div');
+        Array.from(p.attributes).forEach(at => d.setAttribute(at.name, at.value));
+        while (p.firstChild) d.appendChild(p.firstChild);
+        p.replaceWith(d);
+      });
+      applied.push(ps.length + ' <p> -> <div>');
+    }
+  }
+  if (allow('main section id')) {
+    const secs = Array.from(wrap.querySelectorAll('.section')).filter(el => !el.parentElement || !el.parentElement.closest('.section'));
+    const idMap = new Map();
+    let changedIds = 0;
+    secs.forEach((sec, i) => {
+      const exp = String.fromCharCode(97 + i);
+      const cur = (sec.getAttribute('id') || '').trim();
+      if (cur !== exp) {
+        if (cur) idMap.set(cur, exp);
+        sec.setAttribute('id', exp);
+        changedIds++;
+      }
+    });
+    if (changedIds > 0) {
+      if (idMap.size > 0) {
+        wrap.querySelectorAll('a[href^="#"]').forEach(lnk => {
+          const h = (lnk.getAttribute('href') || '').slice(1);
+          if (idMap.has(h)) lnk.setAttribute('href', '#' + idMap.get(h));
+        });
+      }
+      applied.push('renumbered ' + changedIds + ' section ID(s)');
+    }
+  }
+  if (allow('lists')) {
+    const singles = Array.from(wrap.querySelectorAll('ul, ol')).filter(l => Array.from(l.children).filter(c => c.tagName === 'LI').length === 1);
+    if (singles.length) {
+      singles.forEach(l => {
+        const li = Array.from(l.children).find(c => c.tagName === 'LI');
+        const d = document.createElement('div');
+        if (li) while (li.firstChild) d.appendChild(li.firstChild);
+        l.replaceWith(d);
+      });
+      applied.push(singles.length + ' single-item list -> <div>');
+    }
+  }
+  if (allow('notices')) {
+    let nFixed = 0;
+    wrap.querySelectorAll('.note, .caution, .warning').forEach(el => {
+      const kind = el.classList.contains('warning') ? 'Warning:' : el.classList.contains('caution') ? 'Caution:' : 'Note:';
+      let touched = false;
+      el.querySelectorAll('.label').forEach(lb => { while (lb.firstChild) lb.parentNode.insertBefore(lb.firstChild, lb); lb.remove(); touched = true; });
+      Array.from(el.children).filter(c => c.tagName === 'P').forEach(p => {
+        const d = document.createElement('div');
+        while (p.firstChild) d.appendChild(p.firstChild);
+        p.replaceWith(d);
+        touched = true;
+      });
+      const h = el.innerHTML.trim();
+      const mPlural = h.match(/^\\s*(?:<(?:strong|b)[^>]*>)?\\s*(Notes|Cautions|Warnings)\\s*:?\\s*(?:<\\/(?:strong|b)>)?/i);
+      if (mPlural) {
+        el.innerHTML = kind + h.slice(mPlural[0].length);
+        touched = true;
+      } else if (!el.textContent.trim().toLowerCase().startsWith(kind.toLowerCase())) {
+        el.innerHTML = kind + ' ' + h;
+        touched = true;
+      }
+      if (touched) nFixed++;
+    });
+    if (nFixed) applied.push('normalized ' + nFixed + ' notice(s)');
+  }
+  if (allow('pdf link class') || allow('dwg link class')) {
+    let clsFixed = 0;
+    wrap.querySelectorAll('a[href]').forEach(lnk => {
+      const h = (lnk.getAttribute('href') || '').trim();
+      if (/\\.pdf(?:[?#]|$)/i.test(h) && !lnk.classList.contains('pdf') && !lnk.classList.contains('dwg')) {
+        lnk.classList.add('pdf'); clsFixed++;
+      } else if (/\\.dwg(?:[?#]|$)/i.test(h) && !lnk.classList.contains('dwg')) {
+        lnk.classList.add('dwg'); clsFixed++;
+      }
+    });
+    if (clsFixed) applied.push('added pdf/dwg class on ' + clsFixed + ' link(s)');
+  }
+  if (allow('semantic markup')) {
+    const leg = Array.from(wrap.querySelectorAll('b, i'));
+    if (leg.length) {
+      leg.forEach(el => {
+        const rep = document.createElement(el.tagName === 'B' ? 'strong' : 'em');
+        Array.from(el.attributes).forEach(at => rep.setAttribute(at.name, at.value));
+        while (el.firstChild) rep.appendChild(el.firstChild);
+        el.replaceWith(rep);
+      });
+      applied.push(leg.length + ' <b>/<i> -> <strong>/<em>');
+    }
+  }
+  if (allow('linked text formatting') || allow('image triggers')) {
+    let unf = 0;
+    wrap.querySelectorAll('a, .ref-modal, .ref-dynamic').forEach(el => {
+      el.querySelectorAll('em, strong, b, i').forEach(inEl => {
+        while (inEl.firstChild) inEl.parentNode.insertBefore(inEl.firstChild, inEl);
+        inEl.remove();
+        unf++;
+      });
+    });
+    if (unf) applied.push('removed emphasis on ' + unf + ' link/trigger(s)');
+  }
+  if (allow('unit notation')) {
+    const uRe = new RegExp('\\\\b(\\\\d+(?:\\\\.\\\\d+)?)(?:\\\\s+|-)((?:V|VAC|VDC|A|Hz|kHz|MHz|W|kW|kVA|VA|mm|cm|m|g|kg|Pa|kPa|dB|°C|°F))\\\\b', 'g');
+    const wlk = document.createTreeWalker(wrap, NodeFilter.SHOW_TEXT, null);
+    let uCnt = 0, tn;
+    while ((tn = wlk.nextNode())) {
+      const orig = tn.nodeValue || '';
+      const next = orig.replace(uRe, (_, num, unit) => { uCnt++; return num + unit; });
+      if (next !== orig) tn.nodeValue = next;
+    }
+    if (uCnt) applied.push('closed up ' + uCnt + ' unit(s)');
+  }
+  const outHtml = wrap.innerHTML.trim();
+  return { html: outHtml, changed: applied.length > 0 && outHtml !== String(rawHtml || '').trim(), applied };
+}
 
 const F_PAL = [
   { f: '#dbeafe', s: '#2563eb' },
@@ -3389,8 +3557,159 @@ document.getElementById('r-title').title = REPORT.rootPath || REPORT.rootName ||
   });
 })();
 
+function getFixableArticlesRep() {
+  return REPORT.articles.filter(a => Array.isArray(a.reviewFindings) && a.reviewFindings.some(f => f && !f._fixed && !f._applied && isFixableLocRep(f.location)));
+}
+function getPendingApplyArticlesRep() {
+  return REPORT.articles.filter(a => (typeof a._origBodyHtml === 'string' && (a.bodyHtml || '') !== a._origBodyHtml) || (Array.isArray(a.reviewFindings) && a.reviewFindings.some(f => f && f._fixed && !f._applied)));
+}
+function refreshCurrentArticleView() {
+  const cur = REPORT.articles.find(x => artKeyOf(x) === selectedArticleKey);
+  if (cur) renderReader(cur);
+}
+async function runBulkLocalAutoFix() {
+  if (bulkFixRunning) return;
+  const targets = getFixableArticlesRep();
+  if (!targets.length) return;
+  bulkFixRunning = true;
+  bulkAppliedSummary = null;
+  const canMediaLink = Boolean(window.opener && !window.opener.closed && typeof window.opener.__epilotAutoFixMediaAndLinks === 'function');
+  let fixedArts = 0;
+  try {
+    for (let i = 0; i < targets.length; i++) {
+      const a = targets[i];
+      bulkFixLabel = 'Auto-Fixing ' + (i + 1) + '/' + targets.length + '...';
+      renderBulkFixBar();
+      if (typeof a._origBodyHtml !== 'string') a._origBodyHtml = a.bodyHtml || '';
+      let workHtml = a.bodyHtml || '';
+      let anyChanged = false;
+      let extraWarn = '';
+      const res = runAutoFixRep(workHtml, '');
+      if (res.changed) { workHtml = res.html; anyChanged = true; }
+      const hasMediaOrLink = (a.reviewFindings || []).some(f => f && !f._fixed && !f._applied && isMediaOrLinkLocRep(f.location));
+      if (hasMediaOrLink && canMediaLink) {
+        try {
+          const mlRes = await window.opener.__epilotAutoFixMediaAndLinks(workHtml, '');
+          if (mlRes && mlRes.changed && mlRes.html) { workHtml = mlRes.html; anyChanged = true; }
+          if (mlRes && mlRes.warn) extraWarn = mlRes.warn;
+        } catch (err) {
+          extraWarn = (err && err.message) || 'failed';
+        }
+      }
+      if (anyChanged) {
+        a.bodyHtml = workHtml;
+        fixedArts++;
+        (a.reviewFindings || []).forEach(f => {
+          if (!f || f._applied) return;
+          if (isSafeHtmlLocRep(f.location) || (isMediaOrLinkLocRep(f.location) && canMediaLink && !extraWarn)) {
+            f._fixed = true;
+          }
+        });
+      }
+      await new Promise(r => setTimeout(r, 0));
+    }
+  } finally {
+    bulkFixRunning = false;
+    bulkFixLabel = '';
+    renderTopRight();
+    renderTree();
+    refreshCurrentArticleView();
+  }
+}
+function resetAllLocalFixes() {
+  if (bulkFixRunning) return;
+  const targets = getPendingApplyArticlesRep();
+  targets.forEach(a => {
+    if (typeof a._origBodyHtml === 'string') a.bodyHtml = a._origBodyHtml;
+    (a.reviewFindings || []).forEach(f => { if (f && !f._applied) f._fixed = false; });
+  });
+  bulkAppliedSummary = null;
+  renderTopRight();
+  renderTree();
+  refreshCurrentArticleView();
+}
+async function applyAllLocalFixesToEGain() {
+  if (bulkFixRunning) return;
+  const targets = getPendingApplyArticlesRep();
+  if (!targets.length) return;
+  if (!window.opener || window.opener.closed || typeof window.opener.__epilotApplyPreviewHtml !== 'function') {
+    alert('The eGain tab with ePilot is no longer connected. Open Folder Preview from an active ePilot tab to apply changes.');
+    return;
+  }
+  const ok = confirm('Apply & Check-In ' + targets.length + ' fixed article(s) to eGain?\\n\\n• Mode: Save & Check-In only (never auto-publishes).');
+  if (!ok) return;
+  bulkFixRunning = true;
+  let okCount = 0, failCount = 0;
+  try {
+    for (let i = 0; i < targets.length; i++) {
+      const a = targets[i];
+      bulkFixLabel = 'Applying ' + (i + 1) + '/' + targets.length + '...';
+      renderBulkFixBar();
+      const numMatch = (a.articleUrl || '').match(/\\/article\\/(\\d+)/);
+      const numericId = a.numericId || (numMatch ? numMatch[1] : '');
+      try {
+        const res = await window.opener.__epilotApplyPreviewHtml(numericId, a.bodyHtml || '', 'checkin', a.folderPath || '', a.articleId || '', a.title || '');
+        if (res && res.ok) {
+          okCount++;
+          a._origBodyHtml = a.bodyHtml || '';
+          (a.reviewFindings || []).forEach(f => { if (f && f._fixed) f._applied = true; });
+          a.isCheckedOut = 'No';
+          a.checkedOutBy = '';
+          a.stage = 'Draft';
+        } else {
+          failCount++;
+        }
+      } catch (_) {
+        failCount++;
+      }
+      renderTree();
+    }
+    bulkAppliedSummary = { ok: okCount, total: targets.length, fail: failCount };
+  } finally {
+    bulkFixRunning = false;
+    bulkFixLabel = '';
+    renderTopRight();
+    renderTree();
+    refreshCurrentArticleView();
+  }
+}
+function renderBulkFixBar() {
+  const bar = document.getElementById('bulk-fix-bar');
+  if (!bar) return;
+  const hideFix = Boolean(REPORT.hideFix || document.body.dataset.hideFix === '1');
+  if (hideFix) { bar.innerHTML = ''; return; }
+  if (bulkFixRunning) {
+    bar.innerHTML = '<button type="button" class="btn-apply-all" disabled>' + esc(bulkFixLabel || 'Working...') + '</button>';
+    return;
+  }
+  const pending = getPendingApplyArticlesRep();
+  const fixable = getFixableArticlesRep();
+  let html = '';
+  if (pending.length > 0) {
+    html += '<button type="button" class="btn-apply-all" id="btn-bulk-apply" title="Save &amp; Check-In all ' + pending.length + ' locally fixed article(s) to eGain (never auto-publishes)">Apply All to eGain (' + pending.length + ')</button>';
+    html += '<button type="button" class="btn-reset-all" id="btn-bulk-reset" title="Revert all unapplied local fixes back to original HTML">Reset All</button>';
+  }
+  if (fixable.length > 0 && pending.length === 0) {
+    html += '<button type="button" class="btn-af-all" id="btn-bulk-autofix" title="Preview all safe deterministic fixes across ' + fixable.length + ' article(s) before applying to eGain">&#10024; Auto-Fix All (' + fixable.length + ')</button>';
+  } else if (fixable.length > 0 && pending.length > 0) {
+    html += '<button type="button" class="btn-af-all" id="btn-bulk-autofix" title="Also auto-fix remaining ' + fixable.length + ' article(s) locally">&#10024; +' + fixable.length + '</button>';
+  } else if (pending.length === 0 && bulkAppliedSummary) {
+    const s = bulkAppliedSummary;
+    const cls = s.fail > 0 ? ' style="background:#fffbeb;color:#92400e;border-color:#fcd34d;"' : '';
+    html += '<span class="af-done-pill"' + cls + '>&#10003; Applied ' + s.ok + '/' + s.total + (s.fail > 0 ? ' (' + s.fail + ' err)' : '') + '</span>';
+  }
+  bar.innerHTML = html;
+  const bfBtn = document.getElementById('btn-bulk-autofix');
+  if (bfBtn) bfBtn.onclick = () => runBulkLocalAutoFix();
+  const baBtn = document.getElementById('btn-bulk-apply');
+  if (baBtn) baBtn.onclick = () => applyAllLocalFixesToEGain();
+  const brBtn = document.getElementById('btn-bulk-reset');
+  if (brBtn) brBtn.onclick = () => resetAllLocalFixes();
+}
+
 function renderTopRight() {
   document.getElementById('r-top-right').textContent = REPORT.exportedAt ? 'Exported ' + REPORT.exportedAt : '';
+  renderBulkFixBar();
   const issChip = document.getElementById('chip-issues');
   if (issChip) {
     const issCnt = REPORT.articles.filter(a => Array.isArray(a.reviewFindings) && a.reviewFindings.some(f => f && !f._applied)).length;
@@ -3908,10 +4227,7 @@ function renderReader(a) {
         '<div class="rep-rend-pane" id="rep-rend-pane">' +
           (Array.isArray(a.reviewFindings) && a.reviewFindings.length > 0
             ? (function() {
-                const isFixableLoc = (locStr) => {
-                  const l = String(locStr || '').toLowerCase();
-                  return l.includes('root wrapper') || l.includes('body paragraph') || l.includes('main section id') || l.includes('lists') || l.includes('notices') || l.includes('pdf link class') || l.includes('dwg link class') || l.includes('semantic markup') || l.includes('linked text formatting') || l.includes('image triggers') || l.includes('unit notation') || l.includes('broken image') || l.includes('unlinked image') || l.includes('linked pdf') || l.includes('broken article link') || l.includes('unlinked article');
-                };
+                const isFixableLoc = isFixableLocRep;
                 const hideFix = Boolean(REPORT.hideFix || document.body.dataset.hideFix === '1');
                 const remFindings = a.reviewFindings.filter(f => f && !f._applied);
                 const lCnt = remFindings.filter(f => f && f.isLinkIssue).length;
@@ -4450,161 +4766,11 @@ function renderReader(a) {
   };
 
   const rvCycleMap = new Map();
-  const runAutoFixRep = (rawHtml, onlyLoc = '') => {
-    const scope = String(onlyLoc || '').toLowerCase();
-    const allow = (key) => !scope || scope.includes(key);
-    const wrap = document.createElement('div');
-    wrap.innerHTML = String(rawHtml || '');
-    const applied = [];
-    // 1. Root wrapper
-    if (allow('root wrapper')) {
-      let root = wrap.querySelector('#custom-article-div');
-      if (!root) {
-        const d = document.createElement('div');
-        d.id = 'custom-article-div';
-        d.setAttribute('title', 'fLoadTKOTheme');
-        while (wrap.firstChild) d.appendChild(wrap.firstChild);
-        wrap.appendChild(d);
-        applied.push('wrapped in #custom-article-div');
-      } else if ((root.getAttribute('title') || '').trim() !== 'fLoadTKOTheme') {
-        root.setAttribute('title', 'fLoadTKOTheme');
-        applied.push('fixed title="fLoadTKOTheme"');
-      }
-    }
-    // 2. Body paragraphs (<p> -> <div>)
-    if (allow('body paragraph')) {
-      const ps = Array.from(wrap.querySelectorAll('p'));
-      if (ps.length) {
-        ps.forEach(p => {
-          const d = document.createElement('div');
-          Array.from(p.attributes).forEach(at => d.setAttribute(at.name, at.value));
-          while (p.firstChild) d.appendChild(p.firstChild);
-          p.replaceWith(d);
-        });
-        applied.push(ps.length + ' <p> -> <div>');
-      }
-    }
-    // 3. Main section IDs (a, b, c...) + update internal #anchors
-    if (allow('main section id')) {
-      const secs = Array.from(wrap.querySelectorAll('.section')).filter(el => !el.parentElement || !el.parentElement.closest('.section'));
-      const idMap = new Map();
-      let changedIds = 0;
-      secs.forEach((sec, i) => {
-        const exp = String.fromCharCode(97 + i);
-        const cur = (sec.getAttribute('id') || '').trim();
-        if (cur !== exp) {
-          if (cur) idMap.set(cur, exp);
-          sec.setAttribute('id', exp);
-          changedIds++;
-        }
-      });
-      if (changedIds > 0) {
-        if (idMap.size > 0) {
-          wrap.querySelectorAll('a[href^="#"]').forEach(lnk => {
-            const h = (lnk.getAttribute('href') || '').slice(1);
-            if (idMap.has(h)) lnk.setAttribute('href', '#' + idMap.get(h));
-          });
-        }
-        applied.push('renumbered ' + changedIds + ' section ID(s)');
-      }
-    }
-    // 4. Single-item <ul> / <ol> -> <div>
-    if (allow('lists')) {
-      const singles = Array.from(wrap.querySelectorAll('ul, ol')).filter(l => Array.from(l.children).filter(c => c.tagName === 'LI').length === 1);
-      if (singles.length) {
-        singles.forEach(l => {
-          const li = Array.from(l.children).find(c => c.tagName === 'LI');
-          const d = document.createElement('div');
-          if (li) while (li.firstChild) d.appendChild(li.firstChild);
-          l.replaceWith(d);
-        });
-        applied.push(singles.length + ' single-item list -> <div>');
-      }
-    }
-    // 5. Notices (Notes: -> Note:, unwrap nested .label / <p>)
-    if (allow('notices')) {
-      let nFixed = 0;
-      wrap.querySelectorAll('.note, .caution, .warning').forEach(el => {
-        const kind = el.classList.contains('warning') ? 'Warning:' : el.classList.contains('caution') ? 'Caution:' : 'Note:';
-        let touched = false;
-        el.querySelectorAll('.label').forEach(lb => { while (lb.firstChild) lb.parentNode.insertBefore(lb.firstChild, lb); lb.remove(); touched = true; });
-        Array.from(el.children).filter(c => c.tagName === 'P').forEach(p => {
-          const d = document.createElement('div');
-          while (p.firstChild) d.appendChild(p.firstChild);
-          p.replaceWith(d);
-          touched = true;
-        });
-        const h = el.innerHTML.trim();
-        const mPlural = h.match(/^\\s*(?:<(?:strong|b)[^>]*>)?\\s*(Notes|Cautions|Warnings)\\s*:?\\s*(?:<\\/(?:strong|b)>)?/i);
-        if (mPlural) {
-          el.innerHTML = kind + h.slice(mPlural[0].length);
-          touched = true;
-        } else if (!el.textContent.trim().toLowerCase().startsWith(kind.toLowerCase())) {
-          el.innerHTML = kind + ' ' + h;
-          touched = true;
-        }
-        if (touched) nFixed++;
-      });
-      if (nFixed) applied.push('normalized ' + nFixed + ' notice(s)');
-    }
-    // 6. Missing class="pdf" / class="dwg"
-    if (allow('pdf link class') || allow('dwg link class')) {
-      let clsFixed = 0;
-      wrap.querySelectorAll('a[href]').forEach(lnk => {
-        const h = (lnk.getAttribute('href') || '').trim();
-        if (/\\.pdf(?:[?#]|$)/i.test(h) && !lnk.classList.contains('pdf') && !lnk.classList.contains('dwg')) {
-          lnk.classList.add('pdf'); clsFixed++;
-        } else if (/\\.dwg(?:[?#]|$)/i.test(h) && !lnk.classList.contains('dwg')) {
-          lnk.classList.add('dwg'); clsFixed++;
-        }
-      });
-      if (clsFixed) applied.push('added pdf/dwg class on ' + clsFixed + ' link(s)');
-    }
-    // 7. Semantic markup (<b> -> <strong>, <i> -> <em>)
-    if (allow('semantic markup')) {
-      const leg = Array.from(wrap.querySelectorAll('b, i'));
-      if (leg.length) {
-        leg.forEach(el => {
-          const rep = document.createElement(el.tagName === 'B' ? 'strong' : 'em');
-          Array.from(el.attributes).forEach(at => rep.setAttribute(at.name, at.value));
-          while (el.firstChild) rep.appendChild(el.firstChild);
-          el.replaceWith(rep);
-        });
-        applied.push(leg.length + ' <b>/<i> -> <strong>/<em>');
-      }
-    }
-    // 8. Linked text formatting / Image trigger emphasis
-    if (allow('linked text formatting') || allow('image triggers')) {
-      let unf = 0;
-      wrap.querySelectorAll('a, .ref-modal, .ref-dynamic').forEach(el => {
-        el.querySelectorAll('em, strong, b, i').forEach(inEl => {
-          while (inEl.firstChild) inEl.parentNode.insertBefore(inEl.firstChild, inEl);
-          inEl.remove();
-          unf++;
-        });
-      });
-      if (unf) applied.push('removed emphasis on ' + unf + ' link/trigger(s)');
-    }
-    // 9. Unit notation (text nodes only)
-    if (allow('unit notation')) {
-      const uRe = new RegExp('\\\\b(\\\\d+(?:\\\\.\\\\d+)?)(?:\\\\s+|-)((?:V|VAC|VDC|A|Hz|kHz|MHz|W|kW|kVA|VA|mm|cm|m|g|kg|Pa|kPa|dB|°C|°F))\\\\b', 'g');
-      const wlk = document.createTreeWalker(wrap, NodeFilter.SHOW_TEXT, null);
-      let uCnt = 0, tn;
-      while ((tn = wlk.nextNode())) {
-        const orig = tn.nodeValue || '';
-        const next = orig.replace(uRe, (_, num, unit) => { uCnt++; return num + unit; });
-        if (next !== orig) tn.nodeValue = next;
-      }
-      if (uCnt) applied.push('closed up ' + uCnt + ' unit(s)');
-    }
-    const outHtml = wrap.innerHTML.trim();
-    return { html: outHtml, changed: applied.length > 0 && outHtml !== String(rawHtml || '').trim(), applied };
-  };
 
   const applyRepFix = async (onlyLoc = '', singleBtn = null, singleIdx = -1) => {
     clearReviewHighlights();
     const locLow = String(onlyLoc || '').toLowerCase();
-    const isMediaOrLinkLoc = (s) => s.includes('broken image') || s.includes('unlinked image') || s.includes('linked pdf') || s.includes('broken article link') || s.includes('unlinked article');
+    const isMediaOrLinkLoc = isMediaOrLinkLocRep;
     const hasOpenMediaOrLink = (a.reviewFindings || []).some(f => f && !f._fixed && !f._applied && isMediaOrLinkLoc(String(f.location || '').toLowerCase()));
     const wantsMediaOrLink = locLow ? isMediaOrLinkLoc(locLow) : hasOpenMediaOrLink;
     let workHtml = currentHtml;
@@ -4679,6 +4845,7 @@ function renderReader(a) {
       if (remFix === 0) fixAllEl.style.display = 'none';
       else fixAllEl.textContent = '\u2728 Auto-Fix (' + remFix + ')';
     }
+    renderBulkFixBar();
     showMsg('\u2728 Auto-fixed: ' + allApplied.join(', ') + (extraWarn ? ' (' + extraWarn + ')' : '') + ' — review and click Apply to eGain (or Reset to undo).', 'ok');
   };
 
@@ -4827,6 +4994,7 @@ function renderReader(a) {
       const remFix = pane.querySelectorAll('.rep-rv-fix-btn:not(:disabled)').length;
       if (remFix > 0) { fixAllEl.style.display = 'inline-flex'; fixAllEl.textContent = '\u2728 Auto-Fix (' + remFix + ')'; }
     }
+    renderBulkFixBar();
     showMsg('Reverted to original HTML.', 'ok');
   };
   if (applyBtn) applyBtn.onclick = async () => {
