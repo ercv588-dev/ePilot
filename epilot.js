@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.11.1';
+  const VERSION = '9.11.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6063,6 +6063,30 @@ window.addEventListener('message', (e) => {
     const kbBaseMatch = window.location.pathname.match(/^(\/system\/web\/apps\/kb\/work\/[^/]+)/i);
     const kbBase = kbBaseMatch ? kbBaseMatch[1] : '/system/web/apps/kb/work/Service';
 
+    const expandPane2ClickToView = (maxMs = 3500) => {
+      const deadline = Date.now() + maxMs;
+      const tryClick = () => {
+        if (Date.now() > deadline) return;
+        try {
+          const cands = document.querySelectorAll('a, button, span, div');
+          for (const el of cands) {
+            if (!el || el.children.length > 0 || panel.contains(el)) continue;
+            if (el.closest && (el.closest('iframe') || el.closest('.cke_editable'))) continue;
+            const txt = (el.textContent || '').trim();
+            if (/^click to view$/i.test(txt)) {
+              const r = el.getBoundingClientRect();
+              if (r.width > 0 && r.height > 0) {
+                el.click();
+                return;
+              }
+            }
+          }
+        } catch (_) {}
+        setTimeout(tryClick, 250);
+      };
+      setTimeout(tryClick, 350);
+    };
+
     const navigateTo = (url, label) => {
       if (newTab) {
         window.open(url, '_blank', 'noopener');
@@ -6070,6 +6094,7 @@ window.addEventListener('message', (e) => {
       } else {
         window.history.pushState({}, '', url);
         window.dispatchEvent(new PopStateEvent('popstate'));
+        expandPane2ClickToView(3500);
         flashQuickToast(`Jumped to ${label}`, 'ok', 2000);
       }
     };
