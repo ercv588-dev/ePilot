@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.7.8';
+  const VERSION = '9.7.9';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4114,6 +4114,7 @@ function renderReader(a) {
     const evLow = ev.toLowerCase();
     const terms = [];
     let selector = '';
+    let preferSelector = false;
     let stepNums = [];
     let preferLast = loc.includes('final') || loc.includes('last');
     let preferFirst = loc.includes('first') || loc.includes('opening');
@@ -4155,7 +4156,13 @@ function renderReader(a) {
       selector = selector || 'ol > li';
     }
     // 6. Category / keyword selectors
-    if (loc.includes('unit notation') || loc.includes('ui action wording')) {
+    if (loc.includes('main section id') || loc.includes('duplicate id')) {
+      preferSelector = true;
+      selector = loc.includes('main section id') ? '.section' : '[id]';
+      const idTerms = terms.map(t => 'id="' + t + '"');
+      terms.length = 0;
+      idTerms.forEach(t => terms.push(t));
+    } else if (loc.includes('unit notation') || loc.includes('ui action wording')) {
       const col = ev.indexOf(':');
       if (col >= 0) ev.slice(col + 1).split(',').forEach(p => pushTerm(p));
     } else if (evLow.includes('tab indentation') || loc.includes('indentation')) {
@@ -4192,7 +4199,7 @@ function renderReader(a) {
       const col = ev.indexOf(':');
       if (col >= 0) pushTerm(ev.slice(col + 1).split(/[;|,]/)[0]);
     }
-    return { selector, terms, stepNums, preferFirst, preferLast, rawLoc, ev };
+    return { selector, preferSelector, terms, stepNums, preferFirst, preferLast, rawLoc, ev };
   };
 
   const locateInHtmlEditor = (terms, cycleIdx, preferredTerm = '') => {
@@ -4250,9 +4257,9 @@ function renderReader(a) {
   const locateInRenderedCard = (plan, cycleIdx) => {
     if (!repCard) return { count: 0, fallbackTerm: '' };
     clearReviewHighlights();
-    const { selector, terms, stepNums, preferFirst, preferLast, rawLoc, ev } = plan;
-    // 1. Try text-node highlighting first when we have specific text terms (and not pure tag/tab terms)
-    const textTerms = terms.filter(t => !t.startsWith('<') && t !== '\\t');
+    const { selector, preferSelector, terms, stepNums, preferFirst, preferLast, rawLoc, ev } = plan;
+    // 1. Try text-node highlighting first when we have specific text terms (unless preferSelector targets structural elements like .section IDs)
+    const textTerms = preferSelector ? [] : terms.filter(t => !t.startsWith('<') && t !== '\\t');
     if (textTerms.length) {
       const walker = document.createTreeWalker(repCard, NodeFilter.SHOW_TEXT, null);
       const matches = [];
@@ -4311,7 +4318,10 @@ function renderReader(a) {
         else if (cycleIdx === 0 && preferFirst) targetEl = els[0];
         targetEl.classList.add('rep-hl-box');
         targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        return { count: els.length, fallbackTerm: (targetEl.textContent || '').trim().slice(0, 48) };
+        const fbTerm = (preferSelector && targetEl.getAttribute('id'))
+          ? ('id="' + targetEl.getAttribute('id') + '"')
+          : (targetEl.textContent || '').trim().slice(0, 48);
+        return { count: els.length, fallbackTerm: fbTerm };
       }
     }
     // 4. 100% Keyword-scoring fallback across all content blocks in the article
