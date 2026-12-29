@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.9.0';
+  const VERSION = '9.9.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4716,6 +4716,11 @@ function renderReader(a) {
     syncCode();
     rerenderCard();
     syncDirty();
+    pane.querySelectorAll('.rep-rv-fix-btn').forEach(b => {
+      b.textContent = 'Fix';
+      b.classList.remove('is-done');
+      b.disabled = false;
+    });
     showMsg('Reverted to original HTML.', 'ok');
   };
   if (applyBtn) applyBtn.onclick = async () => {
