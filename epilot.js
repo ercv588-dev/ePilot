@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.11.0';
+  const VERSION = '9.11.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3597,7 +3597,7 @@ async function runBulkLocalAutoFix() {
         }
       }
       if (anyChanged) {
-        a.bodyHtml = workHtml;
+        a.bodyHtml = workHtml.trim() ? formatHtml(workHtml) : workHtml;
         fixedArts++;
         (a.reviewFindings || []).forEach(f => {
           if (!f || f._applied) return;
@@ -4810,9 +4810,9 @@ function renderReader(a) {
       showMsg(extraWarn || 'No safe auto-fixes left to apply on this article.', 'warn');
       return;
     }
-    currentHtml = workHtml;
+    currentHtml = workHtml.trim() ? formatHtml(workHtml) : workHtml;
     a.bodyHtml = currentHtml;
-    if (repEditor) repEditor.value = formatHtml(currentHtml);
+    if (repEditor) repEditor.value = currentHtml;
     syncCode();
     rerenderCard();
     isDirty = (currentHtml !== origHtml);
@@ -4892,7 +4892,7 @@ function renderReader(a) {
 
   const origFormatted = formatHtml(origHtml);
   if (repEditor) {
-    repEditor.value = isDirty ? currentHtml : origFormatted;
+    repEditor.value = isDirty ? (currentHtml.trim() ? formatHtml(currentHtml) : currentHtml) : origFormatted;
     syncCode();
     repEditor.addEventListener('scroll', () => {
       if (repCodeHl) { repCodeHl.scrollTop = repEditor.scrollTop; repCodeHl.scrollLeft = repEditor.scrollLeft; }
