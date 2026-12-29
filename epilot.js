@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.10.2';
+  const VERSION = '9.10.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -11184,7 +11184,7 @@ ${baseTag}
     const out = [];
     const seen = new Set();
     for (const r of (reviewState.results || [])) {
-      if (!r || !Array.isArray(r.findings) || !r.findings.some(isSafeAutoFixableFinding)) continue;
+      if (!r || !Array.isArray(r.findings) || !r.findings.some((f) => f && !f._applied && isSafeAutoFixableFinding(f))) continue;
       const art = (state.articles || []).find((a) =>
         a && a.recordType === 'Article' && (
           (r.articleId && a.articleId === r.articleId) ||
@@ -11246,12 +11246,29 @@ ${baseTag}
     addReviewLog('✨', `Starting Auto-Fix Safe Issues on ${targets.length} article(s)...`, '#0369a1');
     if (ui.revLog) ui.revLog.scrollTop = ui.revLog.scrollHeight;
 
+    const recomputeReviewCounts = () => {
+      let clean = 0, comments = 0, linkIssues = 0;
+      for (const r of (reviewState.results || [])) {
+        if (!r || !Array.isArray(r.findings)) continue;
+        const open = r.findings.filter((f) => f && !f._applied);
+        if (open.length === 0) clean++;
+        else {
+          comments += open.length;
+          linkIssues += open.filter((f) => f.isLinkIssue).length;
+        }
+      }
+      reviewState.counts.clean = clean;
+      reviewState.counts.comments = comments;
+      reviewState.counts.linkIssues = linkIssues;
+      updateStatsUI();
+    };
+
     try {
       for (let i = 0; i < targets.length; i++) {
         if (state.stopRequested) break;
         await waitWhilePaused();
         if (state.stopRequested) break;
-        const { art } = targets[i];
+        const { art, rev } = targets[i];
         const label = `${art.articleId || art.numericId || ''} ${art.title}`.trim();
         const treeFolder = (state.folders || []).find((fl) => fl.path === art.folderPath || (art.folderId && fl.folderId === art.folderId));
         const treeKey = String(art.numericId || art.articleId || art.title || '');
@@ -11324,6 +11341,33 @@ ${baseTag}
           if (ci !== 'done') throw new Error('Saved, but Check-In failed');
           await sleep(250);
           art.bodyHtml = finalFixHtml;
+          if (rev && Array.isArray(rev.findings)) {
+            try {
+              const postTmp = document.createElement('div');
+              postTmp.innerHTML = finalFixHtml;
+              const postText = (postTmp.innerText || postTmp.textContent || '').replace(/\u00a0/g, ' ').trim();
+              const postRev = await reviewArticleForPeerCsv({
+                articleId: art.articleId || art.numericId || '',
+                title: art.title || 'Untitled',
+                folderPath: art.folderPath || '',
+                bodyHtml: finalFixHtml,
+                bodyText: postText,
+                testMedia: false,
+              });
+              const stillOpenLocs = new Set(((postRev && postRev.findings) || []).map((f) => String(f.location || '').toLowerCase()));
+              for (const f of rev.findings) {
+                if (f && isSafeAutoFixableFinding(f) && !stillOpenLocs.has(String(f.location || '').toLowerCase())) {
+                  f._fixed = true;
+                  f._applied = true;
+                }
+              }
+            } catch (_) {
+              for (const f of rev.findings) {
+                if (f && isSafeAutoFixableFinding(f)) { f._fixed = true; f._applied = true; }
+              }
+            }
+            recomputeReviewCounts();
+          }
           fixedCount++;
           if (treeFolder) setTreeArticleStatus(treeFolder, treeKey, art.title, 'done');
           addReviewLog('✨', `Fixed & Checked In: ${label} (${allApplied.join(', ')})`, '#047857');
