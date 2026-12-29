@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.10.0';
+  const VERSION = '9.10.1';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3221,6 +3221,7 @@
   .rep-rv-item { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 7px; border-bottom: 1px solid #f1f5f9; cursor: pointer; transition: background 0.12s, box-shadow 0.12s; }
   .rep-rv-item:hover { background: #fef9c3; }
   .rep-rv-item.is-active { background: #fef3c7; box-shadow: inset 3px 0 0 #d97706; }
+  .rep-rv-item.is-resolved { opacity: 0.65; }
   .rep-rv-item:last-child { border-bottom: none; }
   .rep-rv-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .rep-rv-hit { font-size: 10px; font-weight: 700; color: #b45309; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 999px; padding: 1px 7px; flex-shrink: 0; }
@@ -3238,6 +3239,7 @@
   .rep-card .rep-hl-box { outline: 2.5px solid #f59e0b !important; outline-offset: 2px; background-color: #fef9c3 !important; border-radius: 4px; animation: rep-hl-pulse 0.7s ease-out; }
   .tr-rv-pill { font-size: 9.5px; font-weight: 700; padding: 0 5px; border-radius: 999px; flex-shrink: 0; line-height: 16px; background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
   .tr-rv-pill.is-link { background: #ffe4e6; color: #be123c; border-color: #fda4af; }
+  .tr-rv-pill.is-fixed { background: #dcfce7; color: #047857; border-color: #6ee7b7; }
   @media print { .topbar, .pane:first-child, .splitter, .reader-head, .reader-bar, .props-grid, .rep-msg, .rep-code-pane, .rep-split-bar, .rep-lb, .rep-rv-box, .rep-top-btn { display: none !important; } .rep-card mark.rep-hl-mark { background: transparent !important; box-shadow: none !important; padding: 0 !important; } .rep-card .rep-hl-box { outline: none !important; background-color: transparent !important; } html, body, .workspace, .pane, .reader-body, .reader-split, .rep-rend-pane { display: block !important; height: auto !important; overflow: visible !important; padding: 0 !important; background: #ffffff !important; } .rep-card { border: none !important; border-radius: 0 !important; box-shadow: none !important; max-width: none !important; padding: 12px 16px !important; background: #ffffff !important; } }
   .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--muted); text-align: center; padding: 24px; gap: 6px; }
   .rep-lb { position: fixed; inset: 0; background: rgba(15,23,42,0.68); backdrop-filter: blur(2px); display: none; align-items: center; justify-content: center; padding: 24px; z-index: 99999; }
@@ -3377,7 +3379,7 @@ function renderTopRight() {
   document.getElementById('r-top-right').textContent = REPORT.exportedAt ? 'Exported ' + REPORT.exportedAt : '';
   const issChip = document.getElementById('chip-issues');
   if (issChip) {
-    const issCnt = REPORT.articles.filter(a => Array.isArray(a.reviewFindings) && a.reviewFindings.length > 0).length;
+    const issCnt = REPORT.articles.filter(a => Array.isArray(a.reviewFindings) && a.reviewFindings.some(f => f && !f._applied)).length;
     issChip.textContent = issCnt > 0 ? ('Issues (' + issCnt + ')') : 'Issues';
   }
   const dlBtn = document.getElementById('btn-dl-html');
@@ -3402,7 +3404,7 @@ function renderTopRight() {
 function getFilteredArticles() {
   const q = document.getElementById('q').value.toLowerCase().trim();
   return REPORT.articles.filter(a => {
-    if (activeFilter === 'issues' && !(Array.isArray(a.reviewFindings) && a.reviewFindings.length > 0)) return false;
+    if (activeFilter === 'issues' && !(Array.isArray(a.reviewFindings) && a.reviewFindings.some(f => f && !f._applied))) return false;
     if (activeFilter === 'checkedout' && a.isCheckedOut !== 'Yes') return false;
     if (activeFilter === 'empty' && a.isEmpty !== 'TRUE') return false;
     if (activeFilter === 'nonempty' && a.isEmpty === 'TRUE') return false;
@@ -3501,9 +3503,12 @@ function renderTree(scrollActive = false) {
           const isAct = key === selectedArticleKey;
           const isLastA = aIdx === arts.length - 1;
           const rvList = Array.isArray(a.reviewFindings) ? a.reviewFindings : [];
-          const rvHasLink = rvList.some(f => f && f.isLinkIssue);
+          const remList = rvList.filter(f => f && !f._applied);
+          const rvHasLink = remList.some(f => f && f.isLinkIssue);
           const rvPill = rvList.length > 0
-            ? '<span class="tr-rv-pill' + (rvHasLink ? ' is-link' : '') + '" title="' + rvList.length + ' review comment(s)">' + rvList.length + '</span>'
+            ? (remList.length === 0
+              ? '<span class="tr-rv-pill is-fixed" title="All issues fixed &amp; applied to eGain">&#10003;</span>'
+              : '<span class="tr-rv-pill' + (rvHasLink ? ' is-link' : '') + '" title="' + remList.length + ' open review comment(s)">' + remList.length + '</span>')
             : '';
           const dot = a.isEmpty === 'TRUE'
             ? '<span class="tr-dot tr-dot-err" title="Empty body"></span>'
@@ -3876,22 +3881,27 @@ function renderReader(a) {
                   const l = String(locStr || '').toLowerCase();
                   return l.includes('root wrapper') || l.includes('body paragraph') || l.includes('main section id') || l.includes('lists') || l.includes('notices') || l.includes('pdf link class') || l.includes('dwg link class') || l.includes('semantic markup') || l.includes('linked text formatting') || l.includes('image triggers') || l.includes('unit notation') || l.includes('broken image') || l.includes('unlinked image') || l.includes('linked pdf') || l.includes('broken article link') || l.includes('unlinked article');
                 };
-                const lCnt = a.reviewFindings.filter(f => f && f.isLinkIssue).length;
-                const fixCnt = a.reviewFindings.filter(f => f && isFixableLoc(f.location)).length;
-                const hdrTxt = 'Peer Review Comments (' + a.reviewFindings.length + (lCnt > 0 ? ' · ' + lCnt + ' link issue' + (lCnt === 1 ? '' : 's') : '') + ')';
-                return '<details class="rep-rv-box' + (lCnt > 0 ? ' has-link-err' : '') + '">' +
-                  '<summary class="rep-rv-sum"><span>' + esc(hdrTxt) + '</span><span style="display:inline-flex;align-items:center;gap:8px;">' + (fixCnt > 0 ? '<button type="button" class="rep-rv-fixall" id="rep-btn-fixall" title="Auto-fix all safe deterministic HTML &amp; Style Guide issues in live preview (then click Apply to eGain or Reset)">&#10024; Auto-Fix (' + fixCnt + ')</button>' : '') + '<span style="font-size:10.5px;font-weight:600;opacity:0.8;"><span class="rep-rv-lbl-open">Click to expand</span><span class="rep-rv-lbl-close">Click to collapse</span></span></span></summary>' +
+                const remFindings = a.reviewFindings.filter(f => f && !f._applied);
+                const lCnt = remFindings.filter(f => f && f.isLinkIssue).length;
+                const fixCnt = a.reviewFindings.filter(f => f && !f._fixed && !f._applied && isFixableLoc(f.location)).length;
+                const hdrTxt = remFindings.length === 0
+                  ? 'Peer Review Comments (All Fixed \u2713)'
+                  : ('Peer Review Comments (' + remFindings.length + (lCnt > 0 ? ' · ' + lCnt + ' link issue' + (lCnt === 1 ? '' : 's') : '') + ')');
+                return '<details class="rep-rv-box' + (lCnt > 0 ? ' has-link-err' : '') + '"' + (remFindings.length === 0 ? ' style="background:#ecfdf5;border-color:#6ee7b7;"' : '') + '>' +
+                  '<summary class="rep-rv-sum"' + (remFindings.length === 0 ? ' style="color:#047857;"' : '') + '><span>' + esc(hdrTxt) + '</span><span style="display:inline-flex;align-items:center;gap:8px;">' + (fixCnt > 0 ? '<button type="button" class="rep-rv-fixall" id="rep-btn-fixall" title="Auto-fix all safe deterministic HTML &amp; Style Guide issues in live preview (then click Apply to eGain or Reset)">&#10024; Auto-Fix (' + fixCnt + ')</button>' : '') + '<span style="font-size:10.5px;font-weight:600;opacity:0.8;"><span class="rep-rv-lbl-open">Click to expand</span><span class="rep-rv-lbl-close">Click to collapse</span></span></span></summary>' +
                   '<div class="rep-rv-list">' +
-                    a.reviewFindings.map((f, fIdx) =>
-                      '<div class="rep-rv-item" data-rv-idx="' + fIdx + '" title="Click to highlight and jump to this item in HTML &amp; Preview (click again for next match)">' +
+                    a.reviewFindings.map((f, fIdx) => {
+                      const isDone = Boolean(f && (f._applied || f._fixed));
+                      const btnLbl = f && f._applied ? '&#10003; Applied' : (f && f._fixed ? '&#10003; Fixed' : 'Fix');
+                      return '<div class="rep-rv-item' + (isDone ? ' is-resolved' : '') + '" data-rv-idx="' + fIdx + '" title="Click to highlight and jump to this item in HTML &amp; Preview (click again for next match)">' +
                         '<div class="rep-rv-top">' +
                           '<div class="rep-rv-cat' + (f.isLinkIssue ? ' is-link' : '') + '">' + esc(f.category || 'Review') + (f.location ? ' · ' + esc(f.location) : '') + '</div>' +
-                          '<span style="display:inline-flex;align-items:center;gap:5px;">' + (isFixableLoc(f.location) ? '<button type="button" class="rep-rv-fix-btn" data-rv-fix="' + fIdx + '" title="Auto-fix this issue in live preview">Fix</button>' : '') + '<span class="rep-rv-hit" data-rv-hit="' + fIdx + '">Locate</span></span>' +
+                          '<span style="display:inline-flex;align-items:center;gap:5px;">' + (isFixableLoc(f.location) ? '<button type="button" class="rep-rv-fix-btn' + (isDone ? ' is-done' : '') + '" data-rv-fix="' + fIdx + '"' + (isDone ? ' disabled' : '') + ' title="Auto-fix this issue in live preview">' + btnLbl + '</button>' : '') + '<span class="rep-rv-hit" data-rv-hit="' + fIdx + '">Locate</span></span>' +
                         '</div>' +
                         (f.evidence ? '<div class="rep-rv-ev">' + esc(f.evidence) + '</div>' : '') +
                         (f.recommendation ? '<div class="rep-rv-rec">&#10140; ' + esc(f.recommendation) + '</div>' : '') +
-                      '</div>'
-                    ).join('') +
+                      '</div>';
+                    }).join('') +
                   '</div>' +
                 '</details>';
               })()
@@ -4559,10 +4569,12 @@ function renderReader(a) {
     return { html: outHtml, changed: applied.length > 0 && outHtml !== String(rawHtml || '').trim(), applied };
   };
 
-  const applyRepFix = async (onlyLoc = '', singleBtn = null) => {
+  const applyRepFix = async (onlyLoc = '', singleBtn = null, singleIdx = -1) => {
     clearReviewHighlights();
     const locLow = String(onlyLoc || '').toLowerCase();
-    const wantsMediaOrLink = !locLow || locLow.includes('broken image') || locLow.includes('unlinked image') || locLow.includes('linked pdf') || locLow.includes('broken article link') || locLow.includes('unlinked article');
+    const isMediaOrLinkLoc = (s) => s.includes('broken image') || s.includes('unlinked image') || s.includes('linked pdf') || s.includes('broken article link') || s.includes('unlinked article');
+    const hasOpenMediaOrLink = (a.reviewFindings || []).some(f => f && !f._fixed && !f._applied && isMediaOrLinkLoc(String(f.location || '').toLowerCase()));
+    const wantsMediaOrLink = locLow ? isMediaOrLinkLoc(locLow) : hasOpenMediaOrLink;
     let workHtml = currentHtml;
     const allApplied = [];
     let anyChanged = false;
@@ -4607,16 +4619,33 @@ function renderReader(a) {
     rerenderCard();
     isDirty = (currentHtml !== origHtml);
     syncDirty();
-    if (singleBtn) {
+    const findingsArr = a.reviewFindings || [];
+    if (singleBtn && singleIdx >= 0 && findingsArr[singleIdx]) {
+      findingsArr[singleIdx]._fixed = true;
       singleBtn.textContent = '\u2713 Fixed';
       singleBtn.classList.add('is-done');
       singleBtn.disabled = true;
+      const rowEl = singleBtn.closest('.rep-rv-item');
+      if (rowEl) rowEl.classList.add('is-resolved');
     } else {
-      pane.querySelectorAll('.rep-rv-fix-btn').forEach(b => {
-        b.textContent = '\u2713 Fixed';
-        b.classList.add('is-done');
-        b.disabled = true;
+      findingsArr.forEach((f, i) => {
+        if (!f || f._applied) return;
+        const l = String(f.location || '').toLowerCase();
+        const isSafeHtml = l.includes('root wrapper') || l.includes('body paragraph') || l.includes('main section id') || l.includes('lists') || l.includes('notices') || l.includes('pdf link class') || l.includes('dwg link class') || l.includes('semantic markup') || l.includes('linked text formatting') || l.includes('image triggers') || l.includes('unit notation');
+        if (isSafeHtml || (isMediaOrLinkLoc(l) && !extraWarn)) {
+          f._fixed = true;
+          const b = pane.querySelector('.rep-rv-fix-btn[data-rv-fix="' + i + '"]');
+          if (b) { b.textContent = '\u2713 Fixed'; b.classList.add('is-done'); b.disabled = true; }
+          const rEl = pane.querySelector('.rep-rv-item[data-rv-idx="' + i + '"]');
+          if (rEl) rEl.classList.add('is-resolved');
+        }
       });
+    }
+    const fixAllEl = pane.querySelector('#rep-btn-fixall');
+    if (fixAllEl) {
+      const remFix = pane.querySelectorAll('.rep-rv-fix-btn:not(:disabled)').length;
+      if (remFix === 0) fixAllEl.style.display = 'none';
+      else fixAllEl.textContent = '\u2728 Auto-Fix (' + remFix + ')';
     }
     showMsg('\u2728 Auto-fixed: ' + allApplied.join(', ') + (extraWarn ? ' (' + extraWarn + ')' : '') + ' — review and click Apply to eGain (or Reset to undo).', 'ok');
   };
@@ -4626,7 +4655,7 @@ function renderReader(a) {
     fixAllBtn.addEventListener('click', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
-      applyRepFix('', null);
+      applyRepFix('', null, -1);
     });
   }
   pane.querySelectorAll('.rep-rv-fix-btn[data-rv-fix]').forEach(btn => {
@@ -4636,7 +4665,7 @@ function renderReader(a) {
       const idx = parseInt(btn.getAttribute('data-rv-fix') || '0', 10);
       const finding = (a.reviewFindings || [])[idx];
       if (!finding) return;
-      applyRepFix(finding.location || '', btn);
+      applyRepFix(finding.location || '', btn, idx);
     });
   });
 
@@ -4746,15 +4775,26 @@ function renderReader(a) {
     currentHtml = origHtml;
     a.bodyHtml = origHtml;
     isDirty = false;
+    (a.reviewFindings || []).forEach(f => { if (f && !f._applied) f._fixed = false; });
     if (repEditor) repEditor.value = origFormatted;
     syncCode();
     rerenderCard();
     syncDirty();
     pane.querySelectorAll('.rep-rv-fix-btn').forEach(b => {
+      const idx = parseInt(b.getAttribute('data-rv-fix') || '-1', 10);
+      const f = (a.reviewFindings || [])[idx];
+      if (f && f._applied) return;
       b.textContent = 'Fix';
       b.classList.remove('is-done');
       b.disabled = false;
+      const rEl = b.closest('.rep-rv-item');
+      if (rEl) rEl.classList.remove('is-resolved');
     });
+    const fixAllEl = pane.querySelector('#rep-btn-fixall');
+    if (fixAllEl) {
+      const remFix = pane.querySelectorAll('.rep-rv-fix-btn:not(:disabled)').length;
+      if (remFix > 0) { fixAllEl.style.display = 'inline-flex'; fixAllEl.textContent = '\u2728 Auto-Fix (' + remFix + ')'; }
+    }
     showMsg('Reverted to original HTML.', 'ok');
   };
   if (applyBtn) applyBtn.onclick = async () => {
@@ -4776,8 +4816,14 @@ function renderReader(a) {
         setEditMode(false);
         a._origBodyHtml = currentHtml;
         isDirty = false;
-        rerenderCard();
-        syncDirty();
+        (a.reviewFindings || []).forEach(f => { if (f && f._fixed) f._applied = true; });
+        if (mode === 'checkin' || mode === 'publish') {
+          a.isCheckedOut = 'No';
+          a.checkedOutBy = '';
+          a.stage = mode === 'publish' ? 'Published' : 'Draft';
+        }
+        renderTopRight();
+        renderTree();
         showMsg(res.msg || '\u2713 Applied to eGain!', 'ok');
       } else {
         showMsg((res && res.reason) || 'Open this article in eGain first, then click Apply to eGain.', 'warn');
