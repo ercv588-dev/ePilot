@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.9.1';
+  const VERSION = '9.10.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3874,7 +3874,7 @@ function renderReader(a) {
             ? (function() {
                 const isFixableLoc = (locStr) => {
                   const l = String(locStr || '').toLowerCase();
-                  return l.includes('root wrapper') || l.includes('body paragraph') || l.includes('main section id') || l.includes('lists') || l.includes('notices') || l.includes('pdf link class') || l.includes('dwg link class') || l.includes('semantic markup') || l.includes('linked text formatting') || l.includes('image triggers') || l.includes('unit notation');
+                  return l.includes('root wrapper') || l.includes('body paragraph') || l.includes('main section id') || l.includes('lists') || l.includes('notices') || l.includes('pdf link class') || l.includes('dwg link class') || l.includes('semantic markup') || l.includes('linked text formatting') || l.includes('image triggers') || l.includes('unit notation') || l.includes('broken image') || l.includes('unlinked image') || l.includes('linked pdf') || l.includes('broken article link') || l.includes('unlinked article');
                 };
                 const lCnt = a.reviewFindings.filter(f => f && f.isLinkIssue).length;
                 const fixCnt = a.reviewFindings.filter(f => f && isFixableLoc(f.location)).length;
@@ -4559,14 +4559,48 @@ function renderReader(a) {
     return { html: outHtml, changed: applied.length > 0 && outHtml !== String(rawHtml || '').trim(), applied };
   };
 
-  const applyRepFix = (onlyLoc = '', singleBtn = null) => {
+  const applyRepFix = async (onlyLoc = '', singleBtn = null) => {
     clearReviewHighlights();
-    const res = runAutoFixRep(currentHtml, onlyLoc);
-    if (!res.changed) {
-      showMsg('No safe auto-fixes left to apply on this article.', 'warn');
+    const locLow = String(onlyLoc || '').toLowerCase();
+    const wantsMediaOrLink = !locLow || locLow.includes('broken image') || locLow.includes('unlinked image') || locLow.includes('linked pdf') || locLow.includes('broken article link') || locLow.includes('unlinked article');
+    let workHtml = currentHtml;
+    const allApplied = [];
+    let anyChanged = false;
+    let extraWarn = '';
+
+    const res = runAutoFixRep(workHtml, onlyLoc);
+    if (res.changed) {
+      workHtml = res.html;
+      anyChanged = true;
+      allApplied.push(...res.applied);
+    }
+
+    if (wantsMediaOrLink) {
+      if (window.opener && !window.opener.closed && typeof window.opener.__epilotAutoFixMediaAndLinks === 'function') {
+        if (singleBtn) singleBtn.textContent = 'Fixing...';
+        try {
+          const mlRes = await window.opener.__epilotAutoFixMediaAndLinks(workHtml, onlyLoc);
+          if (mlRes && mlRes.changed && mlRes.html) {
+            workHtml = mlRes.html;
+            anyChanged = true;
+            if (Array.isArray(mlRes.applied)) allApplied.push(...mlRes.applied);
+          }
+          if (mlRes && mlRes.warn) extraWarn = mlRes.warn;
+        } catch (err) {
+          extraWarn = 'Media/link auto-fix failed: ' + ((err && err.message) || err);
+        }
+      } else if (locLow) {
+        showMsg('Open Folder Preview from an active ePilot tab to auto-fix Media Server & Article links.', 'warn');
+        return;
+      }
+    }
+
+    if (!anyChanged) {
+      if (singleBtn) singleBtn.textContent = 'Fix';
+      showMsg(extraWarn || 'No safe auto-fixes left to apply on this article.', 'warn');
       return;
     }
-    currentHtml = res.html;
+    currentHtml = workHtml;
     a.bodyHtml = currentHtml;
     if (repEditor) repEditor.value = formatHtml(currentHtml);
     syncCode();
@@ -4584,7 +4618,7 @@ function renderReader(a) {
         b.disabled = true;
       });
     }
-    showMsg('\u2728 Auto-fixed: ' + res.applied.join(', ') + ' — review and click Apply to eGain (or Reset to undo).', 'ok');
+    showMsg('\u2728 Auto-fixed: ' + allApplied.join(', ') + (extraWarn ? ' (' + extraWarn + ')' : '') + ' — review and click Apply to eGain (or Reset to undo).', 'ok');
   };
 
   const fixAllBtn = pane.querySelector('#rep-btn-fixall');
@@ -5207,7 +5241,11 @@ window.addEventListener('message', (e) => {
             <button id="egs-exp-html" class="egs-btn egs-btn-emerald" style="flex:1;padding:7px 10px;font-size:12px;">${SVG.eye}<span>Folder Preview</span></button>
             <button id="egs-exp-html-dl" class="egs-btn egs-btn-emerald" style="padding:7px 11px;flex-shrink:0;" title="Download Folder Preview (.html)">${SVG.download}</button>
           </div>
-          <button id="egs-rev-autofix" class="egs-btn egs-btn-sky" style="display:none;width:100%;padding:7px 10px;font-size:12px;" title="Auto-fix safe deterministic HTML &amp; Style Guide issues across scanned articles (Save &amp; Check-In only — never auto-publishes)">✨ Auto-Fix Safe Issues</button>
+          <div id="egs-rev-med-wrap" style="display:none;align-items:center;gap:5px;padding:4px 7px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;font-size:11px;">
+            <span style="color:#475569;font-weight:700;font-size:10px;text-transform:uppercase;white-space:nowrap;">Media Folder</span>
+            <input id="egs-rev-med-folder" type="text" placeholder="auto-detected or type folder..." style="flex:1;min-width:0;background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;border-radius:6px;padding:3px 7px;font-size:11px;outline:none;" />
+          </div>
+          <button id="egs-rev-autofix" class="egs-btn egs-btn-sky" style="display:none;width:100%;padding:7px 10px;font-size:12px;" title="Auto-fix safe HTML, Style Guide, Media Server URLs, &amp; exact-match Article links (Save &amp; Check-In only — never auto-publishes)">✨ Auto-Fix Safe Issues</button>
           <button id="egs-rev-autofix-bak" class="egs-btn egs-btn-soft" style="display:none;width:100%;padding:6px 8px;font-size:11.5px;">${SVG.download}<span>Download Pre-Fix Backup (.json)</span></button>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
             <button id="egs-exp-xlsx" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">${SVG.download}<span>Scan (.xlsx)</span></button>
@@ -5545,6 +5583,8 @@ window.addEventListener('message', (e) => {
     btnHtmlDl: panel.querySelector('#egs-exp-html-dl'),
     btnRevAutoFix: panel.querySelector('#egs-rev-autofix'),
     btnRevAutoFixBak: panel.querySelector('#egs-rev-autofix-bak'),
+    revMedWrap: panel.querySelector('#egs-rev-med-wrap'),
+    revMedFolder: panel.querySelector('#egs-rev-med-folder'),
     scanScopeAll: panel.querySelector('#egs-scan-scope-all'),
     scanScopeArticle: panel.querySelector('#egs-scan-scope-article'),
     scanScopePick: panel.querySelector('#egs-scan-scope-pick'),
@@ -9297,6 +9337,13 @@ window.addEventListener('message', (e) => {
       ui.btnRevAutoFix.style.display = (showExports && fixableCount > 0) ? 'inline-flex' : 'none';
       ui.btnRevAutoFix.disabled = state.running;
       ui.btnRevAutoFix.textContent = `✨ Auto-Fix Safe Issues (${fixableCount} article${fixableCount === 1 ? '' : 's'})`;
+      if (ui.revMedWrap) {
+        ui.revMedWrap.style.display = (showExports && fixableCount > 0) ? 'flex' : 'none';
+        if (ui.revMedFolder && !cleanText(ui.revMedFolder.value)) {
+          const detected = detectMediaFolderFromScannedArticles();
+          if (detected) ui.revMedFolder.value = detected;
+        }
+      }
     }
     if (ui.btnRevAutoFixBak) {
       const hasBak = Boolean(reviewState.preFixBackup && reviewState.preFixBackup.articles && reviewState.preFixBackup.articles.length > 0);
@@ -10797,8 +10844,164 @@ ${baseTag}
   ui.btnXlsx.addEventListener('click', () => { exportExcel(); flashButtonFeedback(ui.btnXlsx, 'Saved!'); });
   function isSafeAutoFixableFinding(f) {
     const l = String((f && f.location) || '').toLowerCase();
-    return l.includes('root wrapper') || l.includes('body paragraph') || l.includes('main section id') || l.includes('lists') || l.includes('notices') || l.includes('pdf link class') || l.includes('dwg link class') || l.includes('semantic markup') || l.includes('linked text formatting') || l.includes('image triggers') || l.includes('unit notation');
+    return l.includes('root wrapper') || l.includes('body paragraph') || l.includes('main section id') || l.includes('lists') || l.includes('notices') || l.includes('pdf link class') || l.includes('dwg link class') || l.includes('semantic markup') || l.includes('linked text formatting') || l.includes('image triggers') || l.includes('unit notation') || l.includes('broken image') || l.includes('unlinked image') || l.includes('linked pdf') || l.includes('broken article link') || l.includes('unlinked article');
   }
+
+  function detectMediaFolderFromScannedArticles() {
+    const counts = new Map();
+    const re = /\/media-server\/public\/inline\/[^/]+\/[^/]+\/([^/?#]+)\//gi;
+    for (const a of (state.articles || [])) {
+      if (!a || !a.bodyHtml) continue;
+      let m;
+      while ((m = re.exec(a.bodyHtml)) !== null) {
+        const fn = cleanText(m[1] || '');
+        if (fn && !/^(graphic|pdf|dwg|doc|misc)$/i.test(fn)) {
+          counts.set(fn, (counts.get(fn) || 0) + 1);
+        }
+      }
+    }
+    let best = '', bestN = 0;
+    for (const [k, n] of counts.entries()) {
+      if (n > bestN) { best = k; bestN = n; }
+    }
+    if (best) return best;
+    if (ui.medFolder && cleanText(ui.medFolder.value)) return cleanText(ui.medFolder.value);
+    if (mediaState.map && mediaState.map.folderName) return cleanText(mediaState.map.folderName);
+    return '';
+  }
+
+  async function ensureReviewMediaMap() {
+    const folderName = cleanText((ui.revMedFolder && ui.revMedFolder.value) || detectMediaFolderFromScannedArticles());
+    if (!folderName) return { map: null, warn: 'No Media Server folder name specified.' };
+    if (mediaState.map && mediaState.map.files && cleanText(mediaState.map.folderName).toLowerCase() === folderName.toLowerCase()) {
+      return { map: mediaState.map, warn: '' };
+    }
+    if (!hasValidMediaAuth()) {
+      return { map: null, warn: `Connect Media Server in ePilot to auto-fix media in "${folderName}".` };
+    }
+    try {
+      const fetched = await fetchMediaMapDirectly(folderName, null);
+      if (fetched && mediaState.map && mediaState.map.files) return { map: mediaState.map, warn: '' };
+      return { map: null, warn: `Could not auto-select Media Server folder "${folderName}".` };
+    } catch (err) {
+      return { map: null, warn: `Media Server lookup failed for "${folderName}": ${err.message || err}` };
+    }
+  }
+
+  async function autoFixMediaAndLinksInHtml(rawHtml, onlyLoc = '', aliasCache = new Map()) {
+    const scope = String(onlyLoc || '').toLowerCase();
+    const allowMedia = !scope || scope.includes('broken image') || scope.includes('unlinked image') || scope.includes('linked pdf');
+    const allowArt = !scope || scope.includes('broken article link') || scope.includes('unlinked article');
+    const wrap = document.createElement('div');
+    wrap.innerHTML = String(rawHtml || '');
+    const applied = [];
+    let warn = '';
+
+    // A. Media Server URL auto-fix (broken images & unlinked PDFs/DWGs/docs)
+    if (allowMedia) {
+      const mediaCheck = await ensureReviewMediaMap();
+      const mapFiles = mediaCheck.map && mediaCheck.map.files ? mediaCheck.map.files : null;
+      if (!mapFiles) {
+        if (mediaCheck.warn) warn = mediaCheck.warn;
+      } else {
+        const lookupFile = (rawUrl) => {
+          const clean = String(rawUrl || '').split(/[?#]/)[0].trim();
+          const fname = clean.split('/').pop() || '';
+          if (!fname) return null;
+          let dec = fname;
+          try { dec = decodeURIComponent(fname); } catch (_) {}
+          return mapFiles[dec.toLowerCase()] || mapFiles[fname.toLowerCase()] || null;
+        };
+        let imgFixed = 0;
+        wrap.querySelectorAll('img[src]').forEach((im) => {
+          const curSrc = (im.getAttribute('src') || '').trim();
+          if (!curSrc || curSrc.startsWith('data:')) return;
+          const hit = lookupFile(curSrc);
+          const realUrl = hit && (typeof hit === 'string' ? hit : hit.url);
+          if (realUrl && curSrc !== realUrl) {
+            im.setAttribute('src', realUrl);
+            if (im.hasAttribute('data-cke-saved-src')) im.setAttribute('data-cke-saved-src', realUrl);
+            imgFixed++;
+          }
+        });
+        if (imgFixed) applied.push(`re-linked ${imgFixed} image(s)`);
+
+        let fileFixed = 0;
+        wrap.querySelectorAll('a[href]').forEach((lnk) => {
+          const curHref = (lnk.getAttribute('href') || '').trim();
+          if (!curHref || curHref.startsWith('#') || curHref.startsWith('javascript:') || /^void\(0\)$/i.test(curHref)) return;
+          if (!/\.(pdf|dwg|docx?|xlsx?|pptx?|zip)(?:[?#]|$)/i.test(curHref)) return;
+          const hit = lookupFile(curHref);
+          const realUrl = hit && (typeof hit === 'string' ? hit : hit.url);
+          if (realUrl && curHref !== realUrl) {
+            lnk.setAttribute('href', realUrl);
+            if (lnk.hasAttribute('data-cke-saved-href')) lnk.setAttribute('data-cke-saved-href', realUrl);
+            if (/\.pdf(?:[?#]|$)/i.test(realUrl) && !lnk.classList.contains('pdf') && !lnk.classList.contains('dwg')) lnk.classList.add('pdf');
+            else if (/\.dwg(?:[?#]|$)/i.test(realUrl) && !lnk.classList.contains('dwg')) lnk.classList.add('dwg');
+            fileFixed++;
+          }
+        });
+        if (fileFixed) applied.push(`re-linked ${fileFixed} file(s)`);
+      }
+    }
+
+    // B. Broken article links (malformed eGainArticleLink or bare .htm) via exact unique title match in scanned articles
+    if (allowArt) {
+      const titleBuckets = new Map();
+      for (const art of (state.articles || [])) {
+        if (!art || art.recordType !== 'Article' || !art.title) continue;
+        const k = cleanText(art.title).toLowerCase();
+        if (!titleBuckets.has(k)) titleBuckets.set(k, []);
+        titleBuckets.get(k).push(art);
+      }
+      const uniqueByTitle = new Map();
+      for (const [k, arr] of titleBuckets.entries()) {
+        if (arr.length === 1) uniqueByTitle.set(k, arr[0]);
+      }
+      const uuidRe = /^DO_NOT_MODIFY:ARTICLE_LINK_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const sampleNumId = parseArticleIdFromUrl() || parseFolderIdFromUrl() || '';
+      let artFixed = 0;
+      const anchors = Array.from(wrap.querySelectorAll('a'));
+      for (const lnk of anchors) {
+        const durl = (lnk.getAttribute('data-url') || '').trim();
+        const href = (lnk.getAttribute('href') || '').trim();
+        const isMalformedNative = (lnk.classList.contains('eGainArticleLink') || /^DO_NOT_MODIFY:ARTICLE_LINK_/i.test(durl)) && !uuidRe.test(durl);
+        const isLocalHtm = !isMalformedNative && /\.html?(?:[#?]|$)/i.test(href) && !/^https?:\/\//i.test(href);
+        if (!isMalformedNative && !isLocalHtm) continue;
+
+        let candKey = '';
+        if (isLocalHtm) {
+          let base = href.split(/[?#]/)[0].split('/').pop().replace(/\.html?$/i, '');
+          try { base = decodeURIComponent(base); } catch (_) {}
+          candKey = cleanText(base).toLowerCase();
+        }
+        if (!candKey || !uniqueByTitle.has(candKey)) {
+          candKey = cleanText(lnk.textContent || '').toLowerCase();
+        }
+        const target = uniqueByTitle.get(candKey);
+        if (!target) continue;
+        try {
+          const linkAlias = await fetchArticleLinkAlias(target, aliasCache, sampleNumId);
+          if (linkAlias) {
+            const token = `DO_NOT_MODIFY:ARTICLE_LINK_${linkAlias}`;
+            lnk.classList.add('eGainArticleLink');
+            lnk.setAttribute('data-url', token);
+            lnk.setAttribute('href', 'void(0)');
+            if (lnk.hasAttribute('data-cke-saved-href')) lnk.setAttribute('data-cke-saved-href', 'void(0)');
+            artFixed++;
+          }
+        } catch (_) {}
+      }
+      if (artFixed) applied.push(`re-linked ${artFixed} article link(s)`);
+    }
+
+    const outHtml = wrap.innerHTML.trim();
+    return { html: outHtml, changed: applied.length > 0 && outHtml !== String(rawHtml || '').trim(), applied, warn };
+  }
+
+  window.__epilotAutoFixMediaAndLinks = async (rawHtml, onlyLoc = '') => {
+    return await autoFixMediaAndLinksInHtml(rawHtml, onlyLoc, new Map());
+  };
 
   function autoFixArticleHtmlSafe(rawHtml) {
     const wrap = document.createElement('div');
@@ -10958,12 +11161,13 @@ ${baseTag}
       flashQuickToast('No safe auto-fixable issues found in the current scan.', 'info', 3000);
       return;
     }
+    const medHint = cleanText((ui.revMedFolder && ui.revMedFolder.value) || detectMediaFolderFromScannedArticles());
     if (!window.confirm(
       `ePilot: Auto-Fix Safe Issues on ${targets.length} article(s)?\n\n` +
-      `• Fixes ONLY deterministic HTML & Style Guide issues (title="fLoadTKOTheme", <p>→<div>, section IDs, single-item lists, notice labels, pdf/dwg class, <b>/<i>, link emphasis, unit spacing).\n` +
-      `• Never guesses broken images, broken links, or technical wording.\n` +
-      `• Save & Check-In ONLY (never auto-publishes).\n` +
-      `• Skips articles checked out by another author & saves a Pre-Fix Backup (.json).\n\nClick OK to proceed.`
+      `• Fixes deterministic HTML & Style Guide issues (title="fLoadTKOTheme", <p>→<div>, section IDs, single-item lists, notice labels, pdf/dwg class, <b>/<i>, link emphasis, unit spacing).\n` +
+      `• Re-links broken images & unlinked PDFs/DWGs via Media Server${medHint ? ` (folder: "${medHint}")` : ' (if connected)'}.\n` +
+      `• Re-links broken article links only when there is an exact unique title match in this scan (never guesses).\n` +
+      `• Save & Check-In ONLY (never auto-publishes) + Pre-Fix Backup (.json).\n\nClick OK to proceed.`
     )) return;
 
     state.running = true;
@@ -10975,6 +11179,7 @@ ${baseTag}
     updateButtons();
 
     reviewState.preFixBackup = { savedAt: new Date().toISOString(), mode: 'scan-autofix-safe', rootPath: state.rootPath, articles: [] };
+    const aliasCache = new Map();
     let fixedCount = 0, skippedCount = 0, errCount = 0;
     addReviewLog('✨', `Starting Auto-Fix Safe Issues on ${targets.length} article(s)...`, '#0369a1');
 
@@ -11010,7 +11215,10 @@ ${baseTag}
             } catch (_) {}
           }
           const fixRes = autoFixArticleHtmlSafe(liveHtml);
-          if (!fixRes.changed) {
+          const mlRes = await autoFixMediaAndLinksInHtml(fixRes.changed ? fixRes.html : liveHtml, '', aliasCache);
+          const finalFixHtml = mlRes.changed ? mlRes.html : fixRes.html;
+          const allApplied = [...(fixRes.applied || []), ...(mlRes.applied || [])];
+          if (!fixRes.changed && !mlRes.changed) {
             skippedCount++;
             addReviewLog('⏭️', `No safe changes needed: ${label}`, '#64748b');
             continue;
@@ -11033,14 +11241,14 @@ ${baseTag}
           await openArticleForAction(parseArticleRowMetadata(rowTr));
           const editReady = await ensureEditModeFor('Check-In');
           if (!editReady) throw new Error('Could not enter Edit mode');
-          await setEditorBodyHtml(fixRes.html);
+          await setEditorBodyHtml(finalFixHtml);
           await performSave();
           let ci = await performCheckIn();
           for (let t = 0; ci !== 'done' && t < 2; t++) { await sleep(1000 + t * 600); ci = await performCheckIn(); }
           if (ci !== 'done') throw new Error('Saved, but Check-In failed');
-          art.bodyHtml = fixRes.html;
+          art.bodyHtml = finalFixHtml;
           fixedCount++;
-          addReviewLog('✨', `Fixed & Checked In: ${label} (${fixRes.applied.join(', ')})`, '#047857');
+          addReviewLog('✨', `Fixed & Checked In: ${label} (${allApplied.join(', ')})`, '#047857');
         } catch (err) {
           errCount++;
           addReviewLog('⚠️', `Auto-Fix error (${label}): ${err.message || err}`, '#be123c');
