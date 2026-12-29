@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.11.2';
+  const VERSION = '9.11.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -6063,40 +6063,63 @@ window.addEventListener('message', (e) => {
     const kbBaseMatch = window.location.pathname.match(/^(\/system\/web\/apps\/kb\/work\/[^/]+)/i);
     const kbBase = kbBaseMatch ? kbBaseMatch[1] : '/system/web/apps/kb/work/Service';
 
-    const expandPane2ClickToView = (maxMs = 3500) => {
-      const deadline = Date.now() + maxMs;
-      const tryClick = () => {
-        if (Date.now() > deadline) return;
-        try {
-          const cands = document.querySelectorAll('a, button, span, div');
-          for (const el of cands) {
-            if (!el || el.children.length > 0 || panel.contains(el)) continue;
-            if (el.closest && (el.closest('iframe') || el.closest('.cke_editable'))) continue;
-            const txt = (el.textContent || '').trim();
-            if (/^click to view$/i.test(txt)) {
-              const r = el.getBoundingClientRect();
-              if (r.width > 0 && r.height > 0) {
-                el.click();
-                return;
-              }
-            }
-          }
-        } catch (_) {}
-        setTimeout(tryClick, 250);
-      };
-      setTimeout(tryClick, 350);
+    const findRowInPane2 = (wantAlt, wantNum) => {
+      try {
+        const rows = getArticleRows();
+        const altLow = cleanText(wantAlt || '').toLowerCase();
+        return rows.find((tr) => {
+          const m = parseArticleRowMetadata(tr);
+          if (altLow && m.articleId && m.articleId.toLowerCase() === altLow) return true;
+          if (wantNum && (tr.innerHTML || '').includes(wantNum)) return true;
+          return false;
+        }) || null;
+      } catch (_) { return null; }
     };
 
-    const navigateTo = (url, label) => {
+    const clickArticleRow = (tr) => {
+      if (!tr) return false;
+      tr.scrollIntoView({ block: 'nearest' });
+      const target = tr.querySelector('.common-ellipses, [role="gridcell"], td') || tr;
+      target.click();
+      return true;
+    };
+
+    const navigateTo = async (url, label) => {
       if (newTab) {
         window.open(url, '_blank', 'noopener');
         flashQuickToast(`Opened ${label} in new tab`, 'ok', 2200);
-      } else {
-        window.history.pushState({}, '', url);
-        window.dispatchEvent(new PopStateEvent('popstate'));
-        expandPane2ClickToView(3500);
-        flashQuickToast(`Jumped to ${label}`, 'ok', 2000);
+        return;
       }
+      const mParts = String(url || '').match(/^(https?:\/\/[^/]+\/system\/web\/apps\/kb\/work\/[^/]+\/folder\/\d+)\/article\/(\d+)/i);
+      const folderUrl = mParts ? mParts[1] : '';
+      const wantNum = mParts ? mParts[2] : ((String(url || '').match(/\/article\/(\d+)/i) || [])[1] || '');
+      const wantAlt = cleanText(label || '');
+
+      // 1. If the target article card is already visible in Pane 2, click it directly!
+      const existingRow = findRowInPane2(wantAlt, wantNum);
+      if (existingRow) {
+        clickArticleRow(existingRow);
+        flashQuickToast(`Jumped to ${label}`, 'ok', 2000);
+        return;
+      }
+
+      // 2. Otherwise open the folder URL first so Pane 2 loads the full list (no "Click to View" collapse),
+      //    then click the target article card in Pane 2 so Pane 1, Pane 2, and Pane 3 all stay in sync.
+      if (folderUrl) {
+        window.history.pushState({}, '', folderUrl);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        const row = await waitFor(() => findRowInPane2(wantAlt, wantNum), 2600, 150);
+        if (row) {
+          clickArticleRow(row);
+          flashQuickToast(`Jumped to ${label}`, 'ok', 2000);
+          return;
+        }
+      }
+
+      // 3. Fallback (e.g. article on page 2+): jump directly to full article URL
+      window.history.pushState({}, '', url);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      flashQuickToast(`Jumped to ${label}`, 'ok', 2000);
     };
 
     // 1. Check in-memory scanned articles first
