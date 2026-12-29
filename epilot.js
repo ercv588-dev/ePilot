@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.7.9';
+  const VERSION = '9.8.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4162,6 +4162,16 @@ function renderReader(a) {
       const idTerms = terms.map(t => 'id="' + t + '"');
       terms.length = 0;
       idTerms.forEach(t => terms.push(t));
+    } else if (loc.includes('broken image') || loc.includes('unlinked image') || loc.includes('image naming')) {
+      preferSelector = true;
+      selector = 'img';
+      const urlOrFile = ev.match(new RegExp('https?:\\/\\/[^\\s;,")]+|[^\\s;,")/]+\\.(?:png|jpe?g|gif|svg|webp)', 'gi')) || [];
+      urlOrFile.forEach(u => pushTerm(u));
+    } else if (loc.includes('linked pdf') || loc.includes('broken article link') || loc.includes('unlinked article') || loc.includes('broken anchor') || loc.includes('missing pdf') || loc.includes('missing dwg') || loc.includes('media link')) {
+      preferSelector = true;
+      selector = 'a';
+      const hrefOrUrl = ev.match(new RegExp('DO_NOT_MODIFY:[^\\s;,")]+|https?:\\/\\/[^\\s;,")]+|[^\\s;,")]+\\.(?:pdf|dwg|docx?|xlsx?|htm|html)', 'gi')) || [];
+      hrefOrUrl.forEach(u => pushTerm(u));
     } else if (loc.includes('unit notation') || loc.includes('ui action wording')) {
       const col = ev.indexOf(':');
       if (col >= 0) ev.slice(col + 1).split(',').forEach(p => pushTerm(p));
@@ -4308,19 +4318,58 @@ function renderReader(a) {
         return { count: matchedLis.length, fallbackTerm: (targetEl.textContent || '').trim().slice(0, 48) };
       }
     }
-    // 3. Matching DOM element by selector (with first/last preference)
+    // 3. Matching DOM element by selector (filtered to exact flagged items + first/last preference)
     if (selector) {
       let els = Array.from(repCard.querySelectorAll(selector));
       if (selector === 'ul, ol') els = els.filter(l => Array.from(l.children).filter(c => c.tagName === 'LI').length === 1);
+      if (preferSelector && terms.length) {
+        const lowTerms = terms.map(t => t.toLowerCase());
+        let narrowed = [];
+        if (selector === '.section' || selector === '[id]') {
+          narrowed = els.filter(el => {
+            const idv = (el.getAttribute('id') || '').toLowerCase();
+            return idv && lowTerms.some(t => t === ('id="' + idv + '"') || t === idv);
+          });
+        } else if (selector === 'img') {
+          narrowed = els.filter(el => {
+            const src = (el.getAttribute('src') || '').toLowerCase();
+            return src && lowTerms.some(t => src.includes(t) || t.includes(src));
+          });
+        } else if (selector === 'a') {
+          const urlTerms = lowTerms.filter(t => t.includes('.') || t.includes(':') || t.includes('/'));
+          const checkTerms = urlTerms.length ? urlTerms : lowTerms;
+          narrowed = els.filter(el => {
+            const href = (el.getAttribute('href') || '').toLowerCase();
+            const durl = (el.getAttribute('data-url') || '').toLowerCase();
+            const txt = (el.textContent || '').trim().toLowerCase();
+            return checkTerms.some(t => (href && href.includes(t)) || (durl && durl.includes(t)) || (!urlTerms.length && txt && txt.includes(t)));
+          });
+        }
+        if (narrowed.length) els = narrowed;
+      }
       if (els.length) {
         let targetEl = els[cycleIdx % els.length];
         if (cycleIdx === 0 && preferLast) targetEl = els[els.length - 1];
         else if (cycleIdx === 0 && preferFirst) targetEl = els[0];
-        targetEl.classList.add('rep-hl-box');
-        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        const fbTerm = (preferSelector && targetEl.getAttribute('id'))
-          ? ('id="' + targetEl.getAttribute('id') + '"')
-          : (targetEl.textContent || '').trim().slice(0, 48);
+        // If target image is inside a collapsed .ref-target, highlight its visible trigger or open it
+        let hlEl = targetEl;
+        if (selector === 'img' && targetEl.closest('.ref-target')) {
+          const rt = targetEl.closest('.ref-target');
+          rt.classList.add('is-open');
+          hlEl = targetEl;
+        }
+        hlEl.classList.add('rep-hl-box');
+        hlEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        let fbTerm = '';
+        if (preferSelector && (selector === '.section' || selector === '[id]') && targetEl.getAttribute('id')) {
+          fbTerm = 'id="' + targetEl.getAttribute('id') + '"';
+        } else if (selector === 'img' && targetEl.getAttribute('src')) {
+          fbTerm = targetEl.getAttribute('src');
+        } else if (selector === 'a') {
+          fbTerm = targetEl.getAttribute('data-url') || targetEl.getAttribute('href') || (targetEl.textContent || '').trim();
+        } else {
+          fbTerm = (targetEl.textContent || '').trim().slice(0, 48);
+        }
         return { count: els.length, fallbackTerm: fbTerm };
       }
     }
