@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.7.5';
+  const VERSION = '9.7.6';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -1807,15 +1807,21 @@
     const rootTr = getSelectedFolderRow();
     const openArtId = parseArticleIdFromUrl();
     if (isSingleScope && !openArtId) {
-      setStatus('Open an article in eGain first (or switch Scope to All in Folder).', true);
+      const m = 'Open an article in eGain first (or switch Scope to All in Folder).';
+      setStatus(m, true);
+      flashQuickToast(m, 'warn', 3400);
       return;
     }
     if (isPickScope && scanScopeState.selectedIds.size === 0) {
-      setStatus('Check at least 1 article in the Pick Articles list first.', true);
+      const m = 'Check at least 1 article in the Pick Articles list first.';
+      setStatus(m, true);
+      flashQuickToast(m, 'warn', 3400);
       return;
     }
     if (!isSingleScope && !canResume && !rootTr) {
-      setStatus('Please click a folder in the Folders tree first, then click Start Scan.', true);
+      const m = 'Please click a folder in the Folders tree first, then click Start Scan.';
+      setStatus(m, true);
+      flashQuickToast(m, 'warn', 3400);
       return;
     }
 
@@ -6829,7 +6835,9 @@ window.addEventListener('message', (e) => {
     const rootTr = getSelectedFolderRow();
     const openArtId = parseArticleIdFromUrl();
     if (isSingleArticle && !openArtId) {
-      setMediaStatus('Open an article in eGain first (or switch Scope to Folder).', 'warn');
+      const m = 'Open an article in eGain first (or switch Scope to Folder).';
+      setMediaStatus(m, 'warn');
+      flashQuickToast(m, 'warn', 3400);
       return;
     }
     if (!isSingleArticle && !canResume && !rootTr) {
@@ -13801,7 +13809,9 @@ ${baseTag}
     const rootTr = getSelectedFolderRow();
     const openArtId = parseArticleIdFromUrl();
     if (isSingleArticle && !openArtId && !readOpenArticleBodyHtml()) {
-      setMediaStatus('Open an article in eGain first (or switch Scope to Folder).', 'warn');
+      const m = 'Open an article in eGain first (or switch Scope to Folder).';
+      setMediaStatus(m, 'warn');
+      flashQuickToast(m, 'warn', 3400);
       return;
     }
     if (!isSingleArticle && !canResume && !rootTr) {
@@ -14268,7 +14278,9 @@ ${baseTag}
     const rootTr = getSelectedFolderRow();
     const openArtId = parseArticleIdFromUrl();
     if (isSingle && !openArtId) {
-      setMediaStatus('Open an article in eGain first (or switch Scope to Folder).', 'warn');
+      const m = 'Open an article in eGain first (or switch Scope to Folder).';
+      setMediaStatus(m, 'warn');
+      flashQuickToast(m, 'warn', 3400);
       return;
     }
     if (!isSingle && !rootTr) {
