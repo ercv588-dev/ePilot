@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.7.3';
+  const VERSION = '9.7.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3157,7 +3157,10 @@
   .hl-tag { color: #569cd6; } .hl-br { color: #808080; } .hl-attr { color: #9cdcfe; } .hl-val { color: #ce9178; } .hl-com { color: #6a9955; font-style: italic; }
   .rep-split-bar { width: 6px; cursor: col-resize; background: linear-gradient(to right, #252526 0, #252526 2px, #475569 2px, #475569 4px, #eef0f4 4px); user-select: none; touch-action: none; }
   .rep-split-bar:hover, .rep-split-bar.dragging { background: linear-gradient(to right, transparent 1px, #3b82f6 1px, #3b82f6 5px, transparent 5px); }
-  .rep-rend-pane { overflow-y: auto; padding: 14px 18px 40px; min-width: 0; min-height: 0; background: #eef0f4; }
+  .rep-rend-pane { position: relative; overflow-y: auto; padding: 14px 18px 40px; min-width: 0; min-height: 0; background: #eef0f4; }
+  .rep-top-btn { display: none; position: fixed; right: 26px; bottom: 22px; width: 34px; height: 34px; border-radius: 999px; border: none; background: #2563eb; color: #ffffff; cursor: pointer; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(37,99,235,0.42); z-index: 40; transition: transform 0.14s, background 0.14s; }
+  .rep-top-btn:hover { background: #1d4ed8; transform: translateY(-1px); }
+  .rep-top-btn.is-show { display: inline-flex; }
   .reader-body.is-preview-only .rep-rend-pane { padding: 0; overflow: visible; }
   .rep-card { max-width: 960px; margin: 0 auto; background: #ffffff; color: #000000; border: 1px solid #e2e8f0; border-radius: 10px; box-shadow: 0 8px 28px rgba(15,23,42,0.09); padding: 24px 36px; font-family: "Calibre", sans-serif; font-size: 18px; line-height: 22px; overflow: hidden; }
   .reader-body.is-preview-only .rep-card { padding: 30px 40px; }
@@ -3230,7 +3233,7 @@
   .rep-card .rep-hl-box { outline: 2.5px solid #f59e0b !important; outline-offset: 2px; background-color: #fef9c3 !important; border-radius: 4px; animation: rep-hl-pulse 0.7s ease-out; }
   .tr-rv-pill { font-size: 9.5px; font-weight: 700; padding: 0 5px; border-radius: 999px; flex-shrink: 0; line-height: 16px; background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
   .tr-rv-pill.is-link { background: #ffe4e6; color: #be123c; border-color: #fda4af; }
-  @media print { .topbar, .pane:first-child, .splitter, .reader-head, .reader-bar, .props-grid, .rep-msg, .rep-code-pane, .rep-split-bar, .rep-lb, .rep-rv-box { display: none !important; } .rep-card mark.rep-hl-mark { background: transparent !important; box-shadow: none !important; padding: 0 !important; } .rep-card .rep-hl-box { outline: none !important; background-color: transparent !important; } html, body, .workspace, .pane, .reader-body, .reader-split, .rep-rend-pane { display: block !important; height: auto !important; overflow: visible !important; padding: 0 !important; background: #ffffff !important; } .rep-card { border: none !important; border-radius: 0 !important; box-shadow: none !important; max-width: none !important; padding: 12px 16px !important; background: #ffffff !important; } }
+  @media print { .topbar, .pane:first-child, .splitter, .reader-head, .reader-bar, .props-grid, .rep-msg, .rep-code-pane, .rep-split-bar, .rep-lb, .rep-rv-box, .rep-top-btn { display: none !important; } .rep-card mark.rep-hl-mark { background: transparent !important; box-shadow: none !important; padding: 0 !important; } .rep-card .rep-hl-box { outline: none !important; background-color: transparent !important; } html, body, .workspace, .pane, .reader-body, .reader-split, .rep-rend-pane { display: block !important; height: auto !important; overflow: visible !important; padding: 0 !important; background: #ffffff !important; } .rep-card { border: none !important; border-radius: 0 !important; box-shadow: none !important; max-width: none !important; padding: 12px 16px !important; background: #ffffff !important; } }
   .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--muted); text-align: center; padding: 24px; gap: 6px; }
   .rep-lb { position: fixed; inset: 0; background: rgba(15,23,42,0.68); backdrop-filter: blur(2px); display: none; align-items: center; justify-content: center; padding: 24px; z-index: 99999; }
   .rep-lb.open { display: flex; }
@@ -3884,6 +3887,7 @@ function renderReader(a) {
               })()
             : '') +
           '<div class="rep-card" id="rep-card" contenteditable="false" spellcheck="true"></div>' +
+          '<button type="button" class="rep-top-btn" id="rep-top-btn" title="Back to top (Peer Review Comments)" aria-label="Back to top"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></button>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -3896,6 +3900,21 @@ function renderReader(a) {
   const repCodeMeta = pane.querySelector('#rep-code-meta');
   const repSplitBar = pane.querySelector('#rep-split-bar');
   const repCard = pane.querySelector('#rep-card');
+  const repRendPane = pane.querySelector('#rep-rend-pane');
+  const repTopBtn = pane.querySelector('#rep-top-btn');
+  if (repTopBtn) {
+    const getScrollHost = () => (repBody && repBody.classList.contains('is-preview-only')) ? repBody : repRendPane;
+    const syncTopBtn = () => {
+      const host = getScrollHost();
+      repTopBtn.classList.toggle('is-show', Boolean(host && host.scrollTop > 120));
+    };
+    if (repRendPane) repRendPane.addEventListener('scroll', syncTopBtn, { passive: true });
+    if (repBody) repBody.addEventListener('scroll', syncTopBtn, { passive: true });
+    repTopBtn.addEventListener('click', () => {
+      const host = getScrollHost();
+      if (host) host.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
   const editBtn = pane.querySelector('#btn-edit');
   const resetBtn = pane.querySelector('#btn-reset');
   const applyGroup = pane.querySelector('#rep-apply-group');
