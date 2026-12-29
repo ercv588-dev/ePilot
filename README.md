@@ -1,6 +1,6 @@
 # ePilot & eView (eGain Knowledge Hub Automation, Preview & Review Suite)
 
-A zero-install, pure vanilla JavaScript bookmarklet suite (**ePilot v9.8.0** + **eView v2.3.0**) for **eGain AI Knowledge Hub**. Features a crisp **High-Contrast Daylight Modern Light UI**, a 5-tool **Tool Selector** (`Import Flow`, `Media & Article Linker`, `Bulk Actions`, `Excel Update`, `Scan & Review`) paired with a dedicated **Live Tree** view, **Official TKO Theme Article & Folder Preview**, **Session Keep-Alive**, **REST API acceleration**, **Auto-Updating Bookmarklets**, and full **Pause / Resume / Stop** recovery across every workflow.
+A zero-install, pure vanilla JavaScript bookmarklet suite (**ePilot v9.9.0** + **eView v2.3.0**) for **eGain AI Knowledge Hub**. Features a crisp **High-Contrast Daylight Modern Light UI**, a 5-tool **Tool Selector** (`Import Flow`, `Media & Article Linker`, `Bulk Actions`, `Excel Update`, `Scan & Review`) paired with a dedicated **Live Tree** view, **Official TKO Theme Article & Folder Preview**, **Session Keep-Alive**, **REST API acceleration**, **Auto-Updating Bookmarklets**, and full **Pause / Resume / Stop** recovery across every workflow.
 
 Works on **Chrome, Edge, Firefox, and Safari** across **Windows and macOS** — no Python, Node.js, or admin privileges required.
 
@@ -42,7 +42,7 @@ Works on **Chrome, Edge, Firefox, and Safari** across **Windows and macOS** — 
 
 ### 5. Scan & Review
 - Crawls every subfolder and article in **one single pass** (REST API accelerated with automatic DOM fallback), simultaneously building a full inventory and auditing each article against HTML, style-guide, media-link, and article-link checks (recognizing valid native `eGainArticleLink` markup and flagging authoring-only URLs).
-- **Click-to-Filter Metric Cards:** Click **Comments**, **Link Issues**, or **Clean** to filter the live review log instantly.
+- **✨ Auto-Fix Safe Issues (Both in Folder Preview & Bulk in Scan & Review):** 1-click deterministic auto-fix for zero-risk HTML & Style Guide issues (`title="fLoadTKOTheme"`, `<p>` → `<div>`, sequential section IDs + anchor updates, single-item lists, notice labels, missing `pdf`/`dwg` classes, `<b>`/`<i>`, link/trigger emphasis, and numeric-unit spacing) — live-previewable with `Apply to eGain` / `Reset` in Folder Preview, or bulk-applied as **Save & Check-In only** with a Pre-Fix Backup `.json` in **Scan & Review**.
 - **Scope Selector (`All in Folder` | `This Article` | `Pick Articles`):** Scan an entire folder tree, spot-check only the currently open article in ~1s, or pick specific articles via a fast searchable checkbox list.
 - **Folder Preview (Interactive HTML Viewer + 1-Click `.html` Download):** 3-pane offline & live-editable viewer styled with the official TKO theme CSS, featuring collapsible **Inline Peer Review Comments** (click any comment to **scroll & highlight** the exact spot in both HTML Source and Rendered Preview, cycling through multiple occurrences), an **`Issues` filter chip**, split HTML/Rendered editing, **Download PDF**, and direct `.html` download from both the ePilot panel and inside the preview tab.
 - **One-Click Exports:** **Download Review (`.zip`)**, **Scan (`.xlsx`)**, **Folder Preview**, **Full JSON**, and **Copy Markdown**.

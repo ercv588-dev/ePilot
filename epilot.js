@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.8.0';
+  const VERSION = '9.9.0';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3224,6 +3224,11 @@
   .rep-rv-item:last-child { border-bottom: none; }
   .rep-rv-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .rep-rv-hit { font-size: 10px; font-weight: 700; color: #b45309; background: #fef3c7; border: 1px solid #fcd34d; border-radius: 999px; padding: 1px 7px; flex-shrink: 0; }
+  .rep-rv-fix-btn { font-size: 10px; font-weight: 700; color: #047857; background: #dcfce7; border: 1px solid #6ee7b7; border-radius: 999px; padding: 1px 8px; cursor: pointer; flex-shrink: 0; }
+  .rep-rv-fix-btn:hover { background: #bbf7d0; }
+  .rep-rv-fix-btn.is-done { background: #ecfdf5; color: #059669; border-color: #a7f3d0; cursor: default; }
+  .rep-rv-fixall { font-size: 10.5px; font-weight: 700; color: #ffffff; background: #059669; border: none; border-radius: 999px; padding: 2px 10px; cursor: pointer; flex-shrink: 0; }
+  .rep-rv-fixall:hover { background: #047857; }
   .rep-rv-cat { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 11px; color: #1d4ed8; }
   .rep-rv-cat.is-link { color: #be123c; }
   .rep-rv-ev { color: #334155; font-size: 11.5px; line-height: 1.4; }
@@ -3867,16 +3872,21 @@ function renderReader(a) {
         '<div class="rep-rend-pane" id="rep-rend-pane">' +
           (Array.isArray(a.reviewFindings) && a.reviewFindings.length > 0
             ? (function() {
+                const isFixableLoc = (locStr) => {
+                  const l = String(locStr || '').toLowerCase();
+                  return l.includes('root wrapper') || l.includes('body paragraph') || l.includes('main section id') || l.includes('lists') || l.includes('notices') || l.includes('pdf link class') || l.includes('dwg link class') || l.includes('semantic markup') || l.includes('linked text formatting') || l.includes('image triggers') || l.includes('unit notation');
+                };
                 const lCnt = a.reviewFindings.filter(f => f && f.isLinkIssue).length;
+                const fixCnt = a.reviewFindings.filter(f => f && isFixableLoc(f.location)).length;
                 const hdrTxt = 'Peer Review Comments (' + a.reviewFindings.length + (lCnt > 0 ? ' · ' + lCnt + ' link issue' + (lCnt === 1 ? '' : 's') : '') + ')';
                 return '<details class="rep-rv-box' + (lCnt > 0 ? ' has-link-err' : '') + '">' +
-                  '<summary class="rep-rv-sum"><span>' + esc(hdrTxt) + '</span><span style="font-size:10.5px;font-weight:600;opacity:0.8;"><span class="rep-rv-lbl-open">Click to expand</span><span class="rep-rv-lbl-close">Click to collapse</span></span></summary>' +
+                  '<summary class="rep-rv-sum"><span>' + esc(hdrTxt) + '</span><span style="display:inline-flex;align-items:center;gap:8px;">' + (fixCnt > 0 ? '<button type="button" class="rep-rv-fixall" id="rep-btn-fixall" title="Auto-fix all safe deterministic HTML &amp; Style Guide issues in live preview (then click Apply to eGain or Reset)">&#10024; Auto-Fix (' + fixCnt + ')</button>' : '') + '<span style="font-size:10.5px;font-weight:600;opacity:0.8;"><span class="rep-rv-lbl-open">Click to expand</span><span class="rep-rv-lbl-close">Click to collapse</span></span></span></summary>' +
                   '<div class="rep-rv-list">' +
                     a.reviewFindings.map((f, fIdx) =>
                       '<div class="rep-rv-item" data-rv-idx="' + fIdx + '" title="Click to highlight and jump to this item in HTML &amp; Preview (click again for next match)">' +
                         '<div class="rep-rv-top">' +
                           '<div class="rep-rv-cat' + (f.isLinkIssue ? ' is-link' : '') + '">' + esc(f.category || 'Review') + (f.location ? ' · ' + esc(f.location) : '') + '</div>' +
-                          '<span class="rep-rv-hit" data-rv-hit="' + fIdx + '">Locate</span>' +
+                          '<span style="display:inline-flex;align-items:center;gap:5px;">' + (isFixableLoc(f.location) ? '<button type="button" class="rep-rv-fix-btn" data-rv-fix="' + fIdx + '" title="Auto-fix this issue in live preview">Fix</button>' : '') + '<span class="rep-rv-hit" data-rv-hit="' + fIdx + '">Locate</span></span>' +
                         '</div>' +
                         (f.evidence ? '<div class="rep-rv-ev">' + esc(f.evidence) + '</div>' : '') +
                         (f.recommendation ? '<div class="rep-rv-rec">&#10140; ' + esc(f.recommendation) + '</div>' : '') +
@@ -4398,6 +4408,204 @@ function renderReader(a) {
   };
 
   const rvCycleMap = new Map();
+  const runAutoFixRep = (rawHtml, onlyLoc = '') => {
+    const scope = String(onlyLoc || '').toLowerCase();
+    const allow = (key) => !scope || scope.includes(key);
+    const wrap = document.createElement('div');
+    wrap.innerHTML = String(rawHtml || '');
+    const applied = [];
+    // 1. Root wrapper
+    if (allow('root wrapper')) {
+      let root = wrap.querySelector('#custom-article-div');
+      if (!root) {
+        const d = document.createElement('div');
+        d.id = 'custom-article-div';
+        d.setAttribute('title', 'fLoadTKOTheme');
+        while (wrap.firstChild) d.appendChild(wrap.firstChild);
+        wrap.appendChild(d);
+        applied.push('wrapped in #custom-article-div');
+      } else if ((root.getAttribute('title') || '').trim() !== 'fLoadTKOTheme') {
+        root.setAttribute('title', 'fLoadTKOTheme');
+        applied.push('fixed title="fLoadTKOTheme"');
+      }
+    }
+    // 2. Body paragraphs (<p> -> <div>)
+    if (allow('body paragraph')) {
+      const ps = Array.from(wrap.querySelectorAll('p'));
+      if (ps.length) {
+        ps.forEach(p => {
+          const d = document.createElement('div');
+          Array.from(p.attributes).forEach(at => d.setAttribute(at.name, at.value));
+          while (p.firstChild) d.appendChild(p.firstChild);
+          p.replaceWith(d);
+        });
+        applied.push(ps.length + ' <p> -> <div>');
+      }
+    }
+    // 3. Main section IDs (a, b, c...) + update internal #anchors
+    if (allow('main section id')) {
+      const secs = Array.from(wrap.querySelectorAll('.section')).filter(el => !el.parentElement || !el.parentElement.closest('.section'));
+      const idMap = new Map();
+      let changedIds = 0;
+      secs.forEach((sec, i) => {
+        const exp = String.fromCharCode(97 + i);
+        const cur = (sec.getAttribute('id') || '').trim();
+        if (cur !== exp) {
+          if (cur) idMap.set(cur, exp);
+          sec.setAttribute('id', exp);
+          changedIds++;
+        }
+      });
+      if (changedIds > 0) {
+        if (idMap.size > 0) {
+          wrap.querySelectorAll('a[href^="#"]').forEach(lnk => {
+            const h = (lnk.getAttribute('href') || '').slice(1);
+            if (idMap.has(h)) lnk.setAttribute('href', '#' + idMap.get(h));
+          });
+        }
+        applied.push('renumbered ' + changedIds + ' section ID(s)');
+      }
+    }
+    // 4. Single-item <ul> / <ol> -> <div>
+    if (allow('lists')) {
+      const singles = Array.from(wrap.querySelectorAll('ul, ol')).filter(l => Array.from(l.children).filter(c => c.tagName === 'LI').length === 1);
+      if (singles.length) {
+        singles.forEach(l => {
+          const li = Array.from(l.children).find(c => c.tagName === 'LI');
+          const d = document.createElement('div');
+          if (li) while (li.firstChild) d.appendChild(li.firstChild);
+          l.replaceWith(d);
+        });
+        applied.push(singles.length + ' single-item list -> <div>');
+      }
+    }
+    // 5. Notices (Notes: -> Note:, unwrap nested .label / <p>)
+    if (allow('notices')) {
+      let nFixed = 0;
+      wrap.querySelectorAll('.note, .caution, .warning').forEach(el => {
+        const kind = el.classList.contains('warning') ? 'Warning:' : el.classList.contains('caution') ? 'Caution:' : 'Note:';
+        let touched = false;
+        el.querySelectorAll('.label').forEach(lb => { while (lb.firstChild) lb.parentNode.insertBefore(lb.firstChild, lb); lb.remove(); touched = true; });
+        Array.from(el.children).filter(c => c.tagName === 'P').forEach(p => {
+          const d = document.createElement('div');
+          while (p.firstChild) d.appendChild(p.firstChild);
+          p.replaceWith(d);
+          touched = true;
+        });
+        const h = el.innerHTML.trim();
+        const mPlural = h.match(/^\\s*(?:<(?:strong|b)[^>]*>)?\\s*(Notes|Cautions|Warnings)\\s*:?\\s*(?:<\\/(?:strong|b)>)?/i);
+        if (mPlural) {
+          el.innerHTML = kind + h.slice(mPlural[0].length);
+          touched = true;
+        } else if (!el.textContent.trim().toLowerCase().startsWith(kind.toLowerCase())) {
+          el.innerHTML = kind + ' ' + h;
+          touched = true;
+        }
+        if (touched) nFixed++;
+      });
+      if (nFixed) applied.push('normalized ' + nFixed + ' notice(s)');
+    }
+    // 6. Missing class="pdf" / class="dwg"
+    if (allow('pdf link class') || allow('dwg link class')) {
+      let clsFixed = 0;
+      wrap.querySelectorAll('a[href]').forEach(lnk => {
+        const h = (lnk.getAttribute('href') || '').trim();
+        if (/\\.pdf(?:[?#]|$)/i.test(h) && !lnk.classList.contains('pdf') && !lnk.classList.contains('dwg')) {
+          lnk.classList.add('pdf'); clsFixed++;
+        } else if (/\\.dwg(?:[?#]|$)/i.test(h) && !lnk.classList.contains('dwg')) {
+          lnk.classList.add('dwg'); clsFixed++;
+        }
+      });
+      if (clsFixed) applied.push('added pdf/dwg class on ' + clsFixed + ' link(s)');
+    }
+    // 7. Semantic markup (<b> -> <strong>, <i> -> <em>)
+    if (allow('semantic markup')) {
+      const leg = Array.from(wrap.querySelectorAll('b, i'));
+      if (leg.length) {
+        leg.forEach(el => {
+          const rep = document.createElement(el.tagName === 'B' ? 'strong' : 'em');
+          Array.from(el.attributes).forEach(at => rep.setAttribute(at.name, at.value));
+          while (el.firstChild) rep.appendChild(el.firstChild);
+          el.replaceWith(rep);
+        });
+        applied.push(leg.length + ' <b>/<i> -> <strong>/<em>');
+      }
+    }
+    // 8. Linked text formatting / Image trigger emphasis
+    if (allow('linked text formatting') || allow('image triggers')) {
+      let unf = 0;
+      wrap.querySelectorAll('a, .ref-modal, .ref-dynamic').forEach(el => {
+        el.querySelectorAll('em, strong, b, i').forEach(inEl => {
+          while (inEl.firstChild) inEl.parentNode.insertBefore(inEl.firstChild, inEl);
+          inEl.remove();
+          unf++;
+        });
+      });
+      if (unf) applied.push('removed emphasis on ' + unf + ' link/trigger(s)');
+    }
+    // 9. Unit notation (text nodes only)
+    if (allow('unit notation')) {
+      const uRe = new RegExp('\\\\b(\\\\d+(?:\\\\.\\\\d+)?)(?:\\\\s+|-)((?:V|VAC|VDC|A|Hz|kHz|MHz|W|kW|kVA|VA|mm|cm|m|g|kg|Pa|kPa|dB|°C|°F))\\\\b', 'g');
+      const wlk = document.createTreeWalker(wrap, NodeFilter.SHOW_TEXT, null);
+      let uCnt = 0, tn;
+      while ((tn = wlk.nextNode())) {
+        const orig = tn.nodeValue || '';
+        const next = orig.replace(uRe, (_, num, unit) => { uCnt++; return num + unit; });
+        if (next !== orig) tn.nodeValue = next;
+      }
+      if (uCnt) applied.push('closed up ' + uCnt + ' unit(s)');
+    }
+    const outHtml = wrap.innerHTML.trim();
+    return { html: outHtml, changed: applied.length > 0 && outHtml !== String(rawHtml || '').trim(), applied };
+  };
+
+  const applyRepFix = (onlyLoc = '', singleBtn = null) => {
+    clearReviewHighlights();
+    const res = runAutoFixRep(currentHtml, onlyLoc);
+    if (!res.changed) {
+      showMsg('No safe auto-fixes left to apply on this article.', 'warn');
+      return;
+    }
+    currentHtml = res.html;
+    a.bodyHtml = currentHtml;
+    if (repEditor) repEditor.value = formatHtml(currentHtml);
+    syncCode();
+    rerenderCard();
+    isDirty = (currentHtml !== origHtml);
+    syncDirty();
+    if (singleBtn) {
+      singleBtn.textContent = '\u2713 Fixed';
+      singleBtn.classList.add('is-done');
+      singleBtn.disabled = true;
+    } else {
+      pane.querySelectorAll('.rep-rv-fix-btn').forEach(b => {
+        b.textContent = '\u2713 Fixed';
+        b.classList.add('is-done');
+        b.disabled = true;
+      });
+    }
+    showMsg('\u2728 Auto-fixed: ' + res.applied.join(', ') + ' — review and click Apply to eGain (or Reset to undo).', 'ok');
+  };
+
+  const fixAllBtn = pane.querySelector('#rep-btn-fixall');
+  if (fixAllBtn) {
+    fixAllBtn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      applyRepFix('', null);
+    });
+  }
+  pane.querySelectorAll('.rep-rv-fix-btn[data-rv-fix]').forEach(btn => {
+    btn.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const idx = parseInt(btn.getAttribute('data-rv-fix') || '0', 10);
+      const finding = (a.reviewFindings || [])[idx];
+      if (!finding) return;
+      applyRepFix(finding.location || '', btn);
+    });
+  });
+
   pane.querySelectorAll('.rep-rv-item[data-rv-idx]').forEach(itemEl => {
     itemEl.addEventListener('click', () => {
       const idx = parseInt(itemEl.getAttribute('data-rv-idx') || '0', 10);
@@ -4994,6 +5202,8 @@ window.addEventListener('message', (e) => {
             <button id="egs-exp-html" class="egs-btn egs-btn-emerald" style="flex:1;padding:7px 10px;font-size:12px;">${SVG.eye}<span>Folder Preview</span></button>
             <button id="egs-exp-html-dl" class="egs-btn egs-btn-emerald" style="padding:7px 11px;flex-shrink:0;" title="Download Folder Preview (.html)">${SVG.download}</button>
           </div>
+          <button id="egs-rev-autofix" class="egs-btn egs-btn-sky" style="display:none;width:100%;padding:7px 10px;font-size:12px;" title="Auto-fix safe deterministic HTML &amp; Style Guide issues across scanned articles (Save &amp; Check-In only — never auto-publishes)">✨ Auto-Fix Safe Issues</button>
+          <button id="egs-rev-autofix-bak" class="egs-btn egs-btn-soft" style="display:none;width:100%;padding:6px 8px;font-size:11.5px;">${SVG.download}<span>Download Pre-Fix Backup (.json)</span></button>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
             <button id="egs-exp-xlsx" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">${SVG.download}<span>Scan (.xlsx)</span></button>
             <button id="egs-rev-export-zip" class="egs-btn egs-btn-soft" style="padding:6px 8px;font-size:11.5px;">${SVG.download}<span>Review (.zip)</span></button>
@@ -5328,6 +5538,8 @@ window.addEventListener('message', (e) => {
     btnXlsx: panel.querySelector('#egs-exp-xlsx'),
     btnHtml: panel.querySelector('#egs-exp-html'),
     btnHtmlDl: panel.querySelector('#egs-exp-html-dl'),
+    btnRevAutoFix: panel.querySelector('#egs-rev-autofix'),
+    btnRevAutoFixBak: panel.querySelector('#egs-rev-autofix-bak'),
     scanScopeAll: panel.querySelector('#egs-scan-scope-all'),
     scanScopeArticle: panel.querySelector('#egs-scan-scope-article'),
     scanScopePick: panel.querySelector('#egs-scan-scope-pick'),
@@ -9075,6 +9287,16 @@ window.addEventListener('message', (e) => {
     const showExports = !state.running && state.articles.length > 0;
     const wasExportsHidden = ui.exports.style.display === 'none';
     ui.exports.style.display = showExports ? 'flex' : 'none';
+    if (ui.btnRevAutoFix) {
+      const fixableCount = getAutoFixableScannedArticles().length;
+      ui.btnRevAutoFix.style.display = (showExports && fixableCount > 0) ? 'inline-flex' : 'none';
+      ui.btnRevAutoFix.disabled = state.running;
+      ui.btnRevAutoFix.textContent = `✨ Auto-Fix Safe Issues (${fixableCount} article${fixableCount === 1 ? '' : 's'})`;
+    }
+    if (ui.btnRevAutoFixBak) {
+      const hasBak = Boolean(reviewState.preFixBackup && reviewState.preFixBackup.articles && reviewState.preFixBackup.articles.length > 0);
+      ui.btnRevAutoFixBak.style.display = (showExports && hasBak) ? 'inline-flex' : 'none';
+    }
     if (showExports && wasExportsHidden && ui.paneOverview.style.display !== 'none') {
       ui.body.scrollTop = ui.body.scrollHeight;
     }
@@ -10568,9 +10790,285 @@ ${baseTag}
   }
 
   ui.btnXlsx.addEventListener('click', () => { exportExcel(); flashButtonFeedback(ui.btnXlsx, 'Saved!'); });
+  function isSafeAutoFixableFinding(f) {
+    const l = String((f && f.location) || '').toLowerCase();
+    return l.includes('root wrapper') || l.includes('body paragraph') || l.includes('main section id') || l.includes('lists') || l.includes('notices') || l.includes('pdf link class') || l.includes('dwg link class') || l.includes('semantic markup') || l.includes('linked text formatting') || l.includes('image triggers') || l.includes('unit notation');
+  }
+
+  function autoFixArticleHtmlSafe(rawHtml) {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = String(rawHtml || '');
+    const applied = [];
+    // 1. Root wrapper
+    const root = wrap.querySelector('#custom-article-div');
+    if (!root) {
+      const d = document.createElement('div');
+      d.id = 'custom-article-div';
+      d.setAttribute('title', 'fLoadTKOTheme');
+      while (wrap.firstChild) d.appendChild(wrap.firstChild);
+      wrap.appendChild(d);
+      applied.push('root wrapper');
+    } else if ((root.getAttribute('title') || '').trim() !== 'fLoadTKOTheme') {
+      root.setAttribute('title', 'fLoadTKOTheme');
+      applied.push('title="fLoadTKOTheme"');
+    }
+    // 2. <p> -> <div>
+    const ps = Array.from(wrap.querySelectorAll('p'));
+    if (ps.length) {
+      ps.forEach((p) => {
+        const d = document.createElement('div');
+        Array.from(p.attributes).forEach((at) => d.setAttribute(at.name, at.value));
+        while (p.firstChild) d.appendChild(p.firstChild);
+        p.replaceWith(d);
+      });
+      applied.push(`${ps.length} <p>→<div>`);
+    }
+    // 3. Main section IDs (a, b, c...)
+    const secs = Array.from(wrap.querySelectorAll('.section')).filter((el) => !el.parentElement || !el.parentElement.closest('.section'));
+    const idMap = new Map();
+    let changedIds = 0;
+    secs.forEach((sec, i) => {
+      const exp = String.fromCharCode(97 + i);
+      const cur = (sec.getAttribute('id') || '').trim();
+      if (cur !== exp) {
+        if (cur) idMap.set(cur, exp);
+        sec.setAttribute('id', exp);
+        changedIds++;
+      }
+    });
+    if (changedIds > 0) {
+      if (idMap.size > 0) {
+        wrap.querySelectorAll('a[href^="#"]').forEach((lnk) => {
+          const h = (lnk.getAttribute('href') || '').slice(1);
+          if (idMap.has(h)) lnk.setAttribute('href', '#' + idMap.get(h));
+        });
+      }
+      applied.push(`${changedIds} section ID(s)`);
+    }
+    // 4. Single-item <ul>/<ol> -> <div>
+    const singles = Array.from(wrap.querySelectorAll('ul, ol')).filter((l) => Array.from(l.children).filter((c) => c.tagName === 'LI').length === 1);
+    if (singles.length) {
+      singles.forEach((l) => {
+        const li = Array.from(l.children).find((c) => c.tagName === 'LI');
+        const d = document.createElement('div');
+        if (li) while (li.firstChild) d.appendChild(li.firstChild);
+        l.replaceWith(d);
+      });
+      applied.push(`${singles.length} single-item list`);
+    }
+    // 5. Notices
+    let nFixed = 0;
+    wrap.querySelectorAll('.note, .caution, .warning').forEach((el) => {
+      const kind = el.classList.contains('warning') ? 'Warning:' : el.classList.contains('caution') ? 'Caution:' : 'Note:';
+      let touched = false;
+      el.querySelectorAll('.label').forEach((lb) => { while (lb.firstChild) lb.parentNode.insertBefore(lb.firstChild, lb); lb.remove(); touched = true; });
+      Array.from(el.children).filter((c) => c.tagName === 'P').forEach((p) => {
+        const d = document.createElement('div');
+        while (p.firstChild) d.appendChild(p.firstChild);
+        p.replaceWith(d);
+        touched = true;
+      });
+      const h = el.innerHTML.trim();
+      const mPlural = h.match(/^\s*(?:<(?:strong|b)[^>]*>)?\s*(Notes|Cautions|Warnings)\s*:?\s*(?:<\/(?:strong|b)>)?/i);
+      if (mPlural) {
+        el.innerHTML = kind + h.slice(mPlural[0].length);
+        touched = true;
+      } else if (!el.textContent.trim().toLowerCase().startsWith(kind.toLowerCase())) {
+        el.innerHTML = kind + ' ' + h;
+        touched = true;
+      }
+      if (touched) nFixed++;
+    });
+    if (nFixed) applied.push(`${nFixed} notice(s)`);
+    // 6. Missing class="pdf" / class="dwg"
+    let clsFixed = 0;
+    wrap.querySelectorAll('a[href]').forEach((lnk) => {
+      const h = (lnk.getAttribute('href') || '').trim();
+      if (/\.pdf(?:[?#]|$)/i.test(h) && !lnk.classList.contains('pdf') && !lnk.classList.contains('dwg')) {
+        lnk.classList.add('pdf'); clsFixed++;
+      } else if (/\.dwg(?:[?#]|$)/i.test(h) && !lnk.classList.contains('dwg')) {
+        lnk.classList.add('dwg'); clsFixed++;
+      }
+    });
+    if (clsFixed) applied.push(`${clsFixed} pdf/dwg class`);
+    // 7. <b>/<i> -> <strong>/<em>
+    const leg = Array.from(wrap.querySelectorAll('b, i'));
+    if (leg.length) {
+      leg.forEach((el) => {
+        const rep = document.createElement(el.tagName === 'B' ? 'strong' : 'em');
+        Array.from(el.attributes).forEach((at) => rep.setAttribute(at.name, at.value));
+        while (el.firstChild) rep.appendChild(el.firstChild);
+        el.replaceWith(rep);
+      });
+      applied.push(`${leg.length} <b>/<i>`);
+    }
+    // 8. Remove emphasis inside links/triggers
+    let unf = 0;
+    wrap.querySelectorAll('a, .ref-modal, .ref-dynamic').forEach((el) => {
+      el.querySelectorAll('em, strong, b, i').forEach((inEl) => {
+        while (inEl.firstChild) inEl.parentNode.insertBefore(inEl.firstChild, inEl);
+        inEl.remove();
+        unf++;
+      });
+    });
+    if (unf) applied.push(`${unf} link/trigger emphasis`);
+    // 9. Unit notation (text nodes only)
+    const uRe = /\b(\d+(?:\.\d+)?)(?:\s+|-)((?:V|VAC|VDC|A|Hz|kHz|MHz|W|kW|kVA|VA|mm|cm|m|g|kg|Pa|kPa|dB|°C|°F))\b/g;
+    const wlk = document.createTreeWalker(wrap, NodeFilter.SHOW_TEXT, null);
+    let uCnt = 0, tn;
+    while ((tn = wlk.nextNode())) {
+      const orig = tn.nodeValue || '';
+      const next = orig.replace(uRe, (_, num, unit) => { uCnt++; return num + unit; });
+      if (next !== orig) tn.nodeValue = next;
+    }
+    if (uCnt) applied.push(`${uCnt} unit(s)`);
+    const outHtml = wrap.innerHTML.trim();
+    return { html: outHtml, changed: applied.length > 0 && outHtml !== String(rawHtml || '').trim(), applied };
+  }
+
+  function getAutoFixableScannedArticles() {
+    const out = [];
+    const seen = new Set();
+    for (const r of (reviewState.results || [])) {
+      if (!r || !Array.isArray(r.findings) || !r.findings.some(isSafeAutoFixableFinding)) continue;
+      const art = (state.articles || []).find((a) =>
+        a && a.recordType === 'Article' && (
+          (r.articleId && a.articleId === r.articleId) ||
+          (a.folderPath === r.folderPath && a.title === r.articleTitle)
+        )
+      );
+      if (!art) continue;
+      const k = art.numericId || art.articleId || `${art.folderPath}::${art.title}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push({ art, rev: r });
+    }
+    return out;
+  }
+
+  async function runBulkAutoFixSafeIssues() {
+    if (state.running) return;
+    const targets = getAutoFixableScannedArticles();
+    if (!targets.length) {
+      flashQuickToast('No safe auto-fixable issues found in the current scan.', 'info', 3000);
+      return;
+    }
+    if (!window.confirm(
+      `ePilot: Auto-Fix Safe Issues on ${targets.length} article(s)?\n\n` +
+      `• Fixes ONLY deterministic HTML & Style Guide issues (title="fLoadTKOTheme", <p>→<div>, section IDs, single-item lists, notice labels, pdf/dwg class, <b>/<i>, link emphasis, unit spacing).\n` +
+      `• Never guesses broken images, broken links, or technical wording.\n` +
+      `• Save & Check-In ONLY (never auto-publishes).\n` +
+      `• Skips articles checked out by another author & saves a Pre-Fix Backup (.json).\n\nClick OK to proceed.`
+    )) return;
+
+    state.running = true;
+    state.paused = false;
+    state.stopRequested = false;
+    activeRunTab = 'overview';
+    startRunTimer('overview', false);
+    renderTabRunIndicators();
+    updateButtons();
+
+    reviewState.preFixBackup = { savedAt: new Date().toISOString(), mode: 'scan-autofix-safe', rootPath: state.rootPath, articles: [] };
+    let fixedCount = 0, skippedCount = 0, errCount = 0;
+    addReviewLog('✨', `Starting Auto-Fix Safe Issues on ${targets.length} article(s)...`, '#0369a1');
+
+    try {
+      for (let i = 0; i < targets.length; i++) {
+        if (state.stopRequested) break;
+        await waitWhilePaused();
+        if (state.stopRequested) break;
+        const { art } = targets[i];
+        const label = `${art.articleId || art.numericId || ''} ${art.title}`.trim();
+        setStatus(`Auto-Fixing ${i + 1}/${targets.length}: ${art.title}`);
+        setTabProgress('overview', Math.min(99, Math.round(((i + 0.5) / targets.length) * 100)));
+
+        try {
+          if (art.isCheckedOut === 'Yes' && art.checkedOutBy) {
+            skippedCount++;
+            addReviewLog('⏭️', `Skipped (checked out by ${art.checkedOutBy}): ${label}`, '#64748b');
+            continue;
+          }
+          let liveHtml = art.bodyHtml || '';
+          if (art.numericId || art.articleId) {
+            try {
+              const d = await egainApiGet(`/system/ws/v20/internal/kb/article/${encodeURIComponent(art.numericId || art.articleId)}/latest?$attribute=all&$lang=en-us&expandMacros=no`);
+              const dArt = Array.isArray(d.article) ? d.article[0] : (d.article || {});
+              const dVer = dArt && dArt.versions && Array.isArray(dArt.versions.version) ? dArt.versions.version[0] : {};
+              if (dArt && dArt.checkedOutBy) {
+                const who = extractUserDisplay(dArt.checkedOutBy);
+                skippedCount++;
+                addReviewLog('⏭️', `Skipped (checked out by ${who || 'another user'}): ${label}`, '#64748b');
+                continue;
+              }
+              if (dVer && dVer.content) liveHtml = String(dVer.content).trim();
+            } catch (_) {}
+          }
+          const fixRes = autoFixArticleHtmlSafe(liveHtml);
+          if (!fixRes.changed) {
+            skippedCount++;
+            addReviewLog('⏭️', `No safe changes needed: ${label}`, '#64748b');
+            continue;
+          }
+          reviewState.preFixBackup.articles.push({
+            articleId: art.articleId,
+            numericId: art.numericId,
+            title: art.title,
+            folderPath: art.folderPath,
+            preHtml: liveHtml,
+          });
+          const fObj = { path: art.folderPath, folderId: art.folderId, name: art.folderName };
+          await ensureAncestorChainExpanded(art.folderPath);
+          await selectFolderAndWait(fObj);
+          const rowTr = await waitFor(() => getArticleRows().find((tr) => {
+            const m = parseArticleRowMetadata(tr);
+            return (art.articleId && m.articleId === art.articleId) || cleanText(m.title) === cleanText(art.title);
+          }), 5000, 100);
+          if (!rowTr) throw new Error('Article row not found in folder');
+          await openArticleForAction(parseArticleRowMetadata(rowTr));
+          const editReady = await ensureEditModeFor('Check-In');
+          if (!editReady) throw new Error('Could not enter Edit mode');
+          await setEditorBodyHtml(fixRes.html);
+          await performSave();
+          let ci = await performCheckIn();
+          for (let t = 0; ci !== 'done' && t < 2; t++) { await sleep(1000 + t * 600); ci = await performCheckIn(); }
+          if (ci !== 'done') throw new Error('Saved, but Check-In failed');
+          art.bodyHtml = fixRes.html;
+          fixedCount++;
+          addReviewLog('✨', `Fixed & Checked In: ${label} (${fixRes.applied.join(', ')})`, '#047857');
+        } catch (err) {
+          errCount++;
+          addReviewLog('⚠️', `Auto-Fix error (${label}): ${err.message || err}`, '#be123c');
+        }
+      }
+      setTabProgress('overview', 100);
+      const elapsed = formatDuration(getRunElapsedMs('overview'));
+      const summary = `Auto-Fix done in ${elapsed}: ${fixedCount} fixed · ${skippedCount} skipped · ${errCount} error(s)`;
+      setStatus(summary);
+      flashQuickToast(summary, errCount > 0 ? 'warn' : 'ok', 4200);
+    } finally {
+      state.running = false;
+      state.paused = false;
+      stopRunTimer();
+      renderTabRunIndicators();
+      updateButtons();
+    }
+  }
+
   ui.btnHtml.addEventListener('click', () => { exportHTMLReport(false); flashButtonFeedback(ui.btnHtml, 'Opened!'); });
   if (ui.btnHtmlDl) {
     ui.btnHtmlDl.addEventListener('click', () => { exportHTMLReport(true); flashButtonFeedback(ui.btnHtmlDl, 'Saved!'); });
+  }
+  if (ui.btnRevAutoFix) {
+    ui.btnRevAutoFix.addEventListener('click', () => runBulkAutoFixSafeIssues());
+  }
+  if (ui.btnRevAutoFixBak) {
+    ui.btnRevAutoFixBak.addEventListener('click', () => {
+      if (reviewState.preFixBackup && reviewState.preFixBackup.articles && reviewState.preFixBackup.articles.length) {
+        downloadPreLinkBackup(reviewState.preFixBackup, 'ePilot_AutoFix_PreChange_Backup');
+        flashButtonFeedback(ui.btnRevAutoFixBak, 'Saved!');
+      }
+    });
   }
   ui.btnJson.addEventListener('click', () => { exportJSON(); flashButtonFeedback(ui.btnJson, 'Saved!'); });
   ui.btnMd.addEventListener('click', () => { copyMarkdownSummary(); flashButtonFeedback(ui.btnMd, 'Copied!'); });
