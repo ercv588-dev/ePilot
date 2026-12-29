@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.7.4';
+  const VERSION = '9.7.5';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4221,19 +4221,29 @@ function renderReader(a) {
     hits.sort((a, b) => a.start - b.start);
     if (!hits.length) return 0;
     const pick = hits[cycleIdx % hits.length];
-    const lineNum = val.slice(0, pick.start).split('\\n').length - 1;
-    const lh = parseFloat(getComputedStyle(repEditor).lineHeight) || 19;
-    const targetTop = Math.max(0, Math.round(lineNum * lh - repEditor.clientHeight * 0.4));
+    let targetTop = 0;
     if (repCodeHl) {
       const preHl = highlightHtmlRep(val.slice(0, pick.start)).replace(/\\n$/, '');
       repCodeHl.innerHTML = preHl + '<mark class="hl-hit">' + esc(val.slice(pick.start, pick.end)) + '</mark>' + highlightHtmlRep(val.slice(pick.end));
-      repCodeHl.scrollTop = targetTop;
+      const hitMark = repCodeHl.querySelector('mark.hl-hit');
+      if (hitMark) {
+        targetTop = Math.max(0, Math.round(hitMark.offsetTop - repCodeHl.clientHeight * 0.42));
+      } else {
+        const lineNum = val.slice(0, pick.start).split('\\n').length - 1;
+        const lh = parseFloat(getComputedStyle(repEditor).lineHeight) || 19;
+        targetTop = Math.max(0, Math.round(lineNum * lh - repEditor.clientHeight * 0.4));
+      }
     }
-    repEditor.scrollTop = targetTop;
     try {
       repEditor.focus({ preventScroll: true });
       repEditor.setSelectionRange(pick.start, pick.end);
     } catch (_) {}
+    repEditor.scrollTop = targetTop;
+    if (repCodeHl) repCodeHl.scrollTop = targetTop;
+    requestAnimationFrame(() => {
+      repEditor.scrollTop = targetTop;
+      if (repCodeHl) repCodeHl.scrollTop = targetTop;
+    });
     return hits.length;
   };
 
