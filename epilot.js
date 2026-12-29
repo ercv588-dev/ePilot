@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.10.1';
+  const VERSION = '9.10.2';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -9362,7 +9362,7 @@ window.addEventListener('message', (e) => {
       ? `Scan & Review (${scanScopeState.selectedIds.size})`
       : 'Start Scan & Review';
     ui.btnStart.innerHTML = runningHere
-      ? `${state.paused ? SVG.play : SVG.spinWhite}<span>${state.paused ? 'Scan (Paused)' : 'Scanning & Reviewing...'}</span>`
+      ? `${state.paused ? SVG.play : SVG.spinWhite}<span>${reviewState.autoFixing ? (state.paused ? 'Auto-Fix (Paused)' : 'Auto-Fixing...') : (state.paused ? 'Scan (Paused)' : 'Scanning & Reviewing...')}</span>`
       : `${SVG.play}<span>${startLabel}</span>`;
     if (ui.scanScopeAll) { ui.scanScopeAll.disabled = state.running; ui.scanScopeAll.classList.toggle('is-on', scanScopeState.scope === 'all'); }
     if (ui.scanScopeArticle) { ui.scanScopeArticle.disabled = state.running; ui.scanScopeArticle.classList.toggle('is-on', scanScopeState.scope === 'article'); }
@@ -11219,15 +11219,32 @@ ${baseTag}
     state.running = true;
     state.paused = false;
     state.stopRequested = false;
+    reviewState.autoFixing = true;
     activeRunTab = 'overview';
+    if (ui.accuracy) ui.accuracy.style.display = 'none';
     startRunTimer('overview', false);
     renderTabRunIndicators();
     updateButtons();
+
+    // Mark only targeted articles as pending in Live Tree so user sees live Auto-Fix progress
+    const targetKeySet = new Set(targets.map(({ art }) => String(art.numericId || art.articleId || art.title || '')));
+    for (const fl of (state.folders || [])) {
+      let hasTarget = false;
+      for (const ta of (fl.treeArticles || [])) {
+        if (targetKeySet.has(String(ta.key || '')) || targets.some(({ art }) => art.folderPath === fl.path && cleanText(art.title) === cleanText(ta.title))) {
+          ta.status = 'pending';
+          hasTarget = true;
+        }
+      }
+      if (hasTarget) fl.status = 'pending';
+    }
+    renderLiveTree(true);
 
     reviewState.preFixBackup = { savedAt: new Date().toISOString(), mode: 'scan-autofix-safe', rootPath: state.rootPath, articles: [] };
     const aliasCache = new Map();
     let fixedCount = 0, skippedCount = 0, errCount = 0;
     addReviewLog('✨', `Starting Auto-Fix Safe Issues on ${targets.length} article(s)...`, '#0369a1');
+    if (ui.revLog) ui.revLog.scrollTop = ui.revLog.scrollHeight;
 
     try {
       for (let i = 0; i < targets.length; i++) {
@@ -11236,12 +11253,22 @@ ${baseTag}
         if (state.stopRequested) break;
         const { art } = targets[i];
         const label = `${art.articleId || art.numericId || ''} ${art.title}`.trim();
+        const treeFolder = (state.folders || []).find((fl) => fl.path === art.folderPath || (art.folderId && fl.folderId === art.folderId));
+        const treeKey = String(art.numericId || art.articleId || art.title || '');
+        if (treeFolder) {
+          for (const fl of (state.folders || [])) { if (fl !== treeFolder && fl.status === 'scanning') { fl.status = 'done'; fl.currentArticle = ''; } }
+          treeFolder.status = 'scanning';
+          treeFolder.currentArticle = art.title;
+          setTreeArticleStatus(treeFolder, treeKey, art.title, 'active');
+          renderLiveTree(true);
+        }
         setStatus(`Auto-Fixing ${i + 1}/${targets.length}: ${art.title}`);
         setTabProgress('overview', Math.min(99, Math.round(((i + 0.5) / targets.length) * 100)));
 
         try {
           if (art.isCheckedOut === 'Yes' && art.checkedOutBy) {
             skippedCount++;
+            if (treeFolder) setTreeArticleStatus(treeFolder, treeKey, art.title, 'skipped');
             addReviewLog('⏭️', `Skipped (checked out by ${art.checkedOutBy}): ${label}`, '#64748b');
             continue;
           }
@@ -11254,6 +11281,7 @@ ${baseTag}
               if (dArt && dArt.checkedOutBy) {
                 const who = extractUserDisplay(dArt.checkedOutBy);
                 skippedCount++;
+                if (treeFolder) setTreeArticleStatus(treeFolder, treeKey, art.title, 'skipped');
                 addReviewLog('⏭️', `Skipped (checked out by ${who || 'another user'}): ${label}`, '#64748b');
                 continue;
               }
@@ -11266,6 +11294,7 @@ ${baseTag}
           const allApplied = [...(fixRes.applied || []), ...(mlRes.applied || [])];
           if (!fixRes.changed && !mlRes.changed) {
             skippedCount++;
+            if (treeFolder) setTreeArticleStatus(treeFolder, treeKey, art.title, 'done');
             addReviewLog('⏭️', `No safe changes needed: ${label}`, '#64748b');
             continue;
           }
@@ -11279,10 +11308,11 @@ ${baseTag}
           const fObj = { path: art.folderPath, folderId: art.folderId, name: art.folderName };
           await ensureAncestorChainExpanded(art.folderPath);
           await selectFolderAndWait(fObj);
+          await sleep(300);
           const rowTr = await waitFor(() => getArticleRows().find((tr) => {
             const m = parseArticleRowMetadata(tr);
             return (art.articleId && m.articleId === art.articleId) || cleanText(m.title) === cleanText(art.title);
-          }), 5000, 100);
+          }), 6000, 100);
           if (!rowTr) throw new Error('Article row not found in folder');
           await openArticleForAction(parseArticleRowMetadata(rowTr));
           const editReady = await ensureEditModeFor('Check-In');
@@ -11292,25 +11322,43 @@ ${baseTag}
           let ci = await performCheckIn();
           for (let t = 0; ci !== 'done' && t < 2; t++) { await sleep(1000 + t * 600); ci = await performCheckIn(); }
           if (ci !== 'done') throw new Error('Saved, but Check-In failed');
+          await sleep(250);
           art.bodyHtml = finalFixHtml;
           fixedCount++;
+          if (treeFolder) setTreeArticleStatus(treeFolder, treeKey, art.title, 'done');
           addReviewLog('✨', `Fixed & Checked In: ${label} (${allApplied.join(', ')})`, '#047857');
         } catch (err) {
           errCount++;
+          if (treeFolder) setTreeArticleStatus(treeFolder, treeKey, art.title, 'error');
           addReviewLog('⚠️', `Auto-Fix error (${label}): ${err.message || err}`, '#be123c');
+        }
+        if (treeFolder) {
+          const allSettled = (treeFolder.treeArticles || []).every((a) => a.status !== 'pending' && a.status !== 'active');
+          if (allSettled) { treeFolder.status = 'done'; treeFolder.currentArticle = ''; }
+          renderLiveTree(false);
         }
       }
       setTabProgress('overview', 100);
       const elapsed = formatDuration(getRunElapsedMs('overview'));
       const summary = `Auto-Fix done in ${elapsed}: ${fixedCount} fixed · ${skippedCount} skipped · ${errCount} error(s)`;
-      setStatus(summary);
+      setStatus('');
+      if (ui.accuracy) {
+        ui.accuracy.style.display = 'block';
+        ui.accuracy.style.border = errCount > 0 ? '1px solid #f59e0b' : '1px solid #34d399';
+        ui.accuracy.style.background = errCount > 0 ? '#fffbeb' : '#ecfdf5';
+        ui.accuracy.style.color = errCount > 0 ? '#b45309' : '#047857';
+        ui.accuracy.innerHTML = `<div style="font-weight:700;">${errCount > 0 ? '⚠️' : '✓'} ${escapeHtml(summary)}</div>`;
+      }
       flashQuickToast(summary, errCount > 0 ? 'warn' : 'ok', 4200);
     } finally {
       state.running = false;
       state.paused = false;
-      stopRunTimer();
+      reviewState.autoFixing = false;
+      pauseRunTimer('overview');
+      activeRunTab = '';
       renderTabRunIndicators();
       updateButtons();
+      renderLiveTree(false);
     }
   }
 
