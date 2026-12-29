@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.10.3';
+  const VERSION = '9.10.4';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -3070,6 +3070,14 @@
   .btn { background: var(--elev); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 3.5px 9px; font-size: 11px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
   .btn:hover { filter: brightness(0.97); }
   .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+  body[data-hide-fix="1"] .rep-rv-fixall, body[data-hide-fix="1"] .rep-rv-fix-btn { display: none !important; }
+  .dl-menu-wrap { position: relative; display: inline-flex; }
+  .dl-menu { display: none; position: absolute; top: calc(100% + 5px); right: 0; min-width: 196px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 9px; box-shadow: 0 10px 26px rgba(15,23,42,0.16); padding: 4px; z-index: 9999; flex-direction: column; gap: 2px; }
+  .dl-menu.open { display: flex; }
+  .dl-menu-item { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; text-align: left; background: transparent; border: none; border-radius: 6px; padding: 6px 8px; cursor: pointer; color: #0f172a; font-family: inherit; }
+  .dl-menu-item:hover { background: #f1f5f9; }
+  .dl-menu-item strong { font-size: 11.5px; font-weight: 700; color: #0f172a; }
+  .dl-menu-item span { font-size: 10px; color: #64748b; }
   .workspace { --tree-w: 270px; display: grid; grid-template-columns: var(--tree-w) 5px minmax(0, 1fr); height: calc(100vh - 36px); }
   .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; background: var(--surface); }
   .pane:last-child { background: var(--bg); }
@@ -3254,7 +3262,7 @@
   @media (max-width: 720px) { html, body { overflow: auto; } .workspace { grid-template-columns: 1fr; height: auto; } .splitter { display: none; } .pane { border-bottom: 1px solid var(--border); max-height: 45vh; } }
 </style>
 </head>
-<body>
+<body${reportObj.hideFix ? ' data-hide-fix="1"' : ''}>
 <div class="topbar">
   <div class="brand">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;"><path d="M21 3L3.5 10.6c-.7.3-.6 1.3.1 1.5l6.8 2.1 2.1 6.8c.2.7 1.2.8 1.5.1L21 3Z" fill="rgba(129,140,248,0.24)" stroke="#818cf8" stroke-width="2" stroke-linejoin="round"/><path d="M20.5 3.5L10.4 13.6" stroke="#818cf8" stroke-width="2" stroke-linecap="round"/></svg>
@@ -3262,7 +3270,13 @@
   </div>
   <div style="display:flex;align-items:center;gap:10px;">
     <div class="top-right" id="r-top-right"></div>
-    <button class="btn" id="btn-dl-html" title="Download this Folder Preview (.html)" style="padding:4px 9px;font-size:11px;background:#f1f5f9;color:#1e293b;border-color:#cbd5e1;display:inline-flex;align-items:center;gap:4px;">&#8681; Save HTML</button>
+    <div class="dl-menu-wrap" id="dl-menu-wrap">
+      <button class="btn" id="btn-dl-html" title="Download this Folder Preview (.html)" style="padding:4px 9px;font-size:11px;background:#f1f5f9;color:#1e293b;border-color:#cbd5e1;display:inline-flex;align-items:center;gap:4px;">&#8681; Save HTML</button>
+      <div class="dl-menu" id="dl-html-menu" role="menu">
+        <button type="button" class="dl-menu-item" id="btn-dl-html-full" role="menuitem"><strong>Preview (.html)</strong><span>Includes Auto-Fix &amp; Fix buttons</span></button>
+        <button type="button" class="dl-menu-item" id="btn-dl-html-nofix" role="menuitem"><strong>No-Fix Preview (.html)</strong><span>Clean peer-review copy (no Fix)</span></button>
+      </div>
+    </div>
   </div>
 </div>
 <div class="workspace">
@@ -3383,21 +3397,38 @@ function renderTopRight() {
     issChip.textContent = issCnt > 0 ? ('Issues (' + issCnt + ')') : 'Issues';
   }
   const dlBtn = document.getElementById('btn-dl-html');
+  const dlMenu = document.getElementById('dl-html-menu');
+  const dlFull = document.getElementById('btn-dl-html-full');
+  const dlNoFix = document.getElementById('btn-dl-html-nofix');
   if (dlBtn && !dlBtn._bound) {
     dlBtn._bound = true;
-    dlBtn.addEventListener('click', () => {
+    const saveHtmlCopy = (noFix) => {
       try {
+        if (dlMenu) dlMenu.classList.remove('open');
+        const wasHidden = document.body.dataset.hideFix === '1';
+        if (noFix && !wasHidden) document.body.dataset.hideFix = '1';
         const htmlStr = '<!DOCTYPE html>\\n' + document.documentElement.outerHTML;
+        if (noFix && !wasHidden) delete document.body.dataset.hideFix;
         const blob = new Blob([htmlStr], { type: 'text/html;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = String(REPORT.rootName || 'folder').replace(/[^a-z0-9_-]+/gi, '_').slice(0, 60) + '_preview.html';
+        a.download = String(REPORT.rootName || 'folder').replace(/[^a-z0-9_-]+/gi, '_').slice(0, 60) + (noFix || wasHidden ? '_preview_nofix.html' : '_preview.html');
         document.body.appendChild(a);
         a.click();
         setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 1000);
       } catch (_) {}
+    };
+    dlBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const alreadyNoFix = Boolean(REPORT.hideFix || document.body.dataset.hideFix === '1');
+      if (alreadyNoFix || !dlMenu) { saveHtmlCopy(true); return; }
+      dlMenu.classList.toggle('open');
     });
+    if (dlFull) dlFull.addEventListener('click', (ev) => { ev.stopPropagation(); saveHtmlCopy(false); });
+    if (dlNoFix) dlNoFix.addEventListener('click', (ev) => { ev.stopPropagation(); saveHtmlCopy(true); });
+    document.addEventListener('click', () => { if (dlMenu) dlMenu.classList.remove('open'); });
+    document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && dlMenu) dlMenu.classList.remove('open'); });
   }
 }
 
@@ -3881,14 +3912,15 @@ function renderReader(a) {
                   const l = String(locStr || '').toLowerCase();
                   return l.includes('root wrapper') || l.includes('body paragraph') || l.includes('main section id') || l.includes('lists') || l.includes('notices') || l.includes('pdf link class') || l.includes('dwg link class') || l.includes('semantic markup') || l.includes('linked text formatting') || l.includes('image triggers') || l.includes('unit notation') || l.includes('broken image') || l.includes('unlinked image') || l.includes('linked pdf') || l.includes('broken article link') || l.includes('unlinked article');
                 };
+                const hideFix = Boolean(REPORT.hideFix || document.body.dataset.hideFix === '1');
                 const remFindings = a.reviewFindings.filter(f => f && !f._applied);
                 const lCnt = remFindings.filter(f => f && f.isLinkIssue).length;
-                const fixCnt = a.reviewFindings.filter(f => f && !f._fixed && !f._applied && isFixableLoc(f.location)).length;
+                const fixCnt = hideFix ? 0 : a.reviewFindings.filter(f => f && !f._fixed && !f._applied && isFixableLoc(f.location)).length;
                 const hdrTxt = remFindings.length === 0
                   ? 'Peer Review Comments (All Fixed \u2713)'
                   : ('Peer Review Comments (' + remFindings.length + (lCnt > 0 ? ' · ' + lCnt + ' link issue' + (lCnt === 1 ? '' : 's') : '') + ')');
                 return '<details class="rep-rv-box' + (lCnt > 0 ? ' has-link-err' : '') + '"' + (remFindings.length === 0 ? ' style="background:#ecfdf5;border-color:#6ee7b7;"' : '') + '>' +
-                  '<summary class="rep-rv-sum"' + (remFindings.length === 0 ? ' style="color:#047857;"' : '') + '><span>' + esc(hdrTxt) + '</span><span style="display:inline-flex;align-items:center;gap:8px;">' + (fixCnt > 0 ? '<button type="button" class="rep-rv-fixall" id="rep-btn-fixall" title="Auto-fix all safe deterministic HTML &amp; Style Guide issues in live preview (then click Apply to eGain or Reset)">&#10024; Auto-Fix (' + fixCnt + ')</button>' : '') + '<span style="font-size:10.5px;font-weight:600;opacity:0.8;"><span class="rep-rv-lbl-open">Click to expand</span><span class="rep-rv-lbl-close">Click to collapse</span></span></span></summary>' +
+                  '<summary class="rep-rv-sum"' + (remFindings.length === 0 ? ' style="color:#047857;"' : '') + '><span>' + esc(hdrTxt) + '</span><span style="display:inline-flex;align-items:center;gap:8px;">' + (!hideFix && fixCnt > 0 ? '<button type="button" class="rep-rv-fixall" id="rep-btn-fixall" title="Auto-fix all safe deterministic HTML &amp; Style Guide issues in live preview (then click Apply to eGain or Reset)">&#10024; Auto-Fix (' + fixCnt + ')</button>' : '') + '<span style="font-size:10.5px;font-weight:600;opacity:0.8;"><span class="rep-rv-lbl-open">Click to expand</span><span class="rep-rv-lbl-close">Click to collapse</span></span></span></summary>' +
                   '<div class="rep-rv-list">' +
                     a.reviewFindings.map((f, fIdx) => {
                       const isDone = Boolean(f && (f._applied || f._fixed));
@@ -3896,7 +3928,7 @@ function renderReader(a) {
                       return '<div class="rep-rv-item' + (isDone ? ' is-resolved' : '') + '" data-rv-idx="' + fIdx + '" title="Click to highlight and jump to this item in HTML &amp; Preview (click again for next match)">' +
                         '<div class="rep-rv-top">' +
                           '<div class="rep-rv-cat' + (f.isLinkIssue ? ' is-link' : '') + '">' + esc(f.category || 'Review') + (f.location ? ' · ' + esc(f.location) : '') + '</div>' +
-                          '<span style="display:inline-flex;align-items:center;gap:5px;">' + (isFixableLoc(f.location) ? '<button type="button" class="rep-rv-fix-btn' + (isDone ? ' is-done' : '') + '" data-rv-fix="' + fIdx + '"' + (isDone ? ' disabled' : '') + ' title="Auto-fix this issue in live preview">' + btnLbl + '</button>' : '') + '<span class="rep-rv-hit" data-rv-hit="' + fIdx + '">Locate</span></span>' +
+                          '<span style="display:inline-flex;align-items:center;gap:5px;">' + (!hideFix && isFixableLoc(f.location) ? '<button type="button" class="rep-rv-fix-btn' + (isDone ? ' is-done' : '') + '" data-rv-fix="' + fIdx + '"' + (isDone ? ' disabled' : '') + ' title="Auto-fix this issue in live preview">' + btnLbl + '</button>' : '') + '<span class="rep-rv-hit" data-rv-hit="' + fIdx + '">Locate</span></span>' +
                         '</div>' +
                         (f.evidence ? '<div class="rep-rv-ev">' + esc(f.evidence) + '</div>' : '') +
                         (f.recommendation ? '<div class="rep-rv-rec">&#10140; ' + esc(f.recommendation) + '</div>' : '') +
@@ -4928,13 +4960,15 @@ window.addEventListener('message', (e) => {
 </html>`;
   }
 
-  function exportHTMLReport(downloadOnly = false) {
+  function exportHTMLReport(downloadOnly = false, opts = {}) {
+    const hideFix = Boolean(opts && opts.hideFix);
     const curFrame = document.querySelector('iframe.cke_wysiwyg_frame');
     if (curFrame && curFrame.contentDocument) captureEditorStyles(curFrame.contentDocument);
     const acc = computeScanAccuracy();
     const html = buildHTMLReportDocument({
       version: VERSION,
       sourceOrigin: window.location.origin,
+      hideFix,
       rootName: state.rootName,
       rootPath: state.rootPath,
       exportedAt: new Date().toLocaleString(),
@@ -4966,7 +5000,7 @@ window.addEventListener('message', (e) => {
       })(),
     });
 
-    const filename = `${sanitizeFilename(state.rootName)}_${timestampSlug()}_preview.html`;
+    const filename = `${sanitizeFilename(state.rootName)}_${timestampSlug()}_${hideFix ? 'preview_nofix' : 'preview'}.html`;
     if (downloadOnly) {
       triggerDownload(html, filename, 'text/html;charset=utf-8;');
       return;
@@ -5162,6 +5196,12 @@ window.addEventListener('message', (e) => {
       #${PANEL_ID} .egs-ver-btn.is-pulling{background:rgba(245,158,11,0.36);border-color:rgba(253,230,138,0.85);color:#fffbeb;}
       #${PANEL_ID} #egs-keepalive.is-on{background:rgba(16,185,129,0.42);border-color:rgba(167,243,208,0.88);color:#ecfdf5;box-shadow:0 0 8px rgba(52,211,153,0.48);}
       #${PANEL_ID} #egs-keepalive.is-on:hover{background:rgba(16,185,129,0.56);}
+      #${PANEL_ID} .egs-dl-menu{display:none;position:absolute;bottom:calc(100% + 5px);right:0;min-width:196px;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 10px 26px rgba(15,23,42,0.18);padding:4px;z-index:120;flex-direction:column;gap:2px;}
+      #${PANEL_ID} .egs-dl-menu.open{display:flex;}
+      #${PANEL_ID} .egs-dl-opt{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;text-align:left;background:transparent;border:none;border-radius:7px;padding:6px 9px;cursor:pointer;color:#0f172a;font-family:inherit;}
+      #${PANEL_ID} .egs-dl-opt:hover{background:#f1f5f9;filter:none;}
+      #${PANEL_ID} .egs-dl-opt strong{font-size:11.5px;font-weight:700;color:#0f172a;}
+      #${PANEL_ID} .egs-dl-opt span{font-size:10px;color:#64748b;}
     </style>
     <div id="egs-resize-w" class="egs-resize-w" title="Drag to resize panel width"></div>
     <div id="egs-header" title="Drag to move · Double-click to minimize/restore" style="background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 100%);color:#ffffff;padding:10px 12px 10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:move;user-select:none;flex-shrink:0;">
@@ -5283,9 +5323,13 @@ window.addEventListener('message', (e) => {
 
         <div id="egs-exports" style="display:none;flex-direction:column;gap:5px;border-top:1px solid #e2e8f0;padding-top:7px;">
           <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.04em;font-weight:700;color:#475569;">Export Results</div>
-          <div style="display:flex;gap:5px;">
+          <div style="display:flex;gap:5px;position:relative;">
             <button id="egs-exp-html" class="egs-btn egs-btn-emerald" style="flex:1;padding:7px 10px;font-size:12px;">${SVG.eye}<span>Folder Preview</span></button>
             <button id="egs-exp-html-dl" class="egs-btn egs-btn-emerald" style="padding:7px 11px;flex-shrink:0;" title="Download Folder Preview (.html)">${SVG.download}</button>
+            <div id="egs-exp-html-menu" class="egs-dl-menu" role="menu">
+              <button type="button" id="egs-exp-html-dl-full" class="egs-dl-opt" role="menuitem"><strong>Preview (.html)</strong><span>Includes Auto-Fix &amp; Fix buttons</span></button>
+              <button type="button" id="egs-exp-html-dl-nofix" class="egs-dl-opt" role="menuitem"><strong>No-Fix Preview (.html)</strong><span>Clean peer-review copy (no Fix)</span></button>
+            </div>
           </div>
           <div id="egs-rev-med-wrap" style="display:none;align-items:center;gap:5px;padding:4px 7px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;font-size:11px;">
             <span style="color:#475569;font-weight:700;font-size:10px;text-transform:uppercase;white-space:nowrap;">Media Folder</span>
@@ -5627,6 +5671,9 @@ window.addEventListener('message', (e) => {
     btnXlsx: panel.querySelector('#egs-exp-xlsx'),
     btnHtml: panel.querySelector('#egs-exp-html'),
     btnHtmlDl: panel.querySelector('#egs-exp-html-dl'),
+    btnHtmlMenu: panel.querySelector('#egs-exp-html-menu'),
+    btnHtmlDlFull: panel.querySelector('#egs-exp-html-dl-full'),
+    btnHtmlDlNoFix: panel.querySelector('#egs-exp-html-dl-nofix'),
     btnRevAutoFix: panel.querySelector('#egs-rev-autofix'),
     btnRevAutoFixBak: panel.querySelector('#egs-rev-autofix-bak'),
     revMedWrap: panel.querySelector('#egs-rev-med-wrap'),
@@ -11408,7 +11455,34 @@ ${baseTag}
 
   ui.btnHtml.addEventListener('click', () => { exportHTMLReport(false); flashButtonFeedback(ui.btnHtml, 'Opened!'); });
   if (ui.btnHtmlDl) {
-    ui.btnHtmlDl.addEventListener('click', () => { exportHTMLReport(true); flashButtonFeedback(ui.btnHtmlDl, 'Saved!'); });
+    const closeHtmlDlMenu = () => { if (ui.btnHtmlMenu) ui.btnHtmlMenu.classList.remove('open'); };
+    ui.btnHtmlDl.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (!ui.btnHtmlMenu) { exportHTMLReport(true); flashButtonFeedback(ui.btnHtmlDl, 'Saved!'); return; }
+      ui.btnHtmlMenu.classList.toggle('open');
+    });
+    if (ui.btnHtmlDlFull) {
+      ui.btnHtmlDlFull.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        closeHtmlDlMenu();
+        exportHTMLReport(true, { hideFix: false });
+        flashButtonFeedback(ui.btnHtmlDl, 'Saved!');
+      });
+    }
+    if (ui.btnHtmlDlNoFix) {
+      ui.btnHtmlDlNoFix.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        closeHtmlDlMenu();
+        exportHTMLReport(true, { hideFix: true });
+        flashButtonFeedback(ui.btnHtmlDl, 'Saved!');
+      });
+    }
+    document.addEventListener('click', (ev) => {
+      if (ui.btnHtmlMenu && ui.btnHtmlMenu.classList.contains('open') && !ui.btnHtmlMenu.contains(ev.target) && ev.target !== ui.btnHtmlDl && !ui.btnHtmlDl.contains(ev.target)) {
+        closeHtmlDlMenu();
+      }
+    });
+    document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeHtmlDlMenu(); });
   }
   if (ui.btnRevAutoFix) {
     ui.btnRevAutoFix.addEventListener('click', () => runBulkAutoFixSafeIssues());
