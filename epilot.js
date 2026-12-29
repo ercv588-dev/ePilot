@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.7.2';
+  const VERSION = '9.7.3';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -4176,30 +4176,38 @@ function renderReader(a) {
     return { selector, terms, stepNums, preferFirst, preferLast, rawLoc, ev };
   };
 
-  const locateInHtmlEditor = (terms, cycleIdx) => {
+  const locateInHtmlEditor = (terms, cycleIdx, preferredTerm = '') => {
     if (!repEditor) return 0;
     const val = repEditor.value || '';
     const low = val.toLowerCase();
     const hits = [];
-    for (const rawT of terms) {
-      const t = rawT.toLowerCase();
-      if (!t) continue;
+    const seenStarts = new Set();
+    const collectTerm = (rawT) => {
+      const t = String(rawT || '').toLowerCase();
+      if (!t) return;
       let pos = 0;
       while (pos < low.length) {
         const at = low.indexOf(t, pos);
         if (at < 0) break;
-        hits.push({ start: at, end: at + t.length });
+        if (!seenStarts.has(at)) {
+          seenStarts.add(at);
+          hits.push({ start: at, end: at + t.length });
+        }
         pos = at + Math.max(1, t.length);
       }
-      if (hits.length) break;
-    }
+    };
+    const searchList = preferredTerm ? [preferredTerm] : terms;
+    searchList.forEach(collectTerm);
+    if (!hits.length && preferredTerm) terms.forEach(collectTerm);
+    hits.sort((a, b) => a.start - b.start);
     if (!hits.length) return 0;
     const pick = hits[cycleIdx % hits.length];
     const lineNum = val.slice(0, pick.start).split('\\n').length - 1;
     const lh = parseFloat(getComputedStyle(repEditor).lineHeight) || 19;
     const targetTop = Math.max(0, Math.round(lineNum * lh - repEditor.clientHeight * 0.4));
     if (repCodeHl) {
-      repCodeHl.innerHTML = highlightHtmlRep(val.slice(0, pick.start)) + '<mark class="hl-hit">' + esc(val.slice(pick.start, pick.end)) + '</mark>' + highlightHtmlRep(val.slice(pick.end));
+      const preHl = highlightHtmlRep(val.slice(0, pick.start)).replace(/\\n$/, '');
+      repCodeHl.innerHTML = preHl + '<mark class="hl-hit">' + esc(val.slice(pick.start, pick.end)) + '</mark>' + highlightHtmlRep(val.slice(pick.end));
       repCodeHl.scrollTop = targetTop;
     }
     repEditor.scrollTop = targetTop;
@@ -4314,7 +4322,7 @@ function renderReader(a) {
       const rendRes = locateInRenderedCard(plan, cycle);
       const htmlTerms = plan.terms.slice();
       if (rendRes.fallbackTerm && !htmlTerms.includes(rendRes.fallbackTerm)) htmlTerms.push(rendRes.fallbackTerm);
-      const htmlTotal = locateInHtmlEditor(htmlTerms, cycle);
+      const htmlTotal = locateInHtmlEditor(htmlTerms, cycle, rendRes.fallbackTerm || '');
       const total = Math.max(rendRes.count, htmlTotal);
       const hitBadge = itemEl.querySelector('[data-rv-hit]');
       if (hitBadge) {
