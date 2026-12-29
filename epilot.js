@@ -11,7 +11,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '9.7.7';
+  const VERSION = '9.7.8';
   const LIVE_HOST = 'https://ercv588-dev.github.io/ePilot';
   const LIVE_SCRIPT_URL = `${LIVE_HOST}/epilot.js`;
   const LIVE_VERSION_URL = `${LIVE_HOST}/version.json`;
@@ -14833,7 +14833,21 @@ ${baseTag}
       pushFinding('Style Guide', 'Semantic markup', `${legacyTags.length} non-semantic <b> or <i> tag(s) found.`, 'Use <em> for software UI labels and <strong> for physical buttons, switches, or controls instead of <i> or <b>.');
     }
 
-    const spacedUnits = plain.match(/\b\d+(?:\.\d+)?(?:\s+|-)(?:V|VAC|VDC|A|Hz|kHz|MHz|W|kW|kVA|VA|mm|cm|m|g|kg|Pa|kPa|dB|°C|°F)\b/g);
+    const BLOCK_SEG_TAGS = new Set(['TD', 'TH', 'TR', 'TABLE', 'LI', 'UL', 'OL', 'P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BR']);
+    const segParts = [];
+    const walkSeg = (n) => {
+      if (!n) return;
+      if (n.nodeType === 3) { segParts.push(n.nodeValue || ''); return; }
+      if (n.nodeType !== 1) return;
+      const isBlk = BLOCK_SEG_TAGS.has(n.tagName);
+      if (isBlk) segParts.push(' | ');
+      for (const ch of n.childNodes) walkSeg(ch);
+      if (isBlk) segParts.push(' | ');
+    };
+    walkSeg(body);
+    const segmentedPlain = cleanText(segParts.join(''));
+
+    const spacedUnits = segmentedPlain.match(/\b\d+(?:\.\d+)?(?:\s+|-)(?:V|VAC|VDC|A|Hz|kHz|MHz|W|kW|kVA|VA|mm|cm|m|g|kg|Pa|kPa|dB|°C|°F)\b/g);
     if (spacedUnits && spacedUnits.length) {
       const uniq = Array.from(new Set(spacedUnits)).slice(0, 6);
       pushFinding('Style Guide', 'Unit notation', `Spaced or hyphenated numeric-unit form(s): ${uniq.join(', ')}`, 'Close up numeric quantities with abbreviated/symbolic units (e.g., 5V, 32A, 19mm, 3kVA, 220VAC).');
